@@ -1,0 +1,93 @@
+variable "aws_region" {
+  description = "The AWS region to deploy resources in."
+  type        = string
+}
+
+variable "project_name" {
+  description = "The name of the project."
+  type        = string
+}
+
+variable "db_name"{
+  description = "The name of the db."
+  type        = string
+}
+
+variable "vpc_cidr" {
+  description = "The CIDR block for the VPC."
+  type        = string
+}
+
+variable "availability_zones" {
+  description = "A list of availability zones to deploy into."
+  type        = list(string)
+}
+
+variable "environment" {
+  description = "The deployment environment (e.g., dev, staging, prod)."
+  type        = string
+}
+
+variable "tfstate_table_name"{
+  description = "Table name for dynamodb"
+}
+
+variable "tfstate_bucket_name"{
+  description = "bucket name for s3"
+}
+
+# --- Database Variables ---
+variable "db_username" {
+  description = "The master username for the RDS Aurora database."
+  type        = string
+}
+
+variable "db_password" {
+  description = "The master password for the RDS Aurora database. "
+  type        = string
+  sensitive   = true
+}
+
+# --- ECS / Compute Variables ---
+variable "task_cpu" {
+  description = "The amount of CPU (in CPU units) to allocate to the ECS task."
+  type        = number
+}
+
+variable "task_memory" {
+  description = "The amount of memory (in MiB) to allocate to the ECS task."
+  type        = number
+}
+
+# ------------------------------------------------------------------------------
+# MICROSERVICES DEFINITION MAP
+# This map defines all the microservices to be deployed. Terraform will
+# loop over this map to create the necessary resources for each service.
+# ------------------------------------------------------------------------------
+variable "microservices" {
+  description = "A map of microservices to deploy, with their specific configurations."
+  type = map(object({
+    path_pattern     = string
+    container_port   = number
+    container_image  = string
+    task_cpu         = string
+    task_memory      = string
+  }))
+  default = {
+    "client" = {
+      path_pattern    = "/client/*"
+      container_port  = 8080
+      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest" 
+      task_cpu        = "256"
+      task_memory     = "512"
+    },
+    "account" = {
+      path_pattern    = "/account/*"
+      container_port  = 8081
+      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
+      task_cpu        = "256"
+      task_memory     = "512"
+    }
+    # Add new microservices here in the future
+  }
+}

@@ -1,0 +1,48 @@
+variable "project_name" {
+  description = "The unique name for this microservice (e.g., 'scrooge-crm-client')."
+}
+variable "environment" {}
+variable "ecs_cluster_name" {
+  description = "The name of the shared ECS cluster."
+}
+variable "vpc_id" {}
+variable "private_subnet_ids" {}
+variable "ecs_security_group_id" {}
+
+# --- ALB Connection Inputs ---
+variable "alb_listener_arn" {
+  description = "The ARN of the shared ALB listener to attach rules to."
+}
+variable "path_pattern" {
+  description = "The URL path pattern to route to this service (e.g., '/client/*')."
+}
+
+# --- Container & Task Inputs ---
+variable "container_image" {
+  description = "The full URL of the Docker image in ECR."
+}
+variable "container_port" {
+  description = "The port the application listens on inside the container."
+}
+variable "alb_listener_rule_priority" {
+  description = "The priority for the ALB listener rule. Must be unique per listener."
+  type        = number
+}
+variable "task_cpu" {}
+variable "task_memory" {}
+
+# # --- Database Connection Inputs ---
+# variable "db_endpoint" {
+#   description = "The endpoint of the RDS database."
+# }
+# variable "db_name" {
+#   description = "The name of the database."
+# }
+# variable "db_username" {
+#   description = "The username for the database."
+# }
+# variable "db_password_secret_arn" {
+#   description = "The ARN of the Secrets Manager secret for the database password."
+#   sensitive   = true
+# }
+

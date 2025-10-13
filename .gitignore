@@ -1,0 +1,115 @@
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Spring Boot
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+spring-test/
+spring-*/docs/
+
+# Node/Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# GitHub
+.github
+
+-----------------------------------------------------------------------------
+TERRAFORM CORE FILES
+These files are generated locally by Terraform during init and plan.
+They are specific to your local machine and should not be committed.
+The .terraform directory contains provider plugins and modules.
+The .terraform.lock.hcl file locks provider versions for consistency.
+-----------------------------------------------------------------------------
+.terraform/
+.terraform.lock.hcl
+
+-----------------------------------------------------------------------------
+TERRAFORM STATE FILES
+Never, ever commit Terraform state files to a public repository.
+Your remote backend (S3) is the single source of truth for your state.
+-----------------------------------------------------------------------------
+*.tfstate
+.tfstate.*
+terraform.tfstate.backup
+-----------------------------------------------------------------------------
+TERRAFORM CRASH LOGS
+Terraform creates this log file if it crashes. It's for debugging locally.
+-----------------------------------------------------------------------------
+crash.log
+crash.*.log
+
+-----------------------------------------------------------------------------
+SENSITIVE VARIABLE FILES
+Do not commit files containing secrets, passwords, or API keys.
+The .tfvars files are typically used for providing sensitive variables.
+-----------------------------------------------------------------------------
+*.tfvars
+*.tfvars.json
+
+-----------------------------------------------------------------------------
+SENSITIVE CREDENTIALS & KEYS
+Ignore local AWS credentials and any downloaded private keys.
+-----------------------------------------------------------------------------
+.aws/
+*.pem
+
+-----------------------------------------------------------------------------
+IDE AND EDITOR CONFIGURATION
+Ignore configuration files from popular editors like VS Code and JetBrains.
+-----------------------------------------------------------------------------
+.vscode/
+.idea/
+
+-----------------------------------------------------------------------------
+OPERATING SYSTEM FILES
+Ignore system-specific files from macOS, Windows, and Linux.
+-----------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+._*
+.Spotlight-V100
+.Trashes
+
+-----------------------------------------------------------------------------
+LOCAL OVERRIDE FILES
+Terraform allows you to create override files for local testing.
+These should not be shared with the team.
+-----------------------------------------------------------------------------
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+-----------------------------------------------------------------------------
+MISCELLANEOUS
+Ignore any plan output files you might save locally.
+-----------------------------------------------------------------------------
+*.tfplan
