@@ -44,6 +44,31 @@ module "database" {
   db_password             = var.db_password
 }
 
+# ------------------------------------------------------------------------------
+# SHARED SSL/TLS CERTIFICATES
+# ------------------------------------------------------------------------------
+
+# Certificate for CloudFront - MUST be in us-east-1
+module "acm_cloudfront" {
+  source = "./modules/acm"
+  providers = {
+    aws = aws.us-east-1
+  }
+
+  project_name = var.project_name
+  environment  = var.environment
+  domain_name  = var.domain_name
+}
+
+# Certificate for ALB - MUST be in the same region as the ALB (ap-southeast-1)
+module "acm_alb" {
+  source = "./modules/acm"  
+  project_name = var.project_name
+  environment  = var.environment
+  domain_name  = var.domain_name
+}
+
+
 # -----------------------------------------------------------------------------
 # APPLICATION LOAD BALANCER (ALB)
 # -----------------------------------------------------------------------------
