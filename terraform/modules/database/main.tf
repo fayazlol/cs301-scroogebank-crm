@@ -18,6 +18,19 @@ resource "aws_elasticache_subnet_group" "redis" {
 }
 
 # -----------------------------------------------------------------------------
+# AWS SECRETS MANAGER
+# Creates a secret to securely store and manage the database password.
+# -----------------------------------------------------------------------------
+resource "aws_secretsmanager_secret" "db_password" {
+  name = "${var.project_name}-db-password-${var.environment}"
+}
+
+resource "aws_secretsmanager_secret_version" "db_password" {
+  secret_id     = aws_secretsmanager_secret.db_password.id
+  secret_string = var.db_password
+}
+
+# -----------------------------------------------------------------------------
 # AURORA POSTGRESQL CLUSTER (MULTI-AZ)
 # This resource defines the overall Aurora cluster, managing the shared storage,
 # database name, credentials, and the single endpoint for your application to connect to.
@@ -40,10 +53,6 @@ resource "aws_rds_cluster" "main" {
   #
   # 2. DELETION PROTECTION: To prevent accidental deletion in production.
   # deletion_protection = true
-  #
-  # 3. SECRETS MANAGER INTEGRATION: To manage the master password securely.
-  # manage_master_user_password = true
-  # master_user_secret_kms_key_id = var.kms_key_arn
 }
 
 # -----------------------------------------------------------------------------

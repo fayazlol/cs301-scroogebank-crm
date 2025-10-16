@@ -31,18 +31,18 @@ variable "alb_listener_rule_priority" {
 variable "task_cpu" {}
 variable "task_memory" {}
 
-# # --- Database Connection Inputs ---
-# variable "db_endpoint" {
-#   description = "The endpoint of the RDS database."
-# }
-# variable "db_name" {
-#   description = "The name of the database."
-# }
-# variable "db_username" {
-#   description = "The username for the database."
-# }
-# variable "db_password_secret_arn" {
-#   description = "The ARN of the Secrets Manager secret for the database password."
-#   sensitive   = true
-# }
+# --- Database Connection Inputs ---
+variable "db_endpoint" {
+  description = "The endpoint of the RDS database."
+}
+variable "db_name" {
+  description = "The name of the database."
+}
+variable "db_username" {
+  description = "The username for the database."
+}
+variable "db_password_secret_arn" {
+  description = "The ARN of the Secrets Manager secret for the database password."
+  sensitive   = true
+}
 
