@@ -30,6 +30,17 @@ resource "aws_cloudfront_distribution" "main" {
 
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
+    
+    forwarded_values {
+      query_string = false
+      cookies {
+        forward = "none"
+      }
+    }
+
+    min_ttl     = 0
+    default_ttl = 3600
+    max_ttl     = 86400
   }
 
   # --- API Behavior (forwards /api/* requests to the ALB) ---
@@ -41,6 +52,7 @@ resource "aws_cloudfront_distribution" "main" {
 
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
+    
     # Forward all headers, cookies, and query strings for API calls
     forwarded_values {
       query_string = true
@@ -49,6 +61,10 @@ resource "aws_cloudfront_distribution" "main" {
       }
       headers = ["*"]
     }
+
+    min_ttl     = 0
+    default_ttl = 0
+    max_ttl     = 0
   }
 
   # --- WAF and Certificate Configuration ---
