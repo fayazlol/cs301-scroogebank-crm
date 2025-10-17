@@ -5,6 +5,15 @@
 resource "aws_s3_bucket" "main" {
   for_each = var.buckets
   bucket   = each.value.name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  tags = {
+    Name        = each.value.name
+    IsWebsite   = tostring(each.value.is_website)
+  }
 }
 
 resource "aws_s3_bucket_website_configuration" "website" {

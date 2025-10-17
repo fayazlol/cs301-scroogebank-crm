@@ -142,23 +142,28 @@ resource "aws_security_group" "alb" {
     to_port     = 80
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow HTTP from anywhere"
   }
 
-  # --- TO BE ADDED LATER ---
-  # When HTTPS is enabled on the ALB, need to add ingress rule
-  # for port 443 here.
-  # ingress {
-  #   from_port   = 443
-  #   to_port     = 443
-  #   protocol    = "tcp"
-  #   cidr_blocks = ["0.0.0.0/0"]
-  # }
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow HTTPS from anywhere"
+  }
 
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow all outbound traffic"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-alb-sg-${var.environment}"
+    Environment = var.environment
   }
 }
 
@@ -172,6 +177,7 @@ resource "aws_security_group" "ecs" {
     to_port         = 0
     protocol        = "-1"
     security_groups = [aws_security_group.alb.id]
+    description     = "Allow all traffic from ALB"
   }
 
   egress {
@@ -179,6 +185,12 @@ resource "aws_security_group" "ecs" {
     to_port     = 0
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow all outbound traffic"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-ecs-sg-${var.environment}"
+    Environment = var.environment
   }
 }
 
@@ -192,6 +204,12 @@ resource "aws_security_group" "db" {
     to_port         = 5432
     protocol        = "tcp"
     security_groups = [aws_security_group.ecs.id]
+    description     = "Allow PostgreSQL from ECS"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-db-sg-${var.environment}"
+    Environment = var.environment
   }
 }
 
@@ -205,6 +223,12 @@ resource "aws_security_group" "redis" {
     to_port         = 6379
     protocol        = "tcp"
     security_groups = [aws_security_group.ecs.id]
+    description     = "Allow Redis from ECS"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-redis-sg-${var.environment}"
+    Environment = var.environment
   }
 }
 

@@ -46,3 +46,15 @@ variable "db_password_secret_arn" {
   sensitive   = true
 }
 
+variable "redis_endpoint" {
+  description = "The endpoint for the Redis cache."
+  type        = string
+  default     = ""
+}
+
+variable "redis_port" {
+  description = "The port for the Redis cache."
+  type        = number
+  default     = 6379
+}
+
