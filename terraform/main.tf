@@ -21,10 +21,20 @@ module "network" {
 }
 
 # ------------------------------------------------------------------------------
+# DATA LAYER (DYNAMODB TABLES)
+# ------------------------------------------------------------------------------
+module "dynamodb" {
+  source       = "./modules/dynamodb"
+  project_name = var.project_name
+  environment  = var.environment
+}
+
+# ------------------------------------------------------------------------------
 # SHARED SSL/TLS CERTIFICATES
 # ------------------------------------------------------------------------------
 
 # Certificate for CloudFront - MUST be in us-east-1
+# Created FIRST to get validation options
 module "acm_cloudfront" {
   source = "./modules/acm"
   # This tells Terraform to use the provider alias configured for us-east-1
@@ -32,9 +42,10 @@ module "acm_cloudfront" {
     aws = aws.us-east-1
   }
 
-  project_name = var.project_name
-  environment  = var.environment
-  domain_name  = var.domain_name
+  project_name              = var.project_name
+  environment               = var.environment
+  domain_name               = var.domain_name
+  validation_record_fqdns   = values(aws_route53_record.cert_validation)[*].fqdn
 }
 
 # Certificate for ALB - MUST be in the same region as the ALB (ap-southeast-1)
@@ -42,9 +53,53 @@ module "acm_alb" {
   source = "./modules/acm"
   # No provider alias is needed here, so it uses the default provider
 
-  project_name = var.project_name
-  environment  = var.environment
-  domain_name  = var.domain_name
+  project_name              = var.project_name
+  environment               = var.environment
+  domain_name               = var.domain_name
+  validation_record_fqdns   = [] # ALB doesn't need custom domain validation
+}
+
+# Route 53 DNS Management
+# Creates validation records after ACM certificates are created
+resource "aws_route53_zone" "main" {
+  name = var.domain_name
+
+  tags = {
+    Name        = "${var.project_name}-hosted-zone-${var.environment}"
+    Environment = var.environment
+    Project     = var.project_name
+  }
+}
+
+# ACM Validation Records for CloudFront certificate
+resource "aws_route53_record" "cert_validation" {
+  for_each = {
+    for dvo in module.acm_cloudfront.validation_options : dvo.domain_name => {
+      name   = dvo.resource_record_name
+      record = dvo.resource_record_value
+      type   = dvo.resource_record_type
+    }
+  }
+
+  allow_overwrite = true
+  name            = each.value.name
+  records         = [each.value.record]
+  ttl             = 60
+  type            = each.value.type
+  zone_id         = aws_route53_zone.main.zone_id
+}
+
+# CloudFront Alias Record - points domain to CloudFront
+resource "aws_route53_record" "cloudfront" {
+  zone_id = aws_route53_zone.main.zone_id
+  name    = var.domain_name
+  type    = "A"
+
+  alias {
+    name                   = module.cloudfront.domain_name
+    zone_id                = module.cloudfront.hosted_zone_id
+    evaluate_target_health = false
+  }
 }
 
 # ------------------------------------------------------------------------------
@@ -107,6 +162,7 @@ module "s3" {
 # ------------------------------------------------------------------------------
 module "cloudfront" {
   source = "./modules/cloudfront"
+  providers = { aws = aws.us-east-1 }
 
   project_name                   = var.project_name
   environment                    = var.environment
@@ -115,6 +171,20 @@ module "cloudfront" {
   alb_dns_name                   = module.alb.dns_name
   # Pass the ARN from the global 'acm_cloudfront' module
   acm_certificate_arn            = module.acm_cloudfront.certificate_arn
+}
+
+# ------------------------------------------------------------------------------
+# AUTHENTICATION & AUTHORIZATION (COGNITO)
+# User authentication, authorization, and identity management
+# ------------------------------------------------------------------------------
+module "cognito" {
+  source = "./modules/cognito"
+
+  project_name            = var.project_name
+  environment             = var.environment
+  frontend_callback_urls  = var.cognito_callback_urls
+  frontend_logout_urls    = var.cognito_logout_urls
+  documents_bucket_arn    = module.s3.bucket_arns["documents"]
 }
 
 # ------------------------------------------------------------------------------
@@ -150,5 +220,7 @@ module "ecs_services" {
   db_name                = module.database.db_name
   db_username            = var.db_username
   db_password_secret_arn = module.database.db_password_secret_arn
+  redis_endpoint         = module.database.redis_endpoint
+  redis_port             = module.database.redis_port
 }
 

@@ -53,6 +53,19 @@ variable "domain_name" {
   type        = string
 }
 
+# --- Cognito Variables ---
+variable "cognito_callback_urls" {
+  description = "List of allowed callback URLs for Cognito authentication"
+  type        = list(string)
+  default     = []
+}
+
+variable "cognito_logout_urls" {
+  description = "List of allowed logout URLs for Cognito authentication"
+  type        = list(string)
+  default     = []
+}
+
 # --- ECS / Compute Variables ---
 variable "task_cpu" {
   description = "The amount of CPU (in CPU units) to allocate to the ECS task."
@@ -77,6 +90,7 @@ variable "microservices" {
     container_image  = string
     task_cpu         = string
     task_memory      = string
+    priority         = number
   }))
   default = {
     "client" = {

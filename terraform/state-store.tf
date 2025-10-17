@@ -6,11 +6,11 @@ terraform {
     }
   }
 
-  # backend "s3" {
-  #   bucket         = var.tfstate_bucket_name
-  #   key            = "global/scrooge-crm/terraform.tfstate"
-  #   region         = var.aws_region
-  #   dynamodb_table = var.tfstate_table_name
-  #   encrypt        = true
-  # }
+  backend "s3" {
+    bucket         = "scrooge-crm-tfstate-bucket"
+    key            = "terraform.tfstate"
+    region         = "ap-southeast-1"
+    encrypt        = true
+    dynamodb_table = "scrooge-crm-tf-locks"
+  }
 }
