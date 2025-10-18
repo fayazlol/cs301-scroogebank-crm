@@ -9,7 +9,7 @@ import { Users, UserPlus, Building2, Activity } from "lucide-react"
 import { ClientList } from "@/components/agent/client-list"
 import { ActivityLog } from "@/components/agent/activity-log"
 import { CreateClientDialog } from "@/components/agent/create-client-dialog"
-import { requireAuth, getUser } from "@/lib/auth"
+import { getUser } from "@/lib/auth"
 
 interface DashboardStats {
   totalClients: number
@@ -29,7 +29,6 @@ export default function AgentDashboard() {
     const [refreshKey] = useState(0)
 
   useEffect(() => {
-    requireAuth("agent")
     fetchStats()
   }, [refreshKey])
 

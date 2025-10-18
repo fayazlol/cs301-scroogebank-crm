@@ -1,0 +1,130 @@
+##frontend int test
+
+from flask import Flask, redirect, url_for, session, render_template_string, request
+from flask_cors import CORS
+from authlib.integrations.flask_client import OAuth
+from auth_config import AuthConfig
+from models import User
+import logging
+import os
+
+
+app = Flask(__name__)
+app.secret_key = AuthConfig.SECRET_KEY
+
+# Enable CORS for frontend communication
+CORS(app, origins=['http://localhost:3000'], supports_credentials=True)
+
+oauth = OAuth(app)
+oauth.register(**AuthConfig.get_oauth_config())
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+@app.route('/')
+##Not in use anymore, used for initial testing before frontend integration
+def index():
+    """Home page with login/logout links"""
+    try:
+        user_data = session.get('user')
+        user = User.from_session(user_data) if user_data else None
+        
+        html = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>User Authentication</title>
+            <style>
+                body {{ font-family: Arial, sans-serif; margin: 40px; }}
+                .container {{ max-width: 600px; margin: 0 auto; }}
+                .user-info {{ background: #f0f0f0; padding: 20px; border-radius: 5px; margin: 20px 0; }}
+                .btn {{ display: inline-block; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; }}
+                .btn:hover {{ background: #0056b3; }}
+                .logout-btn {{ background: #dc3545; }}
+                .logout-btn:hover {{ background: #c82333; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>User Authentication Service</h1>
+                {"<div class='user-info'><h2>Welcome, " + (user.given_name or user.email) + "!</h2><p><strong>Email:</strong> " + user.email + "</p><p><strong>Full Name:</strong> " + (user.given_name or '') + " " + (user.family_name or '') + "</p><p><strong>Preferred Username:</strong> " + (user.preferred_username or 'Not set') + "</p><p><strong>Group:</strong> " + (user.group or 'Not assigned') + "</p><p><strong>User ID:</strong> " + user.sub + "</p><a href='/logout' class='btn logout-btn'>Logout</a></div>" if user
+                else "<div class='user-info'><h2>Welcome!</h2><p>Please log in to access your account.</p><a href='/login' class='btn'>Login with Cognito</a></div>"}
+            </div>
+        </body>
+        </html>
+        """
+        return html
+    except Exception as e:
+        logger.error(f"Error in index route: {str(e)}")
+        return f"Error: {str(e)}", 500
+
+
+
+
+
+##routes
+@app.route('/login')
+def login():
+    """Initiate OAuth login flow"""
+    try:
+        return oauth.oidc.authorize_redirect("http://localhost:5234/authorize")
+    except Exception as e:
+        logger.error(f"Error in login route: {str(e)}")
+        return f"Login Error: {str(e)}", 500
+
+@app.route('/authorize')
+def authorize():
+    """Handle OAuth callback and process user data"""
+    try:
+        print("=== AUTHORIZE ROUTE DEBUG ===")
+        print(f"Request args: {request.args}")
+        print(f"Request form: {request.form}")
+        
+        token = oauth.oidc.authorize_access_token()
+        print(f"Token received: {token}")
+        
+        userinfo = token.get('userinfo', {})
+        print(f"Userinfo: {userinfo}")
+        
+        user = User.from_cognito_userinfo(userinfo)
+        print(f"User created: {user.to_dict()}")
+        
+        session['user'] = user.to_dict()
+        
+        logger.info(f"User authenticated successfully: {user.email}")
+        
+        # Redirect to frontend with appropriate dashboard based on user group
+        if user.group == 'admin':
+            return redirect('http://localhost:3000/admin/dashboard')
+        elif user.group == 'agent':
+            return redirect('http://localhost:3000/agent/dashboard')
+        else:
+            # Default fallback
+            return redirect('http://localhost:3000/')
+        
+    except Exception as e:
+        logger.error(f"Error in authorize route: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return f"Authorization Error: {str(e)}<br><br>Debug info:<br>Request args: {request.args}<br>Request form: {request.form}", 500
+
+@app.route('/logout')
+def logout():
+    """Clear user session and logout"""
+    try:
+        session.pop('user', None)
+        logger.info("User logged out successfully")
+        return redirect("http://localhost:3000/login")
+    except Exception as e:
+        logger.error(f"Error in logout route: {str(e)}")
+        return f"Logout Error: {str(e)}", 500
+
+@app.route('/health')
+def health_check():
+    """Health check endpoint"""
+    return {'status': 'healthy', 'service': 'user-auth'}
+
+if __name__ == '__main__':
+    print("Starting User Authentication Service...")
+    print(f"Cognito User Pool: {AuthConfig.COGNITO_USER_POOL_ID}")
+    print(f"Cognito Client ID: {AuthConfig.COGNITO_CLIENT_ID}")
+    app.run(host='0.0.0.0', port=5234, debug=True)

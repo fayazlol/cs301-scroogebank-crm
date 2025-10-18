@@ -89,5 +89,12 @@ variable "microservices" {
       task_memory     = "512"
     }
     # Add new microservices here in the future
+    "account" = {
+      path_pattern    = "/login/*"
+      container_port  = 8082
+      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
+      task_cpu        = "256"
+      task_memory     = "512"
+    }
   }
 }

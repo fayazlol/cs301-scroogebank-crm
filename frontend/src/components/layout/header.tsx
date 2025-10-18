@@ -2,7 +2,6 @@
 
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
-import { logout } from "@/lib/auth"
 import { LogOut, User } from "lucide-react"
 import {
   DropdownMenu,
@@ -14,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 export function Header() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
 
   if (!user) return null
 
@@ -44,7 +43,7 @@ export function Header() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="text-destructive">
+            <DropdownMenuItem onClick={logout} className="text-destructive cursor-pointer">
               <LogOut className="h-4 w-4 mr-2" />
               Sign Out
             </DropdownMenuItem>

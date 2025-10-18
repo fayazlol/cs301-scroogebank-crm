@@ -6,7 +6,6 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Users, Activity } from "lucide-react"
 import { ActivityLog } from "@/components/admin/activity-log"
-import { requireAuth } from "@/lib/auth"
 
 interface DashboardStats {
   totalUsers: number
@@ -24,7 +23,6 @@ export default function AdminDashboard() {
   })
 
   useEffect(() => {
-    requireAuth("admin")
     fetchStats()
   }, [])
 

@@ -41,6 +41,9 @@ yarn-error.log*
 # GitHub
 .github
 
+#python files
+__pycache__
+
 -----------------------------------------------------------------------------
 TERRAFORM CORE FILES
 These files are generated locally by Terraform during init and plan.
