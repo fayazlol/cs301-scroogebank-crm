@@ -9,8 +9,6 @@ const MOCK_ACTIVITIES = [
     clientId: "C001",
     action: "Create" as const,
     attribute: "Client Profile",
-    beforeValue: "",
-    afterValue: "New Client",
     dateTime: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
   },
   {
@@ -20,8 +18,6 @@ const MOCK_ACTIVITIES = [
     clientId: "C001",
     action: "Update" as const,
     attribute: "Address",
-    beforeValue: "123 Old St",
-    afterValue: "456 New Ave",
     dateTime: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
   },
   {
@@ -31,8 +27,6 @@ const MOCK_ACTIVITIES = [
     clientId: "C002",
     action: "Create" as const,
     attribute: "Account",
-    beforeValue: "",
-    afterValue: "Savings Account",
     dateTime: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
   },
 ]
