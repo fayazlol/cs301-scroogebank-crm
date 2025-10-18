@@ -1,26 +1,77 @@
 import { type NextRequest, NextResponse } from "next/server"
 
 // Mock user storage - in production, use a database
-let USERS = [
+const mockUsers = [
   {
-    id: "1",
-    email: "admin@scroogebank.com",
-    password: "admin123",
-    firstName: "Admin",
-    lastName: "User",
-    role: "admin",
-    disabled: false,
+    id: 1,
+    name: "Sarah Johnson",
+    email: "sarah.johnson@company.com",
+    role: "Admin",
+    status: "Active",
   },
   {
-    id: "2",
-    email: "agent@scroogebank.com",
-    password: "agent123",
-    firstName: "John",
-    lastName: "Agent",
-    role: "agent",
-    disabled: false,
+    id: 2,
+    name: "Michael Chen",
+    email: "michael.chen@company.com",
+    role: "Agent",
+    status: "Active",
+  },
+  {
+    id: 3,
+    name: "Emily Rodriguez",
+    email: "emily.rodriguez@company.com",
+    role: "Agent",
+    status: "Disabled",
+  },
+  {
+    id: 4,
+    name: "David Thompson",
+    email: "david.thompson@company.com",
+    role: "Admin",
+    status: "Active",
+  },
+  {
+    id: 5,
+    name: "Jessica Williams",
+    email: "jessica.williams@company.com",
+    role: "Agent",
+    status: "Active",
+  },
+  {
+    id: 6,
+    name: "Robert Martinez",
+    email: "robert.martinez@company.com",
+    role: "Agent",
+    status: "Disabled",
+  },
+  {
+    id: 7,
+    name: "Amanda Foster",
+    email: "amanda.foster@company.com",
+    role: "Admin",
+    status: "Active",
+  },
+  {
+    id: 8,
+    name: "Christopher Lee",
+    email: "christopher.lee@company.com",
+    role: "Agent",
+    status: "Active",
   },
 ]
+
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+  // Simulate network delay
+  await new Promise((resolve) => setTimeout(resolve, 500))
+
+  const user = mockUsers.find((u) => String(u.id) === params.id)
+
+  if (!user) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 })
+  }
+
+  return NextResponse.json(user)
+}
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -30,7 +81,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ error: "Cannot delete root administrator" }, { status: 403 })
   }
 
-  USERS = USERS.filter((u) => u.id !== id)
+  const user = mockUsers.filter((u) => String(u.id) !== id)
   return NextResponse.json({ success: true })
 }
 
@@ -38,12 +89,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const { id } = await params
   const { disabled } = await request.json()
 
-  const userIndex = USERS.findIndex((u) => u.id === id)
+  const userIndex = mockUsers.findIndex((u) => String(u.id) === id)
   if (userIndex === -1) {
     return NextResponse.json({ error: "User not found" }, { status: 404 })
   }
 
-  USERS[userIndex].disabled = disabled
-  const { password: _, ...userWithoutPassword } = USERS[userIndex]
-  return NextResponse.json(userWithoutPassword)
+  mockUsers[userIndex].status = disabled
+  return NextResponse.json({ success: true })
 }

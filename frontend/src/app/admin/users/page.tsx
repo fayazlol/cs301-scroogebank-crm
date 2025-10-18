@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/dist/client/components/navigation"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { UserPlus, MoreHorizontal, Search } from "lucide-react"
@@ -74,6 +75,7 @@ const users = [
 ]
 
 export default function ManageUsersPage() {
+  const router = useRouter()
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [showUserDialog, setShowUserDialog] = useState(false)
@@ -159,7 +161,9 @@ export default function ManageUsersPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem>Edit User</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => router.push(`/admin/users/${user.id}/edit`)}>
+                                  Edit User
+                                </DropdownMenuItem>
                                 <DropdownMenuItem>
                                   {user.status === "Active" ? "Disable User" : "Enable User"}
                                 </DropdownMenuItem>
