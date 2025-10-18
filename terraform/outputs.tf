@@ -66,3 +66,18 @@ output "database_endpoint" {
   value       = module.database.db_cluster_endpoint
 }
 
+# --- Route 53 Outputs ---
+output "route53_zone_id" {
+  description = "The ID of the Route 53 hosted zone"
+  value       = aws_route53_zone.main.zone_id
+}
+
+output "route53_name_servers" {
+  description = "The name servers for the Route 53 hosted zone (configure these with your domain registrar)"
+  value       = aws_route53_zone.main.name_servers
+}
+
+output "domain_name" {
+  description = "The custom domain name configured for the application"
+  value       = var.domain_name
+}

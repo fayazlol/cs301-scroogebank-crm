@@ -21,3 +21,15 @@ resource "aws_acm_certificate" "main" {
     create_before_destroy = true
   }
 }
+
+# Certificate validation waits for DNS records to be created
+resource "aws_acm_certificate_validation" "main" {
+  count = length(var.validation_record_fqdns) > 0 ? 1 : 0
+  
+  certificate_arn         = aws_acm_certificate.main.arn
+  validation_record_fqdns = var.validation_record_fqdns
+
+  timeouts {
+    create = "10m"
+  }
+}

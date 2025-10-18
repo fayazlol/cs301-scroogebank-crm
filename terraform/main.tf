@@ -45,6 +45,7 @@ module "acm_cloudfront" {
   project_name              = var.project_name
   environment               = var.environment
   domain_name               = var.domain_name
+  # Enable validation now that DNS is propagated
   validation_record_fqdns   = values(aws_route53_record.cert_validation)[*].fqdn
 }
 
@@ -56,7 +57,8 @@ module "acm_alb" {
   project_name              = var.project_name
   environment               = var.environment
   domain_name               = var.domain_name
-  validation_record_fqdns   = [] # ALB doesn't need custom domain validation
+  # Don't validate yet - will be done manually after DNS is configured
+  validation_record_fqdns   = []
 }
 
 # Route 53 DNS Management
@@ -68,6 +70,11 @@ resource "aws_route53_zone" "main" {
     Name        = "${var.project_name}-hosted-zone-${var.environment}"
     Environment = var.environment
     Project     = var.project_name
+  }
+
+  # CRITICAL: Prevent accidental deletion of DNS zone
+  lifecycle {
+    prevent_destroy = true
   }
 }
 

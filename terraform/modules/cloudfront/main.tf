@@ -69,11 +69,12 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- WAF and Certificate Configuration ---
   web_acl_id = aws_wafv2_web_acl.main.arn
-  # aliases    = [var.domain_name]  # Commented out until DNS is configured
+  aliases    = [var.domain_name]
+  
   viewer_certificate {
-    cloudfront_default_certificate = true
-    # acm_certificate_arn = var.acm_certificate_arn  # Uncomment after DNS validation
-    # ssl_support_method  = "sni-only"
+    acm_certificate_arn      = var.acm_certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
 
   restrictions {

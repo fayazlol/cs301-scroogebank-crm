@@ -44,15 +44,17 @@ resource "aws_rds_cluster" "main" {
   master_password         = var.db_password
   db_subnet_group_name    = aws_db_subnet_group.main.name
   vpc_security_group_ids  = [var.db_security_group_id]
-  skip_final_snapshot     = true # Should be 'false' in production
+  skip_final_snapshot     = true
+  deletion_protection     = true
 
-  # --- To add ---
-  # 1. ACKUPS: For disaster recovery.
-  # backup_retention_period = 7
-  # final_snapshot_identifier = "${var.db_name}-final-snapshot"
-  #
-  # 2. DELETION PROTECTION: To prevent accidental deletion in production.
-  # deletion_protection = true
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  tags = {
+    Name        = "${var.db_name}-aurora-cluster-${var.environment}"
+    Environment = var.environment
+  }
 }
 
 # -----------------------------------------------------------------------------

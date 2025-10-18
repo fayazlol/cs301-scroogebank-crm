@@ -3,10 +3,10 @@
 # Stores all application activity logs for audit and compliance
 # -----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "application_logs" {
-  name           = "${var.project_name}-application-logs-${var.environment}"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "log_id"
-  range_key      = "timestamp"
+  name         = "${var.project_name}-application-logs-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "log_id"
+  range_key    = "timestamp"
 
   attribute {
     name = "log_id"
@@ -68,10 +68,10 @@ resource "aws_dynamodb_table" "application_logs" {
 # Stores document verification status and history
 # -----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "verification_records" {
-  name           = "${var.project_name}-verification-records-${var.environment}"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "verification_id"
-  range_key      = "created_at"
+  name         = "${var.project_name}-verification-records-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "verification_id"
+  range_key    = "created_at"
 
   attribute {
     name = "verification_id"
@@ -124,7 +124,6 @@ resource "aws_dynamodb_table" "verification_records" {
   tags = {
     Name        = "${var.project_name}-verification-records-${var.environment}"
     Environment = var.environment
-    Critical    = "true"
   }
 }
 
@@ -133,10 +132,10 @@ resource "aws_dynamodb_table" "verification_records" {
 # Stores all transaction activity and audit trail
 # -----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "transaction_logs" {
-  name           = "${var.project_name}-transaction-logs-${var.environment}"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "transaction_id"
-  range_key      = "timestamp"
+  name         = "${var.project_name}-transaction-logs-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "transaction_id"
+  range_key    = "timestamp"
 
   attribute {
     name = "transaction_id"
@@ -189,7 +188,6 @@ resource "aws_dynamodb_table" "transaction_logs" {
   tags = {
     Name        = "${var.project_name}-transaction-logs-${var.environment}"
     Environment = var.environment
-    Critical    = "true"
   }
 }
 
@@ -198,10 +196,10 @@ resource "aws_dynamodb_table" "transaction_logs" {
 # Stores user login/logout and activity tracking
 # -----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "user_activity" {
-  name           = "${var.project_name}-user-activity-${var.environment}"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "activity_id"
-  range_key      = "timestamp"
+  name         = "${var.project_name}-user-activity-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "activity_id"
+  range_key    = "timestamp"
 
   attribute {
     name = "activity_id"
@@ -263,9 +261,9 @@ resource "aws_dynamodb_table" "user_activity" {
 # Stores active user sessions and tokens
 # -----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "sessions" {
-  name           = "${var.project_name}-sessions-${var.environment}"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "session_id"
+  name         = "${var.project_name}-sessions-${var.environment}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "session_id"
 
   attribute {
     name = "session_id"
