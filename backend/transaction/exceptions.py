@@ -1,3 +1,13 @@
+class ValidationError(Exception):
+    """Raised when there's an error validating transaction data"""
+    pass
+
+
+class NotFoundError(Exception):
+    """Raised when a transaction is not found"""
+    pass
+
+
 class TransactionFileError(Exception):
     """Raised when there's an error processing transaction files"""
     pass
