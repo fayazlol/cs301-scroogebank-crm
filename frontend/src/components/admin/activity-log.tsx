@@ -13,8 +13,6 @@ interface Activity {
   clientId: string
   action: "Create" | "Read" | "Update" | "Delete"
   attribute: string
-  beforeValue: string
-  afterValue: string
   dateTime: string
 }
 
@@ -73,15 +71,10 @@ export function ActivityLog() {
                       {activity.agentName} {activity.action.toLowerCase()}d {activity.attribute}
                     </p>
                     <p className="text-xs text-muted-foreground">Client ID: {activity.clientId}</p>
-                    {activity.action === "Update" && (
-                      <p className="text-xs text-muted-foreground">
-                        Changed from "{activity.beforeValue}" to "{activity.afterValue}"
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(activity.dateTime), { addSuffix: true })}
-                    </p>
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDistanceToNow(new Date(activity.dateTime), { addSuffix: true })}
+                  </p>
                 </div>
               ))}
             </div>
