@@ -1,34 +1,59 @@
-from dataclasses import dataclass
+from pydantic import BaseModel, Field, field_validator
+from typing import Optional
 from datetime import datetime
+from enum import Enum
+import uuid
 
 
-@dataclass
-class Transaction:
-    account_id: int
-    transaction_type: str
+class TransactionType(str, Enum):
+    """Transaction type enumeration."""
+    DEPOSIT = "Deposit"
+    WITHDRAWAL = "Withdrawal"
+
+
+class TransactionStatus(str, Enum):
+    """Transaction status enumeration."""
+    COMPLETED = "Completed"
+    PENDING = "Pending"
+    FAILED = "Failed"
+
+
+class Transaction(BaseModel):
+    """Transaction model matching SFTP JSON format."""
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    client_id: str
+    transaction: str
     amount: float
-    timestamp: datetime
-    reference: str
-    status: str = 'pending'
+    date: str
+    status: str
 
-    def to_dict(self):
-        return {
-            'account_id': self.account_id,
-            'transaction_type': self.transaction_type,
-            'amount': self.amount,
-            'timestamp': self.timestamp.isoformat(),
-            'reference': self.reference,
-            'status': self.status
-        }
-
+    @field_validator('client_id')
     @classmethod
-    def from_file_line(cls, line: str):
-        """Parse a line from transaction file into Transaction object"""
-        fields = line.strip().split(',')
-        return cls(
-            account_id=int(fields[0]),
-            transaction_type=fields[1],
-            amount=float(fields[2]),
-            timestamp=datetime.strptime(fields[3], '%Y-%m-%d %H:%M:%S'),
-            reference=fields[4]
-        )
+    def validate_client_id(cls, v: str) -> str:
+        if not v.startswith('C'):
+            raise ValueError('client_id must start with "C"')
+        return v
+    
+    @field_validator('transaction')
+    @classmethod
+    def validate_transaction_type(cls, v: str) -> str:
+        if v not in ["Deposit", "Withdrawal"]:
+            raise ValueError('transaction must be "Deposit" or "Withdrawal"')
+        return v
+    
+    @field_validator('status')
+    @classmethod
+    def validate_status(cls, v: str) -> str:
+        if v not in ["Completed", "Pending", "Failed"]:
+            raise ValueError('status must be "Completed", "Pending", or "Failed"')
+        return v
+    
+    @field_validator('date')
+    @classmethod
+    def validate_date(cls, v: str) -> str:
+        try:
+            datetime.fromisoformat(v.replace('Z', '+00:00'))
+        except ValueError:
+            raise ValueError('date must be in ISO 8601 format')
+        return v
