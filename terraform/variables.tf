@@ -48,6 +48,24 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "domain_name" {
+  description = "The custom domain name for the application (e.g., crm.yourdomain.com)."
+  type        = string
+}
+
+# --- Cognito Variables ---
+variable "cognito_callback_urls" {
+  description = "List of allowed callback URLs for Cognito authentication"
+  type        = list(string)
+  default     = []
+}
+
+variable "cognito_logout_urls" {
+  description = "List of allowed logout URLs for Cognito authentication"
+  type        = list(string)
+  default     = []
+}
+
 # --- ECS / Compute Variables ---
 variable "task_cpu" {
   description = "The amount of CPU (in CPU units) to allocate to the ECS task."
@@ -72,29 +90,24 @@ variable "microservices" {
     container_image  = string
     task_cpu         = string
     task_memory      = string
+    priority         = number
   }))
   default = {
     "client" = {
       path_pattern    = "/client/*"
       container_port  = 8080
-      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest" 
+      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest" 
       task_cpu        = "256"
       task_memory     = "512"
+      priority        = 100
     },
     "account" = {
       path_pattern    = "/account/*"
       container_port  = 8081
-      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
+      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
       task_cpu        = "256"
       task_memory     = "512"
-    }
-    # Add new microservices here in the future
-    "account" = {
-      path_pattern    = "/login/*"
-      container_port  = 8082
-      container_image = "767397660503.dkr.ecr.us-east-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
-      task_cpu        = "256"
-      task_memory     = "512"
+      priority        = 200
     }
   }
 }

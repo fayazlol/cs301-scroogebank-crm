@@ -1,4 +1,9 @@
-variable "table_name" {
-  description = "The name of the DynamoDB table for state locking."
+variable "project_name" {
+  description = "The name of the project"
+  type        = string
+}
+
+variable "environment" {
+  description = "The deployment environment (e.g., dev, staging, prod)"
   type        = string
 }

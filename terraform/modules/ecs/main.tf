@@ -4,6 +4,20 @@
 # -----------------------------------------------------------------------------
 resource "aws_ecr_repository" "main" {
   name = "${var.project_name}-app-${var.environment}"
+
+  # can enable if we can afford, its like 0.09 per image scanned
+  # image_scanning_configuration {
+  #   scan_on_push = true
+  # }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  tags = {
+    Name        = "${var.project_name}-app-${var.environment}"
+    Environment = var.environment
+  }
 }
 
 # -----------------------------------------------------------------------------
@@ -17,44 +31,55 @@ resource "aws_ecs_task_definition" "main" {
   requires_compatibilities = ["FARGATE"]
   cpu                      = var.task_cpu
   memory                   = var.task_memory
-  # task_role_arn            = aws_iam_role.ecs_task_role.arn  
-  # execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
-  execution_role_arn = data.aws_iam_role.lab_role.arn
-  task_role_arn      = data.aws_iam_role.lab_role.arn 
+  execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
+  task_role_arn            = aws_iam_role.ecs_task_role.arn
 
   container_definitions = jsonencode([{
     name      = "${var.project_name}-container"
     image     = "${aws_ecr_repository.main.repository_url}:latest"
     essential = true
+    
     portMappings = [{
       containerPort = var.container_port
       hostPort      = var.container_port
+      protocol      = "tcp"
     }]
 
-    # --- To add in the future ---
-    # logging for cloudwatch
-    # logConfiguration = {
-    #   logDriver = "awslogs",
-    #   options = {
-    #     "awslogs-group"         = "/ecs/${var.project_name}-${var.environment}"
-    #     "awslogs-region"        = var.aws_region
-    #     "awslogs-stream-prefix" = "ecs"
-    #   }
-    # }
-    #
-    # 2. ENVIRONMENT VARIABLES: To pass database connection details.
-    # environment = [
-    #   { name = "DB_HOST", value = var.db_endpoint },
-    #   { name = "DB_NAME", value = var.db_name },
-    #   { name = "DB_USER", value = var.db_username }
-    # ]
-    #
-    # 3. SECRETS: To securely inject the database password from AWS Secrets Manager.
-    # secrets = [
-    #   { name = "DB_PASSWORD", valueFrom = var.db_password_secret_arn }
-    # ]
+    # Environment variables for database and application configuration
+    environment = [
+      { name = "DB_HOST", value = var.db_endpoint },
+      { name = "DB_NAME", value = var.db_name },
+      { name = "DB_USER", value = var.db_username },
+      { name = "DB_PORT", value = "5432" },
+      { name = "REDIS_HOST", value = var.redis_endpoint },
+      { name = "REDIS_PORT", value = tostring(var.redis_port) },
+      { name = "ENVIRONMENT", value = var.environment }
+    ]
+
+    # Secrets from AWS Secrets Manager
+    secrets = [
+      { 
+        name      = "DB_PASSWORD", 
+        valueFrom = var.db_password_secret_arn 
+      }
+    ]
+
+    # CloudWatch Logs configuration
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = "/ecs/${var.project_name}-${var.environment}"
+        "awslogs-region"        = data.aws_region.current.name
+        "awslogs-stream-prefix" = "ecs"
+        "awslogs-create-group"  = "true"
+      }
+    }
+
   }])
 }
+
+# Data source for current region
+data "aws_region" "current" {}
 
 # -----------------------------------------------------------------------------
 # ECS SERVICE

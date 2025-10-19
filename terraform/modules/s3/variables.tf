@@ -1,4 +1,7 @@
-variable "bucket_name" {
-  description = "The name of the S3 bucket to create. Must be globally unique."
-  type        = string
+variable "buckets" {
+  description = "A map of S3 buckets to create, with their configurations."
+  type = map(object({
+    name       = string
+    is_website = bool
+  }))
 }
