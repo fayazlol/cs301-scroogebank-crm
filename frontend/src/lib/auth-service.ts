@@ -35,18 +35,18 @@ class AuthService {
 
   private async performAuthCheck(): Promise<AuthResponse> {
     try {
-      const response = await fetch('/api/auth/status', {
+      const response = await fetch('http://localhost:5234/api/auth/status', {
         method: 'GET',
         credentials: 'include', 
         headers: {
           'Content-Type': 'application/json',
         },
       })
-
+  
       if (!response.ok) {
         return { user: null, isAuthenticated: false }
       }
-
+  
       const data = await response.json()
       return {
         user: data.user,
@@ -66,16 +66,55 @@ class AuthService {
   /*logout user by calling backend logout endpoint*/
   async logout(): Promise<void> {
     try {
-      await fetch(`${this.backendUrl}/logout`, {
-        method: 'GET',
-        credentials: 'include',
+      // Set the logout flag and some metadata
+      sessionStorage.setItem('logging_out', 'true')
+      sessionStorage.setItem('logout_time', Date.now().toString())
+      
+
+      localStorage.clear()
+      
+      // Clear cookies on frontend domain
+      document.cookie.split(";").forEach(function(c) { 
+        document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
       })
+      
+      window.location.href = `${this.backendUrl}/logout`
     } catch (error) {
       console.error('Logout failed:', error)
+      window.location.href = `${this.backendUrl}/logout`
     }
-    localStorage.removeItem('user')
-    localStorage.removeItem('token')
   }
+  // async logout(): Promise<void> {
+  //   try {
+  //     const response = await fetch(`${this.backendUrl}/logout`, {
+  //       method: 'GET',
+  //       credentials: 'include',
+  //     })
+      
+  //     if (response.ok) {
+  //       const data = await response.json()
+  //       console.log('Logout successful:', data.message)
+        
+  //       // Clear local storage first
+  //       localStorage.removeItem('user')
+  //       localStorage.removeItem('token')
+        
+  //       // If backend provides a Cognito logout URL, redirect to it
+  //       if (data.logout_url) {
+  //         window.location.href = data.logout_url
+  //         return
+  //       }
+  //     } else {
+  //       console.warn('Logout response not ok:', response.status)
+  //     }
+  //   } catch (error) {
+  //     console.error('Logout failed:', error)
+  //   } finally {
+  //     // Always clear local storage regardless of backend response
+  //     localStorage.removeItem('user')
+  //     localStorage.removeItem('token')
+  //   }
+  // }
 
   /*Get user dashboard URL based on user group*/
   getDashboardUrl(group?: string): string {

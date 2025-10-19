@@ -5,6 +5,19 @@ import { authService } from "@/lib/auth-service"
 
 export default function LoginPage() {
   useEffect(() => {
+    const isLoggingOut = sessionStorage.getItem('logging_out') === 'true'
+    const logoutTime = parseInt(sessionStorage.getItem('logout_time') || '0')
+    const currentTime = Date.now()
+    
+    // If we're in a logout flow and it's been less than 5 seconds since logout started
+    if (isLoggingOut && (currentTime - logoutTime) < 5000) {
+      // Just clear the flags and wait for the backend redirect
+      sessionStorage.removeItem('logging_out')
+      sessionStorage.removeItem('logout_time')
+      return
+    }
+    
+    // Otherwise, proceed with normal login flow
     authService.login()
   }, [])
 

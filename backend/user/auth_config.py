@@ -6,17 +6,21 @@ class AuthConfig:
     # Cognito User Pool Configuration
     COGNITO_USER_POOL_ID = os.getenv('COGNITO_USER_POOL_ID')
     COGNITO_CLIENT_ID = os.getenv('COGNITO_CLIENT_ID')
-    COGNITO_CLIENT_SECRET = os.getenv('COGNITO_CLIENT_SECRET')
     
     # OAuth Configuration
-    AUTHORITY = f'https://cognito-idp.us-east-1.amazonaws.com/{COGNITO_USER_POOL_ID}'
-    SERVER_METADATA_URL = f'{AUTHORITY}/.well-known/openid-configuration'
+    COGNITO_BASE_URL = 'https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com'  
+    AUTHORITY = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}'
+    SERVER_METADATA_URL = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}/.well-known/openid-configuration'
     
     # Scopes to request
     OAUTH_SCOPES = 'openid profile'
     
-    # Redirect URLs
+    # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'http://localhost:5234/authorize')
+    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'http://localhost:3000/login')  
+    
+    # Cognito Domain - used for login/logout UI
+    COGNITO_DOMAIN = COGNITO_BASE_URL
     
     # Flask Configuration
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY', os.urandom(24))
@@ -28,7 +32,6 @@ class AuthConfig:
             'name': 'oidc',
             'authority': cls.AUTHORITY,
             'client_id': cls.COGNITO_CLIENT_ID,
-            'client_secret': cls.COGNITO_CLIENT_SECRET,
             'server_metadata_url': cls.SERVER_METADATA_URL,
             'client_kwargs': {'scope': cls.OAUTH_SCOPES}
         }

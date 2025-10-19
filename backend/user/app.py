@@ -1,6 +1,6 @@
 ##frontend int test
 
-from flask import Flask, redirect, url_for, session, render_template_string, request
+from flask import Flask, redirect, url_for, session, render_template_string, request, jsonify
 from flask_cors import CORS
 from authlib.integrations.flask_client import OAuth
 from auth_config import AuthConfig
@@ -11,8 +11,6 @@ import os
 
 app = Flask(__name__)
 app.secret_key = AuthConfig.SECRET_KEY
-
-# Enable CORS for frontend communication
 CORS(app, origins=['http://localhost:3000'], supports_credentials=True)
 
 oauth = OAuth(app)
@@ -66,7 +64,15 @@ def index():
 def login():
     """Initiate OAuth login flow"""
     try:
-        return oauth.oidc.authorize_redirect("http://localhost:5234/authorize")
+        # Clear any existing session
+        session.clear()
+        
+        # Check if we're coming from a logout
+        is_logout = request.args.get('logout') == 'true'
+        
+        # Use the configured redirect URI
+        redirect_uri = AuthConfig.REDIRECT_URI
+        return oauth.oidc.authorize_redirect(redirect_uri)
     except Exception as e:
         logger.error(f"Error in login route: {str(e)}")
         return f"Login Error: {str(e)}", 500
@@ -92,7 +98,6 @@ def authorize():
         
         logger.info(f"User authenticated successfully: {user.email}")
         
-        # Redirect to frontend with appropriate dashboard based on user group
         if user.group == 'admin':
             return redirect('http://localhost:3000/admin/dashboard')
         elif user.group == 'agent':
@@ -111,17 +116,38 @@ def authorize():
 def logout():
     """Clear user session and logout"""
     try:
-        session.pop('user', None)
+        session.clear()      
         logger.info("User logged out successfully")
-        return redirect("http://localhost:3000/login")
+    
+        cognito_logout_url = (
+            f"{AuthConfig.COGNITO_BASE_URL}/logout?"
+            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
+            f"logout_uri={AuthConfig.LOGOUT_URI}"
+        )
+        return redirect(cognito_logout_url)
     except Exception as e:
         logger.error(f"Error in logout route: {str(e)}")
-        return f"Logout Error: {str(e)}", 500
+        return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/health')
 def health_check():
     """Health check endpoint"""
     return {'status': 'healthy', 'service': 'user-auth'}
+
+@app.route('/api/auth/status')
+def auth_status():
+    """Check if user is authenticated"""
+    user_data = session.get('user')
+    if user_data:
+        return jsonify({
+            'authenticated': True,
+            'user': user_data
+        }), 200
+    else:
+        return jsonify({
+            'authenticated': False,
+            'user': None
+        }), 400
 
 if __name__ == '__main__':
     print("Starting User Authentication Service...")
