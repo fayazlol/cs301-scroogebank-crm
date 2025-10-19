@@ -1,0 +1,13 @@
+[Unit]
+Description=My SFTP Automated 15-secs Service
+After=network.target
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/home/ec2-user
+ExecStart=/usr/bin/python3 /home/ec2-user/sftp/transactions/mock_transactions.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
