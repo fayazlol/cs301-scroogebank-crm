@@ -1,0 +1,93 @@
+name: Deploy Lambda Functions
+
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - "backend/log/**"
+            - "backend/transaction/**"
+            - "backend/user/**"
+            - "backend/verification/**"
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                service: # Please modify the lambda function names
+                    - folder: log
+                      lambda_function: projtest-log
+                    - folder: transaction
+                      lambda_function: projtest
+                    - folder: user
+                      lambda_function: projtest-user
+                    - folder: verification
+                      lambda_function: projtest-verification
+            fail-fast: false # Allow other matrix jobs to continue if one fails
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 2 # Fetch last two commits to compare changes
+
+            - name: Check for changes in folder
+              uses: dorny/paths-filter@v3
+              id: changes
+              with:
+                  filters: |
+                      folder_changed: backend/${{ matrix.service.folder }}/**
+
+            - name: Set up Python 3.11
+              if: steps.changes.outputs.folder_changed == 'true'
+              uses: actions/setup-python@v5
+              with:
+                  python-version: "3.11"
+
+            - name: Create deployment structure
+              if: steps.changes.outputs.folder_changed == 'true'
+              run: mkdir -p lambda_layer_${{ matrix.service.folder }}
+
+            - name: Install dependencies
+              if: steps.changes.outputs.folder_changed == 'true'
+              run: |
+                  pip install \
+                    --platform manylinux2014_x86_64 \
+                    --target=./lambda_layer_${{ matrix.service.folder }} \
+                    --implementation cp \
+                    --python-version 3.11 \
+                    --only-binary=:all: \
+                    --upgrade \
+                    -r backend/${{ matrix.service.folder }}/requirements.txt
+
+            - name: Copy Python code
+              if: steps.changes.outputs.folder_changed == 'true'
+              run: cp backend/${{ matrix.service.folder }}/*.py lambda_layer_${{ matrix.service.folder }}/
+
+            - name: Zip deployment package
+              if: steps.changes.outputs.folder_changed == 'true'
+              run: |
+                  cd lambda_layer_${{ matrix.service.folder }}
+                  zip -r ../lambda_deployment_${{ matrix.service.folder }}.zip .
+
+            - name: Configure AWS credentials
+              if: steps.changes.outputs.folder_changed == 'true'
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+                  aws-region: ${{ secrets.AWS_REGION }}
+
+            - name: Update Lambda function code
+              if: steps.changes.outputs.folder_changed == 'true'
+              run: |
+                  aws lambda update-function-code \
+                    --function-name ${{ matrix.service.lambda_function }} \
+                    --zip-file fileb://lambda_deployment_${{ matrix.service.folder }}.zip
+
+            - name: Clean up
+              if: always() && steps.changes.outputs.folder_changed == 'true'
+              run: |
+                  rm -rf lambda_layer_${{ matrix.service.folder }} lambda_deployment_${{ matrix.service.folder }}.zip
