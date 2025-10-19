@@ -21,3 +21,11 @@ class DatabaseError(Exception):
 class SFTPConnectionError(Exception):
     """Raised when there's an error connecting to SFTP server"""
     pass
+
+class TransactionNotFoundError(Exception):
+    """Raised when a specific transaction is not found"""
+    pass
+
+class DuplicateTransactionError(Exception):
+    """Raised when attempting to create a duplicate transaction"""
+    pass

@@ -3,8 +3,8 @@ from .repository import (
     TransactionRepository,
     InMemoryTransactionRepository
 )
-from .service import TransactionService
-from .exceptions import NotFoundError, ValidationError
+from service import TransactionService
+from exceptions import NotFoundError, ValidationError
 
 __all__ = [
     "Transaction",
