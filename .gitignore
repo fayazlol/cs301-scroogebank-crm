@@ -39,8 +39,7 @@ yarn-error.log*
 .env.production.local
 
 # GitHub
-.github
-!github/workflows/
+#.github
 
 -----------------------------------------------------------------------------
 TERRAFORM CORE FILES
