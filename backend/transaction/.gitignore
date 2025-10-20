@@ -1,0 +1,10 @@
+# Python dependencies installed by Terraform
+python/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+.pytest_cache/
+.coverage

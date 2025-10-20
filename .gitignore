@@ -35,6 +35,7 @@ yarn-error.log*
 .pytest_cache/
 __pycache__/
 *.pyc   
+backend/transaction/python/  # Lambda dependencies folder   
 
 # Virtual Environments
 .venv/
@@ -132,3 +133,6 @@ terraform/DNS_VALIDATION_STEPS.md
 terraform/DOMAIN_UPDATE_GUIDE.md
 terraform/SETUP_SUMMARY.md
 terraform/PHASE_2_COMPLETE.md
+BACKEND_JWT_AUTHENTICATION_GUIDE.md
+SFTP_LAMBDA_DEPLOYMENT_GUIDE.md
+Project Architecture-Combined Architecture.drawio.png

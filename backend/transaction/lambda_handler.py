@@ -14,7 +14,10 @@ from repository import InMemoryTransactionRepository
 from processor import TransactionProcessor
 
 # Configure logging
-logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger("transaction_ingest")
 
 # Initialize service and processor

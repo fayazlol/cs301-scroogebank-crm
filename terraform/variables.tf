@@ -28,14 +28,6 @@ variable "environment" {
   type        = string
 }
 
-variable "tfstate_table_name"{
-  description = "Table name for dynamodb"
-}
-
-variable "tfstate_bucket_name"{
-  description = "bucket name for s3"
-}
-
 # --- Database Variables ---
 variable "db_username" {
   description = "The master username for the RDS Aurora database."
@@ -64,6 +56,19 @@ variable "cognito_logout_urls" {
   description = "List of allowed logout URLs for Cognito authentication"
   type        = list(string)
   default     = []
+}
+
+# SFTP Lambda configuration
+variable "sftp_secret_name" {
+  description = "Name of the Secrets Manager secret that contains SFTP credentials (optional)."
+  type        = string
+  default     = ""
+}
+
+variable "sftp_path" {
+  description = "Remote path on the SFTP server where transaction files are stored"
+  type        = string
+  default     = "/transactions"
 }
 
 # --- ECS / Compute Variables ---

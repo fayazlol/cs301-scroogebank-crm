@@ -47,9 +47,9 @@ resource "aws_rds_cluster" "main" {
   skip_final_snapshot     = true
   deletion_protection     = true
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name        = "${var.db_name}-aurora-cluster-${var.environment}"
