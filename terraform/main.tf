@@ -111,18 +111,19 @@ resource "aws_route53_record" "cloudfront" {
 # ------------------------------------------------------------------------------
 # DATA & CACHING LAYER
 # ------------------------------------------------------------------------------
-# module "database" {
-#   source                  = "./modules/database"
-#   project_name            = var.project_name
-#   environment             = var.environment
-#   database_subnet_ids     = module.network.database_subnet_ids
-#   db_security_group_id    = module.network.db_security_group_id
-#   redis_security_group_id = module.network.redis_security_group_id
-#   vpc_id                  = module.network.vpc_id
-#   db_name                 = var.db_name
-#   db_username             = var.db_username
-#   db_password             = var.db_password
-# }
+
+module "database" {
+  source                  = "./modules/database"
+  project_name            = var.project_name
+  environment             = var.environment
+  database_subnet_ids     = module.network.database_subnet_ids
+  db_security_group_id    = module.network.db_security_group_id
+  redis_security_group_id = module.network.redis_security_group_id
+  vpc_id                  = module.network.vpc_id
+  db_name                 = var.db_name
+  db_username             = var.db_username
+  db_password             = var.db_password
+}
 
 
 # ------------------------------------------------------------------------------

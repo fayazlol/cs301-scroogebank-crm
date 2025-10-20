@@ -41,3 +41,4 @@ class InMemoryTransactionRepository:
     def count(self) -> int:
         """Count total transactions."""
         return len(self.transactions)
+    
