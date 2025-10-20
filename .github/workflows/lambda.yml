@@ -15,15 +15,15 @@ jobs:
         runs-on: ubuntu-latest
         strategy:
             matrix:
-                service: # Please modify the lambda function names
+                service:
                     - folder: log
-                      lambda_function: projtest-log
+                      lambda_function: scrooge-crm-dev-log-processor
                     - folder: transaction
-                      lambda_function: projtest
+                      lambda_function: scrooge-crm-dev-transaction-processor
                     - folder: user
-                      lambda_function: projtest-user
+                      lambda_function: scrooge-crm-dev-user-processor
                     - folder: verification
-                      lambda_function: projtest-verification
+                      lambda_function: scrooge-crm-dev-verification-processor
             fail-fast: false # Allow other matrix jobs to continue if one fails
 
         steps:
