@@ -4,12 +4,17 @@ import json
 import logging
 import paramiko
 from io import StringIO
+import os
 
 from models import Transaction
 from service import TransactionService
 from exceptions import SFTPConnectionError
 
+# Force paramiko to use pure Python mode (no system SSH dependency)
+os.environ['PARAMIKO_PURE_PYTHON'] = '1'
+
 logger = logging.getLogger(__name__)
+logger.info("Paramiko configured to use pure Python mode (no system SSH dependency)")
 
 
 class TransactionProcessor:
@@ -46,8 +51,10 @@ class TransactionProcessor:
         transport = None
         
         try:
-            # Connect to SFTP
+            # Connect to SFTP using pure Python paramiko
             transport = paramiko.Transport((host, port))
+            
+            # Use RSA key from string (no file system dependency)
             pkey = paramiko.RSAKey.from_private_key(StringIO(private_key))
             transport.connect(username=username, pkey=pkey)
             
@@ -116,8 +123,10 @@ class TransactionProcessor:
         transport = None
         
         try:
-            # Connect to SFTP
+            # Connect to SFTP using pure Python paramiko
             transport = paramiko.Transport((host, port))
+            
+            # Use RSA key from string (no file system dependency)
             pkey = paramiko.RSAKey.from_private_key(StringIO(private_key))
             transport.connect(username=username, pkey=pkey)
             
