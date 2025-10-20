@@ -87,55 +87,6 @@ class TransactionProcessor:
             if transport:
                 transport.close()
     
-    def archive_sftp_file(
-        self,
-        host: str,
-        remote_path: str,
-        username: str,
-        private_key: str,
-        port: int = 22
-    ) -> bool:
-        """
-        Archive (rename) a processed file on SFTP server.
-        
-        Args:
-            host: SFTP server hostname
-            remote_path: Full path to file
-            username: SFTP username
-            private_key: Private key content
-            port: SFTP port
-        
-        Returns:
-            True if archived successfully
-        """
-        sftp_client = None
-        transport = None
-        
-        try:
-            # Connect to SFTP
-            transport = paramiko.Transport((host, port))
-            pkey = paramiko.RSAKey.from_private_key(StringIO(private_key))
-            transport.connect(username=username, pkey=pkey)
-            
-            sftp_client = paramiko.SFTPClient.from_transport(transport)
-            
-            # Rename file
-            archive_path = f"{remote_path}.processed"
-            sftp_client.rename(remote_path, archive_path)
-            
-            logger.info(f"Archived {remote_path} to {archive_path}")
-            return True
-            
-        except Exception as e:
-            logger.warning(f"Failed to archive {remote_path}: {str(e)}")
-            return False
-        
-        finally:
-            if sftp_client:
-                sftp_client.close()
-            if transport:
-                transport.close()
-    
     def list_sftp_files(
         self,
         host: str,

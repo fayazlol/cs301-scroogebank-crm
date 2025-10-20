@@ -228,15 +228,6 @@ def handle_sftp_processing_with_time_filter(
                 total_processed += result['processed']
                 total_failed += result['failed']
                 
-                # Archive processed file using processor
-                processor.archive_sftp_file(
-                    host=sftp_host,
-                    remote_path=remote_path,
-                    username=sftp_username,
-                    private_key=sftp_private_key,
-                    port=sftp_port
-                )
-                
             except Exception as file_ex:
                 logger.error("Failed to process file %s: %s", filename, file_ex)
                 summary["errors"].append(f"Failed to process {filename}: {str(file_ex)}")

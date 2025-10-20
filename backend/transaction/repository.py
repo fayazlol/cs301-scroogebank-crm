@@ -5,6 +5,8 @@ from models import Transaction
 
 class InMemoryTransactionRepository:
     """In-memory repository for testing without database."""
+
+    # to be changed to rds connection once rds is online
     
     def __init__(self):
         self.transactions: Dict[str, Transaction] = {}
