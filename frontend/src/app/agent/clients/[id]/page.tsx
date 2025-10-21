@@ -30,7 +30,7 @@ interface Client {
 
 export default function ClientDetailPage() {
   const params = useParams()
-  const id = params.clientId as string
+  const id = params.id as string
   const router = useRouter()
   const [client, setClient] = useState<Client | null>(null)
   const [loading, setLoading] = useState(true)
