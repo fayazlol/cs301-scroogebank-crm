@@ -54,5 +54,32 @@ output "agent_group_role_arn" {
   value       = aws_iam_role.cognito_agent_group.arn
 }
 
+# Backend API Client outputs for JWT validation
+output "backend_client_id" {
+  description = "The ID of the backend API client for token validation"
+  value       = aws_cognito_user_pool_client.backend_api.id
+}
+
+output "backend_client_secret" {
+  description = "The secret of the backend API client"
+  value       = aws_cognito_user_pool_client.backend_api.client_secret
+  sensitive   = true
+}
+
+output "jwt_issuer" {
+  description = "JWT issuer URL for token validation"
+  value       = "https://cognito-idp.${data.aws_region.current.name}.amazonaws.com/${aws_cognito_user_pool.main.id}"
+}
+
+output "jwks_uri" {
+  description = "JWKS URI for JWT public key verification"
+  value       = "https://cognito-idp.${data.aws_region.current.name}.amazonaws.com/${aws_cognito_user_pool.main.id}/.well-known/jwks.json"
+}
+
+output "api_resource_server_id" {
+  description = "Resource server identifier for API scopes"
+  value       = aws_cognito_resource_server.api.identifier
+}
+
 # Data source to get current region
 data "aws_region" "current" {}

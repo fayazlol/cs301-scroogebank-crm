@@ -22,7 +22,15 @@ resource "aws_lb_target_group" "main" {
   target_type = "ip" 
 
   health_check {
-    path = "/health" 
+    enabled             = true
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    timeout             = 5
+    interval            = 30
+    path                = "/health"
+    matcher             = "200"
+    port                = "traffic-port"
+    protocol            = "HTTP"
   }
 }
 
@@ -46,18 +54,17 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-# resource "aws_lb_listener" "https" {
-#   load_balancer_arn = aws_lb.main.arn
-#   port              = 443
-#   protocol          = "HTTPS"
+resource "aws_lb_listener" "https" {
+  count = var.acm_certificate_arn != "" ? 1 : 0
+  
+  load_balancer_arn = aws_lb.main.arn
+  port              = 443
+  protocol          = "HTTPS"
 
-#   #to add---
-#   #Need to add ceritication in Cert manager and provide the arn here for https
-#   # certificate_arn   = var.acm_certificate_arn
+  certificate_arn   = var.acm_certificate_arn
 
-#   # Return fixed response for now
-#   default_action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.main.arn
-#   }
-# }
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.main.arn
+  }
+}

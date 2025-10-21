@@ -52,7 +52,6 @@ module "acm_cloudfront" {
 # Certificate for ALB - MUST be in the same region as the ALB (ap-southeast-1)
 module "acm_alb" {
   source = "./modules/acm"
-  # No provider alias is needed here, so it uses the default provider
 
   project_name              = var.project_name
   environment               = var.environment
@@ -112,6 +111,7 @@ resource "aws_route53_record" "cloudfront" {
 # ------------------------------------------------------------------------------
 # DATA & CACHING LAYER
 # ------------------------------------------------------------------------------
+
 module "database" {
   source                  = "./modules/database"
   project_name            = var.project_name
@@ -138,11 +138,6 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
-}
-
-# A single, shared ECS cluster to host all our microservices.
-resource "aws_ecs_cluster" "main" {
-  name = "${var.project_name}-cluster-${var.environment}"
 }
 
 # ------------------------------------------------------------------------------
@@ -199,35 +194,139 @@ module "cognito" {
 # This block iterates over the 'microservices' map and creates a dedicated
 # ECS service and ALB target group for each one.
 # ------------------------------------------------------------------------------
-module "ecs_services" {
-  source   = "./modules/ecs"
-  for_each = var.microservices # This creates one module instance per service
 
-  # --- General Info ---
-  project_name          = "${var.project_name}-${each.key}" 
-  environment           = var.environment
-  ecs_cluster_name      = aws_ecs_cluster.main.name
-  vpc_id                = module.network.vpc_id
-  private_subnet_ids    = module.network.private_subnet_ids
-  ecs_security_group_id = module.network.ecs_security_group_id
+# A single, shared ECS cluster to host all our microservices.
+# resource "aws_ecs_cluster" "main" {
+#   name = "${var.project_name}-cluster-${var.environment}"
+# }
 
-  # --- ALB Connection Info ---
-  alb_listener_arn           = module.alb.listener_arn
-  path_pattern               = each.value.path_pattern
-  alb_listener_rule_priority = each.value.priority
+# module "ecs_services" {
+#   source   = "./modules/ecs"
+#   for_each = var.microservices # This creates one module instance per service
 
-  # --- Container & Task Info ---
-  container_image = each.value.container_image
-  container_port  = each.value.container_port
-  task_cpu        = each.value.task_cpu
-  task_memory     = each.value.task_memory
+#   # --- General Info ---
+#   project_name          = "${var.project_name}-${each.key}" 
+#   environment           = var.environment
+#   ecs_cluster_name      = aws_ecs_cluster.main.name
+#   vpc_id                = module.network.vpc_id
+#   private_subnet_ids    = module.network.private_subnet_ids
+#   ecs_security_group_id = module.network.ecs_security_group_id
 
-  # --- Database Connection Info (passed to the container) ---
-  db_endpoint            = module.database.db_cluster_endpoint
-  db_name                = module.database.db_name
-  db_username            = var.db_username
-  db_password_secret_arn = module.database.db_password_secret_arn
-  redis_endpoint         = module.database.redis_endpoint
-  redis_port             = module.database.redis_port
+#   # --- ALB Connection Info ---
+#   alb_listener_arn           = module.alb.listener_arn
+#   path_pattern               = each.value.path_pattern
+#   alb_listener_rule_priority = each.value.priority
+
+#   # --- Container & Task Info ---
+#   container_image = each.value.container_image
+#   container_port  = each.value.container_port
+#   task_cpu        = each.value.task_cpu
+#   task_memory     = each.value.task_memory
+
+#   # --- Database Connection Info (passed to the container) ---
+#   db_endpoint            = module.database.db_cluster_endpoint
+#   db_name                = module.database.db_name
+#   db_username            = var.db_username
+#   db_password_secret_arn = module.database.db_password_secret_arn
+#   redis_endpoint         = module.database.redis_endpoint
+#   redis_port             = module.database.redis_port
+
+#   # --- Auto Scaling Configuration ---
+#   min_capacity        = 1    # Minimum number of tasks
+#   max_capacity        = 10   # Maximum number of tasks
+#   cpu_target_value    = 70   # CPU utilization target (percentage)
+#   memory_target_value = 80   # Memory utilization target (percentage)
+# }
+
+# ------------------------------------------------------------------------------
+# SFTP SERVER FOR TRANSACTION FILES
+# ------------------------------------------------------------------------------
+# module "sftp_server" {
+#   source = "./modules/sftp"
+
+#   project_name         = var.project_name
+#   environment          = var.environment
+#   vpc_id               = module.network.vpc_id
+#   private_subnet_ids   = module.network.private_subnet_ids
+#   instance_type        = "t3.micro"
+  
+#   # Allow access from VPC and Lambda security group
+#   allowed_cidr_blocks  = [module.network.vpc_cidr]
+# }
+
+# # ------------------------------------------------------------------------------
+# # SECRETS MANAGER SECRET FOR SFTP CREDENTIALS
+# # ------------------------------------------------------------------------------
+resource "aws_secretsmanager_secret" "sftp_credentials" {
+  name                    = "sftp/transaction-ingest-key"
+  description             = "SFTP credentials for transaction file processing"
+  recovery_window_in_days = 7
+
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-sftp-secret"
+    Environment = var.environment
+    Project     = var.project_name
+    Purpose     = "SFTP authentication for transaction processing"
+  }
+}
+
+# ------------------------------------------------------------------------------
+# SSM PARAMETERS FOR SFTP CONFIGURATION (COMMENTED FOR FUTURE USE)
+# ------------------------------------------------------------------------------
+# resource "aws_ssm_parameter" "sftp_secret_name" {
+#   name  = "/${var.project_name}/${var.environment}/sftp/secret-name"
+#   type  = "String"
+#   value = aws_secretsmanager_secret.sftp_credentials.name
+#   description = "Name of the Secrets Manager secret containing SFTP credentials"
+
+#   tags = {
+#     Name        = "${var.project_name}-${var.environment}-sftp-secret-name"
+#     Environment = var.environment
+#     Project     = var.project_name
+#   }
+# }
+
+# resource "aws_ssm_parameter" "sftp_path" {
+#   name  = "/${var.project_name}/${var.environment}/sftp/path"
+#   type  = "String"
+#   value = "/home/ec2-user/sftp/transactions"
+#   description = "Remote path on SFTP server where transaction files are stored"
+
+#   tags = {
+#     Name        = "${var.project_name}-${var.environment}-sftp-path"
+#     Environment = var.environment
+#     Project     = var.project_name
+#   }
+# }
+
+# ------------------------------------------------------------------------------
+# LAMBDA FUNCTION FOR TRANSACTION PROCESSING
+# ------------------------------------------------------------------------------
+module "transaction_lambda" {
+  source = "./modules/lambda"
+
+  project_name             = var.project_name
+  environment              = var.environment
+  vpc_id                   = module.network.vpc_id
+  private_subnet_ids       = module.network.private_subnet_ids
+  lambda_security_group_id = module.network.lambda_security_group_id
+
+  # SFTP server connection 
+  sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
+  sftp_path                = var.sftp_path
+
+  # Database connection (commented out - no database module yet)
+  # db_endpoint              = module.database.db_cluster_endpoint
+  # db_name                  = module.database.db_name
+  # db_username              = var.db_username
+  # db_password_secret_arn   = module.database.db_password_secret_arn
+
+  # Lambda configuration
+  lambda_runtime           = "python3.11"
+  lambda_timeout           = 300  # 5 minutes
+  lambda_memory_size       = 256
+  schedule_expression      = "rate(15 minutes)"  # Run every 15 minutes
+
+  # depends_on = [module.sftp_server]
 }
 
