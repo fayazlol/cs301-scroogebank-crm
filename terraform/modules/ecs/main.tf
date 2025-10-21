@@ -104,12 +104,62 @@ resource "aws_ecs_service" "main" {
     container_port   = var.container_port
   }
 
-  # --- TO ADD---
-  # 1. AUTO SCALING: To handle changes in load automatically. You would add
-  #    aws_appautoscaling_target and aws_appautoscaling_policy resources.
-  #
-  # 2. HEALTH CHECK GRACE PERIOD: To give your container time to start up
-  #    before the load balancer marks it as unhealthy.
-  # health_check_grace_period_seconds = 120
+  # Health check grace period to give container time to start
+  health_check_grace_period_seconds = 120
+
+  # Ignore changes to desired_count since auto scaling will manage it
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+}
+
+# -----------------------------------------------------------------------------
+# AUTO SCALING TARGET
+# Defines the scalable dimension for the ECS service
+# -----------------------------------------------------------------------------
+resource "aws_appautoscaling_target" "ecs_target" {
+  max_capacity       = var.max_capacity
+  min_capacity       = var.min_capacity
+  resource_id        = "service/${var.ecs_cluster_name}/${aws_ecs_service.main.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+# -----------------------------------------------------------------------------
+# AUTO SCALING POLICY - CPU Based
+# Scales based on average CPU utilization
+# -----------------------------------------------------------------------------
+resource "aws_appautoscaling_policy" "ecs_policy_cpu" {
+  name               = "${var.project_name}-cpu-scaling-${var.environment}"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.ecs_target.resource_id
+  scalable_dimension = aws_appautoscaling_target.ecs_target.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.ecs_target.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+    target_value = var.cpu_target_value
+  }
+}
+
+# -----------------------------------------------------------------------------
+# AUTO SCALING POLICY - Memory Based
+# Scales based on average memory utilization  
+# -----------------------------------------------------------------------------
+resource "aws_appautoscaling_policy" "ecs_policy_memory" {
+  name               = "${var.project_name}-memory-scaling-${var.environment}"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.ecs_target.resource_id
+  scalable_dimension = aws_appautoscaling_target.ecs_target.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.ecs_target.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageMemoryUtilization"
+    }
+    target_value = var.memory_target_value
+  }
 }
 

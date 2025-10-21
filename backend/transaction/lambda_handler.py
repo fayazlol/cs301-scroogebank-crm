@@ -14,7 +14,10 @@ from repository import InMemoryTransactionRepository
 from processor import TransactionProcessor
 
 # Configure logging
-logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger("transaction_ingest")
 
 # Initialize service and processor
@@ -26,6 +29,10 @@ processor = TransactionProcessor(service)
 SIMULATE_SFTP_FAILURE = os.getenv("SIMULATE_SFTP_FAILURE") == "1"
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
 SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME", "sftp/transaction-ingest-key")
+
+# Error handling and notifications configuration
+DLQ_URL = os.getenv("DLQ_URL")  # SQS Dead Letter Queue URL
+SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN")  # SNS Topic ARN for notifications
 
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -111,7 +118,21 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     except Exception as ex:
         logger.exception("Unexpected error in lambda_handler")
         summary["status"] = "FAILED"
-        summary["errors"].append(f"Unexpected error: {str(ex)}")
+        error_msg = f"Unexpected error: {str(ex)}"
+        summary["errors"].append(error_msg)
+
+        # Best-effort notifications
+        try:
+            if DLQ_URL:
+                send_to_dlq(event, error_msg, context)
+            if SNS_TOPIC_ARN:
+                send_sns_notification(
+                    subject="Transaction Processing Critical Failure",
+                    message=error_msg,
+                    error_type="CRITICAL"
+                )
+        except Exception as notify_ex:
+            logger.error("Failed to send failure notifications: %s", str(notify_ex))
 
     return summary
 
@@ -136,6 +157,50 @@ def get_sftp_credentials() -> Dict[str, str]:
     except Exception as e:
         logger.error(f"Failed to retrieve SFTP credentials: {str(e)}")
         raise
+
+
+def send_to_dlq(event: Dict[str, Any], error: str, context: Any = None) -> None:
+    """Send a failure message to the configured SQS DLQ (best-effort)."""
+    if not DLQ_URL:
+        return
+    try:
+        sqs = boto3.client('sqs')
+        message = {
+            "original_event": event,
+            "error_message": error,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "function_name": getattr(context, 'function_name', 'unknown') if context else 'unknown',
+            "request_id": getattr(context, 'aws_request_id', 'unknown') if context else 'unknown'
+        }
+        response = sqs.send_message(
+            QueueUrl=DLQ_URL,
+            MessageBody=json.dumps(message, default=str)
+        )
+        logger.info("Sent message to DLQ: %s", response.get('MessageId'))
+    except Exception as e:
+        logger.error("Failed to send to DLQ: %s", str(e))
+
+
+def send_sns_notification(subject: str, message: str, error_type: str = "ERROR") -> None:
+    """Publish a notification to SNS (best-effort)."""
+    if not SNS_TOPIC_ARN:
+        return
+    try:
+        sns = boto3.client('sns')
+        formatted = (
+            f"Transaction Processing Notification\n\n"
+            f"Type: {error_type}\n"
+            f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n\n"
+            f"Details:\n{message}"
+        )
+        response = sns.publish(
+            TopicArn=SNS_TOPIC_ARN,
+            Subject=subject,
+            Message=formatted
+        )
+        logger.info("Published SNS message: %s", response.get('MessageId'))
+    except Exception as e:
+        logger.error("Failed to publish SNS notification: %s", str(e))
 
 
 def handle_sftp_processing_with_time_filter(
@@ -228,31 +293,58 @@ def handle_sftp_processing_with_time_filter(
                 total_processed += result['processed']
                 total_failed += result['failed']
                 
-                # Archive processed file using processor
-                processor.archive_sftp_file(
-                    host=sftp_host,
-                    remote_path=remote_path,
-                    username=sftp_username,
-                    private_key=sftp_private_key,
-                    port=sftp_port
-                )
-                
             except Exception as file_ex:
                 logger.error("Failed to process file %s: %s", filename, file_ex)
                 summary["errors"].append(f"Failed to process {filename}: {str(file_ex)}")
                 total_failed += 1
         
-        return {
+        result_payload = {
             "records_received": total_processed + total_failed,
             "records_processed": total_processed,
             "records_failed": total_failed,
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
+
+        # If partial failures occurred, send a warning notification (best-effort)
+        if total_failed > 0 and SNS_TOPIC_ARN:
+            try:
+                send_sns_notification(
+                    subject="Transaction Processing Partial Failure",
+                    message=(
+                        f"Processed: {total_processed}, Failed: {total_failed} "
+                        f"in window {summary.get('time_window_start')} - {summary.get('time_window_end')}"
+                    ),
+                    error_type="WARNING"
+                )
+            except Exception as notify_ex:
+                logger.error("Failed to send partial failure notification: %s", str(notify_ex))
+
+        return result_payload
         
     except Exception as e:
         msg = f"SFTP processing failed: {str(e)}"
         logger.exception(msg)
         summary["errors"].append(msg)
+
+        # Best-effort notifications for SFTP failures
+        try:
+            # Recreate minimal event context for DLQ payload
+            minimal_event = {
+                "detail-type": "Scheduled Event",
+                "source": "aws.scheduler",
+                "detail": detail
+            }
+            if DLQ_URL:
+                send_to_dlq(minimal_event, msg)
+            if SNS_TOPIC_ARN:
+                send_sns_notification(
+                    subject="Transaction Processing SFTP Failure",
+                    message=msg,
+                    error_type="ERROR"
+                )
+        except Exception as notify_ex:
+            logger.error("Failed to send SFTP failure notifications: %s", str(notify_ex))
+
         return summary
 
 

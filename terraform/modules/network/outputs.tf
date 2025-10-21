@@ -53,3 +53,8 @@ output "redis_security_group_id" {
   value       = aws_security_group.redis.id
 }
 
+output "lambda_security_group_id" {
+  description = "The ID of the security group for Lambda functions."
+  value       = aws_security_group.lambda.id
+}
+

@@ -196,7 +196,7 @@ resource "aws_security_group" "ecs" {
 
 resource "aws_security_group" "db" {
   name        = "${var.project_name}-db-sg-${var.environment}"
-  description = "Allow traffic from ECS services" 
+  description = "Allow traffic from ECS services and Lambda" 
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -205,6 +205,14 @@ resource "aws_security_group" "db" {
     protocol        = "tcp"
     security_groups = [aws_security_group.ecs.id]
     description     = "Allow PostgreSQL from ECS"
+  }
+
+  ingress {
+    from_port       = 5432 # PostgreSQL
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.lambda.id]
+    description     = "Allow PostgreSQL from Lambda"
   }
 
   tags = {
@@ -228,6 +236,36 @@ resource "aws_security_group" "redis" {
 
   tags = {
     Name        = "${var.project_name}-redis-sg-${var.environment}"
+    Environment = var.environment
+  }
+}
+
+# Security Group for Lambda Functions
+resource "aws_security_group" "lambda" {
+  name        = "${var.project_name}-lambda-sg-${var.environment}"
+  description = "Security group for Lambda functions"
+  vpc_id      = aws_vpc.main.id
+
+  # Outbound internet access for Lambda
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow all outbound traffic"
+  }
+
+  # SSH access to SFTP server (internal VPC communication)
+  egress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+    description = "SSH access to SFTP server"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-lambda-sg-${var.environment}"
     Environment = var.environment
   }
 }

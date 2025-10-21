@@ -41,7 +41,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   schema {
-    name                = "name"
+    name                = "family_name"
     attribute_data_type = "String"
     required            = true
     mutable             = true
@@ -49,6 +49,30 @@ resource "aws_cognito_user_pool" "main" {
     string_attribute_constraints {
       min_length = 1
       max_length = 256
+    }
+  }
+
+  schema {
+    name                = "given_name"
+    attribute_data_type = "String"
+    required            = true
+    mutable             = true
+
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 256
+    }
+  }
+
+  schema {
+    name                = "preferred_username"
+    attribute_data_type = "String"
+    required            = false
+    mutable             = true
+
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 128
     }
   }
 
@@ -64,9 +88,9 @@ resource "aws_cognito_user_pool" "main" {
     email_sending_account = "COGNITO_DEFAULT"
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   # --- User Pool Tags ---
   tags = {
@@ -100,7 +124,10 @@ resource "aws_cognito_user_pool_client" "frontend" {
     "email",
     "openid",
     "profile",
-    "aws.cognito.signin.user.admin"
+    "aws.cognito.signin.user.admin",
+    "${var.project_name}-api/read",
+    "${var.project_name}-api/write",
+    "${var.project_name}-api/admin"
   ]
 
   # --- Callback URLs ---
@@ -138,15 +165,58 @@ resource "aws_cognito_user_pool_client" "frontend" {
   read_attributes = [
     "email",
     "email_verified",
-    "name",
+    "family_name", 
+    "given_name",
     "preferred_username"
   ]
 
   write_attributes = [
     "email",
-    "name",
+    "family_name",
+    "given_name", 
     "preferred_username"
   ]
+
+  depends_on = [aws_cognito_resource_server.api]
+}
+
+# -----------------------------------------------------------------------------
+# COGNITO USER POOL CLIENT (Backend API Validation)
+# Configuration for backend services to validate JWT tokens from frontend
+# -----------------------------------------------------------------------------
+resource "aws_cognito_user_pool_client" "backend_api" {
+  name         = "${var.project_name}-backend-api-client-${var.environment}"
+  user_pool_id = aws_cognito_user_pool.main.id
+
+  # --- Simple client for JWT validation  ---
+  generate_secret = false
+  
+  # --- Token Configuration ---
+  access_token_validity = 60  # minutes
+  id_token_validity     = 60  # minutes
+
+  token_validity_units {
+    access_token = "minutes"
+    id_token     = "minutes"
+  }
+
+  # --- Basic auth flows (backend validates tokens, doesn't generate them) ---
+  explicit_auth_flows = [
+    "ALLOW_USER_SRP_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH"
+  ]
+
+  # --- Read attributes that backend needs ---
+  read_attributes = [
+    "email",
+    "family_name",
+    "given_name", 
+    "preferred_username"
+  ]
+
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 }
 
 # -----------------------------------------------------------------------------

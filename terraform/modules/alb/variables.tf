@@ -26,5 +26,5 @@ variable "alb_security_group_id" {
 variable "acm_certificate_arn" {
   description = "The ARN of the ACM certificate for the ALB's HTTPS listener."
   type        = string
+  default     = ""
 }
-
