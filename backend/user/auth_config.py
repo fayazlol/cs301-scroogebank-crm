@@ -19,10 +19,10 @@ class AuthConfig:
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'http://localhost:5234/authorize')
     LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'http://localhost:3000/login')  
     
-    # Cognito Domain - used for login/logout UI
+    # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL
     
-    # Flask Configuration
+    # flask secret key
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY', os.urandom(24))
     
     @classmethod
@@ -32,6 +32,11 @@ class AuthConfig:
             'name': 'oidc',
             'authority': cls.AUTHORITY,
             'client_id': cls.COGNITO_CLIENT_ID,
+            'client_secret': os.getenv('COGNITO_CLIENT_SECRET'),
             'server_metadata_url': cls.SERVER_METADATA_URL,
-            'client_kwargs': {'scope': cls.OAUTH_SCOPES}
+            'client_kwargs': {
+                'scope': cls.OAUTH_SCOPES,
+                'response_type': 'code',
+                'redirect_uri': cls.REDIRECT_URI
+            }
         }

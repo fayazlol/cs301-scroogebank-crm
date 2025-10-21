@@ -62,15 +62,8 @@ def index():
 ##routes
 @app.route('/login')
 def login():
-    """Initiate OAuth login flow"""
     try:
-        # Clear any existing session
-        session.clear()
-        
-        # Check if we're coming from a logout
-        is_logout = request.args.get('logout') == 'true'
-        
-        # Use the configured redirect URI
+        session.clear()        
         redirect_uri = AuthConfig.REDIRECT_URI
         return oauth.oidc.authorize_redirect(redirect_uri)
     except Exception as e:
@@ -79,18 +72,14 @@ def login():
 
 @app.route('/authorize')
 def authorize():
-    """Handle OAuth callback and process user data"""
     try:
-        print("=== AUTHORIZE ROUTE DEBUG ===")
+        print("authorize debug")
         print(f"Request args: {request.args}")
         print(f"Request form: {request.form}")
-        
         token = oauth.oidc.authorize_access_token()
-        print(f"Token received: {token}")
-        
+        print(f"Token received: {token}")   
         userinfo = token.get('userinfo', {})
         print(f"Userinfo: {userinfo}")
-        
         user = User.from_cognito_userinfo(userinfo)
         print(f"User created: {user.to_dict()}")
         
@@ -103,7 +92,6 @@ def authorize():
         elif user.group == 'agent':
             return redirect('http://localhost:3000/agent/dashboard')
         else:
-            # Default fallback
             return redirect('http://localhost:3000/')
         
     except Exception as e:
@@ -114,7 +102,6 @@ def authorize():
 
 @app.route('/logout')
 def logout():
-    """Clear user session and logout"""
     try:
         session.clear()      
         logger.info("User logged out successfully")
@@ -131,12 +118,10 @@ def logout():
 
 @app.route('/health')
 def health_check():
-    """Health check endpoint"""
     return {'status': 'healthy', 'service': 'user-auth'}
 
 @app.route('/api/auth/status')
 def auth_status():
-    """Check if user is authenticated"""
     user_data = session.get('user')
     if user_data:
         return jsonify({
