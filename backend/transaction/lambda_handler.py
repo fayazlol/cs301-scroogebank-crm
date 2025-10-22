@@ -5,6 +5,7 @@ Fetches transaction files from SFTP (last 15 minutes) and processes them using T
 import json
 import logging
 import os
+import sys
 from typing import Dict, Any
 from datetime import datetime, timezone, timedelta
 import boto3
@@ -13,12 +14,24 @@ from service import TransactionService
 from repository import InMemoryTransactionRepository
 from processor import TransactionProcessor
 
-# Configure logging
-logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO"),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger("transaction_ingest")
+# Configure logging for AWS Lambda
+# Lambda already has a root logger, so we need to configure it properly
+logger = logging.getLogger()
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
+
+# Ensure logs are written to stdout (CloudWatch Logs)
+if not logger.handlers:
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setLevel(logging.INFO)
+    formatter = logging.Formatter('[%(levelname)s] %(asctime)s %(name)s - %(message)s')
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
+
+# Force flush after every log
+for handler in logger.handlers:
+    handler.flush = lambda: sys.stdout.flush()
+
+logger.info("Lambda function initialized - logging configured")
 
 # Initialize service and processor
 repo = InMemoryTransactionRepository()
@@ -28,7 +41,7 @@ processor = TransactionProcessor(service)
 # Configuration from environment variables
 SIMULATE_SFTP_FAILURE = os.getenv("SIMULATE_SFTP_FAILURE") == "1"
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
-SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME", "sftp/transaction-ingest-key")
+SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
 # Error handling and notifications configuration
 DLQ_URL = os.getenv("DLQ_URL")  # SQS Dead Letter Queue URL
@@ -52,7 +65,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     
     SFTP credentials are fetched from AWS Secrets Manager (sftp/transaction-ingest-key)
     """
-    logger.info("Transaction ingestion Lambda started.")
+
     
     summary = {
         "status": "FAILED",
@@ -114,6 +127,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             summary["status"] = "FAILED"
 
         logger.info("Ingestion completed. Summary: %s", json.dumps(summary, default=str))
+        sys.stdout.flush()  
 
     except Exception as ex:
         logger.exception("Unexpected error in lambda_handler")
@@ -134,6 +148,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         except Exception as notify_ex:
             logger.error("Failed to send failure notifications: %s", str(notify_ex))
 
+    sys.stdout.flush()  
     return summary
 
 
@@ -240,8 +255,6 @@ def handle_sftp_processing_with_time_filter(
         logger.error(msg)
         summary["errors"].append(msg)
         return summary
-
-    logger.info("Connecting to SFTP: %s@%s:%d%s", sftp_username, sftp_host, sftp_port, sftp_path)
     
     try:
         # List files in SFTP directory using processor
@@ -265,6 +278,7 @@ def handle_sftp_processing_with_time_filter(
         
         summary["files_matched"] = len(matching_files)
         logger.info("Found %d files within time window", len(matching_files))
+        sys.stdout.flush()  # Force flush to CloudWatch
         
         if not matching_files:
             logger.info("No files found in time window")
@@ -305,7 +319,15 @@ def handle_sftp_processing_with_time_filter(
             "records_failed": total_failed,
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
-
+        
+        logger.info("=" * 60)
+        logger.info("SFTP Processing Summary:")
+        logger.info(f"   Files scanned: {summary['files_scanned']}")
+        logger.info(f"   Files matched: {summary['files_matched']}")
+        logger.info(f"   Transactions processed: {total_processed}")
+        logger.info(f"   Transactions failed: {total_failed}")
+        logger.info("=" * 60)
+        sys.stdout.flush()  
         # If partial failures occurred, send a warning notification (best-effort)
         if total_failed > 0 and SNS_TOPIC_ARN:
             try:

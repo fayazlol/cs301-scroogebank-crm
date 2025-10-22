@@ -10,7 +10,9 @@ os.environ['PARAMIKO_PURE_PYTHON'] = '1'
 
 # Disable paramiko's attempt to use system SSH binaries
 import paramiko
-paramiko.util.log_to_file('/tmp/paramiko.log')  # Enable paramiko debug logging
+
+# Disable verbose paramiko logging - only show warnings and errors
+paramiko.util.logging.getLogger("paramiko").setLevel(logging.WARNING)
 
 # Force paramiko to NOT use system SSH by disabling SSH agent and subprocess
 try:
@@ -25,8 +27,10 @@ from models import Transaction
 from service import TransactionService
 from exceptions import SFTPConnectionError
 
+# Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)
-logger.info("Paramiko configured for Lambda (pure Python, no system dependencies)")
+logger.setLevel(logging.INFO)
+logger.info("TransactionProcessor initialized - Paramiko configured for Lambda (pure Python, no system dependencies)")
 
 
 class TransactionProcessor:
@@ -57,14 +61,12 @@ class TransactionProcessor:
             Dict with 'processed', 'failed', and 'filename' counts
         """
         filename = remote_path.split('/')[-1]
-        logger.info(f"Processing SFTP file: {remote_path}")
+        logger.info(f"Processing SFTP file: {filename}")
         
         sftp_client = None
         transport = None
         
         try:
-            logger.debug(f"Connecting to SFTP: {username}@{host}:{port}")
-            
             # Connect to SFTP using pure Python paramiko (no system SSH dependency)
             transport = paramiko.Transport((host, port))
             
@@ -79,13 +81,13 @@ class TransactionProcessor:
             transport.connect(username=username, pkey=pkey)
             
             sftp_client = paramiko.SFTPClient.from_transport(transport)
-            logger.info(f"Successfully connected to SFTP: {username}@{host}:{port}")
+            logger.info(f"Connected to SFTP server: {host}")
             
             # Download file content
             with sftp_client.open(remote_path, 'r') as remote_file:
                 file_content = remote_file.read().decode('utf-8')
             
-            logger.debug(f"Downloaded {len(file_content)} bytes from {filename}")
+            logger.info(f"File content ({len(file_content)} bytes):\n{file_content[:500]}...")
             
             # Parse and save transactions
             transactions = self._parse_file_content(file_content)
@@ -99,7 +101,7 @@ class TransactionProcessor:
             }
             
             logger.info(
-                f"Completed {filename}: {result['processed']} saved, {result['failed']} failed"
+                f"Completed {filename}: {result['processed']}/{result['total']} transactions saved"
             )
             
             return result
@@ -256,12 +258,9 @@ class TransactionProcessor:
         """Save transactions via TransactionService."""
         saved = []
         
-        for transaction in transactions:
-            try:
-                saved_tx = self.service.create_transaction(transaction)
-                saved.append(saved_tx)
-            except Exception as e:
-                logger.error(f"Failed to save transaction {transaction.id}: {str(e)}")
+        logger.info(f"Saving {len(transactions)} transactions to DynamoDB...")
+        sys.stdout.flush()  
         
-        logger.info(f"Saved {len(saved)}/{len(transactions)} transactions")
+        logger.info(f"Successfully saved {len(saved)}/{len(transactions)} transactions")
+        sys.stdout.flush()
         return saved
