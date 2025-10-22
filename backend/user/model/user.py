@@ -25,11 +25,11 @@ class User(BaseModel):
         schema_extra = {
             "example": {
                 "id": "cognito-sub-id",
+                "username": "johndoe"
                 "given_name": "John",
                 "family_name": "Doe", 
                 "email": "john.doe@example.com",
                 "role": "admin",
-                "username": "johndoe"
             }
         }
     
@@ -84,11 +84,11 @@ class User(BaseModel):
         
         return cls(
             id=userinfo.get('sub'),
+            username=userinfo.get('preferred_username', ''),
             given_name=userinfo.get('given_name', ''),
             family_name=userinfo.get('family_name', ''),
             email=userinfo.get('email'),
             role=role,
-            username=userinfo.get('preferred_username')
         )
     
     @classmethod
@@ -96,9 +96,9 @@ class User(BaseModel):
         """Create User instance from session data"""
         return cls(
             id=session_data.get('id'),
+            username=session_data.get('username', ''),
             given_name=session_data.get('given_name', ''),
             family_name=session_data.get('family_name', ''),
             email=session_data.get('email'),
             role=session_data.get('role', 'agent'),
-            username=session_data.get('username')
         )
