@@ -68,7 +68,6 @@ variable "sftp_secret_name" {
 variable "sftp_path" {
   description = "Remote path on the SFTP server where transaction files are stored"
   type        = string
-  default     = "/transactions"
 }
 
 # --- ECS / Compute Variables ---
