@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { Loader2 } from "lucide-react"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 // Client schema with validation
 const clientSchema = z.object({
@@ -136,17 +137,18 @@ export default function EditClientPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-    <Header />
-    <div className="flex">
-        <Sidebar />
-        <div className="container max-w-4xl mx-auto py-8 px-4">
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold">Edit Client Profile</h1>
-            <p className="text-muted-foreground mt-2">
-              Update core personal and contact information for {client.firstName} {client.lastName}.
-            </p>
-          </div>
+    <RoleGuard requiredRole="agent">
+      <div className="min-h-screen bg-background">
+      <Header />
+      <div className="flex">
+          <Sidebar />
+          <div className="container max-w-4xl mx-auto py-8 px-4">
+            <div className="mb-6">
+              <h1 className="text-3xl font-bold">Edit Client Profile</h1>
+              <p className="text-muted-foreground mt-2">
+                Update core personal and contact information for {client.firstName} {client.lastName}.
+              </p>
+            </div>
 
           <Card>
             <CardHeader>
@@ -295,5 +297,6 @@ export default function EditClientPage() {
         </div>
       </div>
     </div>
+    </RoleGuard>
   )
 }

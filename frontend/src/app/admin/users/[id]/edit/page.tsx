@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { Separator } from "@/components/ui/separator"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 // Form validation schema
 const userFormSchema = z.object({
@@ -163,25 +164,26 @@ export default function EditUserPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-        <main className="flex-1 p-6">
-          <div className="max-w-4xl mx-auto">
-            {/* Back Button */}
-            <Button variant="ghost" onClick={handleCancel} className="mb-6 cursor-pointer">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Users
-            </Button>
+    <RoleGuard requiredRole="admin">
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex">
+          <Sidebar />
+          <main className="flex-1 p-6">
+            <div className="max-w-4xl mx-auto">
+              {/* Back Button */}
+              <Button variant="ghost" onClick={handleCancel} className="mb-6 cursor-pointer">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Users
+              </Button>
 
-            {/* Header */}
-            <div className="mb-6">
-              <h1 className="text-3xl font-bold mb-2">Edit User Profile</h1>
-              <p className="text-muted-foreground">
-                Update login details, role, and status for {user.firstName} {user.lastName}.
-              </p>
-            </div>
+              {/* Header */}
+              <div className="mb-6">
+                <h1 className="text-3xl font-bold mb-2">Edit User Profile</h1>
+                <p className="text-muted-foreground">
+                  Update login details, role, and status for {user.firstName} {user.lastName}.
+                </p>
+              </div>
 
             <Separator className="mb-6" />
 
@@ -250,5 +252,6 @@ export default function EditUserPage() {
         </main>
       </div>
     </div>
+    </RoleGuard>
   )
 }
