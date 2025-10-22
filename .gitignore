@@ -124,15 +124,11 @@ MISCELLANEOUS
 Ignore any plan output files you might save locally.
 -----------------------------------------------------------------------------
 *.tfplan
-FRONTEND_TESTING_GUIDE.md
-terraform/BACKEND_SETUP.md
 terraform/INFRASTRUCTURE.md
 terraform/modules/cognito/README.md
-terraform/DNS_SETUP.md
-terraform/DNS_VALIDATION_STEPS.md
-terraform/DOMAIN_UPDATE_GUIDE.md
-terraform/SETUP_SUMMARY.md
 terraform/PHASE_2_COMPLETE.md
 BACKEND_JWT_AUTHENTICATION_GUIDE.md
 SFTP_LAMBDA_DEPLOYMENT_GUIDE.md
 Project Architecture-Combined Architecture.drawio.png
+terraform/NETWORK_ARCHITECTURE.md
+terraform/COGNITO_AUTHENTICATION_GUIDE.md

@@ -104,6 +104,11 @@ resource "aws_lambda_function" "transaction_processor" {
     variables = {
       SFTP_SECRET_NAME = var.sftp_secret_name
       SFTP_PATH        = var.sftp_path
+      DB_ENDPOINT      = var.db_endpoint
+      DB_READER        = var.db_reader_endpoint
+      DB_NAME          = var.db_name
+      DB_USERNAME      = var.db_username
+      DB_PASSWORD_SECRET_ARN = var.db_password_secret_arn
     }
   }
 
@@ -134,34 +139,34 @@ resource "aws_cloudwatch_log_group" "lambda_logs" {
   }
 }
 
-# # CloudWatch Event Rule for scheduled execution
-# resource "aws_cloudwatch_event_rule" "lambda_schedule" {
-#   name                = "${var.project_name}-${var.environment}-transaction-schedule"
-#   description         = "Trigger transaction processing Lambda every 15 minutes"
-#   schedule_expression = var.schedule_expression
+# CloudWatch Event Rule for scheduled execution
+resource "aws_cloudwatch_event_rule" "lambda_schedule" {
+  name                = "${var.project_name}-${var.environment}-transaction-schedule"
+  description         = "Trigger transaction processing Lambda every 15 minutes"
+  schedule_expression = var.schedule_expression
 
-#   tags = {
-#     Name        = "${var.project_name}-${var.environment}-transaction-schedule"
-#     Environment = var.environment
-#     Project     = var.project_name
-#   }
-# }
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-transaction-schedule"
+    Environment = var.environment
+    Project     = var.project_name
+  }
+}
 
-# # CloudWatch Event Target
-# resource "aws_cloudwatch_event_target" "lambda_target" {
-#   rule      = aws_cloudwatch_event_rule.lambda_schedule.name
-#   target_id = "TransactionProcessorTarget"
-#   arn       = aws_lambda_function.transaction_processor.arn
-# }
+# CloudWatch Event Target
+resource "aws_cloudwatch_event_target" "lambda_target" {
+  rule      = aws_cloudwatch_event_rule.lambda_schedule.name
+  target_id = "TransactionProcessorTarget"
+  arn       = aws_lambda_function.transaction_processor.arn
+}
 
-# # Lambda Permission for CloudWatch Events
-# resource "aws_lambda_permission" "allow_cloudwatch" {
-#   statement_id  = "AllowExecutionFromCloudWatch"
-#   action        = "lambda:InvokeFunction"
-#   function_name = aws_lambda_function.transaction_processor.function_name
-#   principal     = "events.amazonaws.com"
-#   source_arn    = aws_cloudwatch_event_rule.lambda_schedule.arn
-# }
+# Lambda Permission for CloudWatch Events
+resource "aws_lambda_permission" "allow_cloudwatch" {
+  statement_id  = "AllowExecutionFromCloudWatch"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.transaction_processor.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.lambda_schedule.arn
+}
 
 data "aws_region" "current" {}
 

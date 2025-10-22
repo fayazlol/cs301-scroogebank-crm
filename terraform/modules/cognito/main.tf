@@ -189,7 +189,7 @@ resource "aws_cognito_user_pool_client" "backend_api" {
   user_pool_id = aws_cognito_user_pool.main.id
 
   # --- Simple client for JWT validation  ---
-  generate_secret = false
+  generate_secret = true
   
   # --- Token Configuration ---
   access_token_validity = 60  # minutes

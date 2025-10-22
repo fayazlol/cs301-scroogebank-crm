@@ -71,6 +71,12 @@ variable "db_endpoint" {
   default     = ""
 }
 
+variable "db_reader_endpoint" {
+  description = "Database reader (replica) endpoint (optional)"
+  type        = string
+  default     = ""
+}
+
 variable "db_name" {
   description = "Database name (optional)"
   type        = string

@@ -157,6 +157,7 @@ def get_sftp_credentials() -> Dict[str, str]:
     except Exception as e:
         logger.error(f"Failed to retrieve SFTP credentials: {str(e)}")
         raise
+    
 
 
 def send_to_dlq(event: Dict[str, Any], error: str, context: Any = None) -> None:

@@ -18,10 +18,9 @@ variable "private_subnet_ids" {
   type        = list(string)
 }
 
-variable "key_pair_name" {
-  description = "Name of the EC2 key pair for SSH access"
+variable "sftp_secret_id" {
+  description = "ID of the Secrets Manager secret to store SFTP credentials"
   type        = string
-  default     = ""
 }
 
 variable "instance_type" {

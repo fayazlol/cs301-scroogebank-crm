@@ -23,12 +23,17 @@ output "sftp_log_group_name" {
   value       = aws_cloudwatch_log_group.sftp_logs.name
 }
 
-output "sftp_connection_command" {
-  description = "SSH connection command for SFTP server"
-  value       = "ssh -i your-key.pem ec2-user@${aws_instance.sftp_server.private_ip}"
-}
-
 output "sftp_transactions_path" {
   description = "Path where transaction files are stored on SFTP server"
   value       = "/home/ec2-user/sftp/transactions"
+}
+
+output "sftp_hostname" {
+  description = "Hostname for Lambda to connect via SFTP"
+  value       = aws_instance.sftp_server.private_ip
+}
+
+output "sftp_username" {
+  description = "Username for SFTP connection"
+  value       = "ec2-user"
 }
