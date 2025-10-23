@@ -110,20 +110,62 @@ resource "aws_route53_record" "cloudfront" {
 
 # ------------------------------------------------------------------------------
 # DATA & CACHING LAYER
+# Three separate databases for each microservice
 # ------------------------------------------------------------------------------
 
-module "database" {
-  source                  = "./modules/database"
-  project_name            = var.project_name
-  environment             = var.environment
-  database_subnet_ids     = module.network.database_subnet_ids
-  db_security_group_id    = module.network.db_security_group_id
-  redis_security_group_id = module.network.redis_security_group_id
-  vpc_id                  = module.network.vpc_id
-  db_name                 = var.db_name
-  db_username             = var.db_username
-  db_password             = var.db_password
-}
+# User Service Database (with Redis cache)
+# module "user_database" {
+#   source                  = "./modules/database"
+#   project_name            = var.project_name
+#   environment             = var.environment
+#   database_subnet_ids     = module.network.database_subnet_ids
+#   db_security_group_id    = module.network.db_security_group_id
+#   redis_security_group_id = module.network.redis_security_group_id
+#   vpc_id                  = module.network.vpc_id
+  
+#   service_name            = "user"
+#   db_name                 = "userservice"
+#   db_username             = var.db_username
+#   db_password             = var.db_password
+#   enable_redis            = true
+#   enable_read_replica     = true
+# }
+
+# # Client Service Database (with Redis cache)
+# module "client_database" {
+#   source                  = "./modules/database"
+#   project_name            = var.project_name
+#   environment             = var.environment
+#   database_subnet_ids     = module.network.database_subnet_ids
+#   db_security_group_id    = module.network.db_security_group_id
+#   redis_security_group_id = module.network.redis_security_group_id
+#   vpc_id                  = module.network.vpc_id
+  
+#   service_name            = "client"
+#   db_name                 = "clientservice"
+#   db_username             = var.db_username
+#   db_password             = var.db_password
+#   enable_redis            = true
+#   enable_read_replica     = true
+# }
+
+# Transaction Service Database (read replica only, no cache)
+# module "transaction_database" {
+#   source                  = "./modules/database"
+#   project_name            = var.project_name
+#   environment             = var.environment
+#   database_subnet_ids     = module.network.database_subnet_ids
+#   db_security_group_id    = module.network.db_security_group_id
+#   redis_security_group_id = module.network.redis_security_group_id
+#   vpc_id                  = module.network.vpc_id
+  
+#   service_name            = "transaction"
+#   db_name                 = "transactionservice"
+#   db_username             = var.db_username
+#   db_password             = var.db_password
+#   enable_redis            = false  # No ElastiCache for transaction service
+#   enable_read_replica     = true
+# }
 
 
 # ------------------------------------------------------------------------------
@@ -249,6 +291,7 @@ module "cognito" {
 #   vpc_id               = module.network.vpc_id
 #   private_subnet_ids   = module.network.private_subnet_ids
 #   instance_type        = "t3.micro"
+#   sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
   
 #   # Allow access from VPC and Lambda security group
 #   allowed_cidr_blocks  = [module.network.vpc_cidr]
@@ -302,31 +345,34 @@ resource "aws_secretsmanager_secret" "sftp_credentials" {
 # ------------------------------------------------------------------------------
 # LAMBDA FUNCTION FOR TRANSACTION PROCESSING
 # ------------------------------------------------------------------------------
-module "transaction_lambda" {
-  source = "./modules/lambda"
+# module "transaction_lambda" {
+#   source = "./modules/lambda"
 
-  project_name             = var.project_name
-  environment              = var.environment
-  vpc_id                   = module.network.vpc_id
-  private_subnet_ids       = module.network.private_subnet_ids
-  lambda_security_group_id = module.network.lambda_security_group_id
+#   project_name             = var.project_name
+#   environment              = var.environment
+#   vpc_id                   = module.network.vpc_id
+#   private_subnet_ids       = module.network.private_subnet_ids
+#   lambda_security_group_id = module.network.lambda_security_group_id
 
-  # SFTP server connection 
-  sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
-  sftp_path                = var.sftp_path
+#   # SFTP server connection 
+#   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
+#   sftp_path                = var.sftp_path
 
-  # Database connection (commented out - no database module yet)
-  # db_endpoint              = module.database.db_cluster_endpoint
-  # db_name                  = module.database.db_name
-  # db_username              = var.db_username
-  # db_password_secret_arn   = module.database.db_password_secret_arn
+#   # Database connection (transaction DB)
+#   db_endpoint              = module.transaction_database.db_cluster_endpoint
+#   db_reader_endpoint       = module.transaction_database.db_cluster_reader_endpoint
+#   db_name                  = module.transaction_database.db_name
+#   db_username              = var.db_username
+#   db_password_secret_arn   = module.transaction_database.db_password_secret_arn
 
-  # Lambda configuration
-  lambda_runtime           = "python3.11"
-  lambda_timeout           = 300  # 5 minutes
-  lambda_memory_size       = 256
-  schedule_expression      = "rate(15 minutes)"  # Run every 15 minutes
+#   # Ensure Lambda is created after the transaction DB cluster
+#   # depends_on = [module.transaction_database, module.sftp_server]
+#   depends_on = [module.transaction_database]
 
-  # depends_on = [module.sftp_server]
-}
+#   # Lambda configuration
+#   lambda_runtime           = "python3.11"
+#   lambda_timeout           = 300  # 5 minutes
+#   lambda_memory_size       = 256
+#   schedule_expression      = "rate(15 minutes)"  # Run every 15 minutes
+# }
 

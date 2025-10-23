@@ -56,7 +56,6 @@ variable "sftp_secret_name" {
 variable "sftp_path" {
   description = "Remote path on SFTP server where transaction files are stored"
   type        = string
-  default     = "/transactions"
 }
 
 variable "db_password_secret_arn" {
@@ -67,6 +66,12 @@ variable "db_password_secret_arn" {
 
 variable "db_endpoint" {
   description = "Database endpoint (optional)"
+  type        = string
+  default     = ""
+}
+
+variable "db_reader_endpoint" {
+  description = "Database reader (replica) endpoint (optional)"
   type        = string
   default     = ""
 }

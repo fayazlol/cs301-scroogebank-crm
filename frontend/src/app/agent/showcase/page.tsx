@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 const SAMPLE_CLIENT = {
   id: "C001",
@@ -261,18 +262,19 @@ export default function ShowcasePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="p-6">
-        <div className="max-w-7xl mx-auto space-y-6">
-          {/* Header */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">Agent Dashboard - Showcase</h1>
-              <p className="text-muted-foreground">Sample client with complete transaction history</p>
+    <RoleGuard requiredRole="agent">
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="p-6">
+          <div className="max-w-7xl mx-auto space-y-6">
+            {/* Header */}
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="text-3xl font-bold">Agent Dashboard - Showcase</h1>
+                <p className="text-muted-foreground">Sample client with complete transaction history</p>
+              </div>
+              <Badge className="bg-blue-500/10 text-blue-700">Demo Mode</Badge>
             </div>
-            <Badge className="bg-blue-500/10 text-blue-700">Demo Mode</Badge>
-          </div>
 
           {/* Tabs for different views */}
           <Tabs defaultValue="transactions" className="space-y-6">
@@ -634,5 +636,6 @@ export default function ShowcasePage() {
         </div>
       </main>
     </div>
+    </RoleGuard>
   )
 }

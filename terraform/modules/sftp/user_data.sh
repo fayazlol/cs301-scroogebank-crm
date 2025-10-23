@@ -15,6 +15,24 @@ systemctl start sshd
 mkdir -p /home/ec2-user/sftp/transactions
 chown -R ec2-user:ec2-user /home/ec2-user/sftp
 
+# Write mock_transactions.py script
+cat > /home/ec2-user/sftp/transactions/mock_transactions.py << 'MOCK_SCRIPT_EOF'
+${mock_transactions_script}
+MOCK_SCRIPT_EOF
+
+chown ec2-user:ec2-user /home/ec2-user/sftp/transactions/mock_transactions.py
+chmod +x /home/ec2-user/sftp/transactions/mock_transactions.py
+
+# Write sftp.service systemd service file
+cat > /etc/systemd/system/sftp.service << 'SERVICE_EOF'
+${sftp_service_content}
+SERVICE_EOF
+
+# Reload systemd, enable and start the service
+systemctl daemon-reload
+systemctl enable sftp.service
+systemctl start sftp.service
+
 # Set up CloudWatch logs agent configuration
 cat > /etc/awslogs/awslogs.conf << EOF
 [general]
@@ -49,28 +67,6 @@ EOF
 systemctl enable awslogsd
 systemctl start awslogsd
 
-# Create a placeholder for the transaction generation script
-cat > /home/ec2-user/sftp/README.md << EOF
-# SFTP Transaction Server
-
-This server is ready for transaction file generation.
-
-## Setup Instructions:
-1. Upload your transaction generation scripts to /home/ec2-user/sftp/
-2. Set up systemd service for automated transaction generation
-3. Scripts should place JSON files in /home/ec2-user/sftp/transactions/
-
-## Directory Structure:
-- /home/ec2-user/sftp/transactions/ - Transaction JSON files go here
-- /home/ec2-user/sftp/ - Main SFTP directory
-
-## Logs:
-- Application logs: /home/ec2-user/sftp/transactions/app.log
-- System logs are forwarded to CloudWatch
-EOF
-
-chown ec2-user:ec2-user /home/ec2-user/sftp/README.md
-
 # Create log file for application
 touch /home/ec2-user/sftp/transactions/app.log
 chown ec2-user:ec2-user /home/ec2-user/sftp/transactions/app.log
@@ -78,12 +74,5 @@ chown ec2-user:ec2-user /home/ec2-user/sftp/transactions/app.log
 # Set up proper permissions
 chmod 755 /home/ec2-user/sftp
 chmod 755 /home/ec2-user/sftp/transactions
-
-# User Data Script for SFTP Server Setup
-sudo mv sftp.service /etc/systemd/system
-sudo systemctl daemon-reload
-sudo systemctl enable sftp.service
-sudo systemctl start sftp.service
-
 
 echo "SFTP Server setup completed successfully" >> /var/log/user-data.log

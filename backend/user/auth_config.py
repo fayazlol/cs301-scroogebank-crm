@@ -1,0 +1,42 @@
+import os
+
+class AuthConfig:
+    """Configuration for OAuth authentication with Amazon Cognito"""
+    
+    # Cognito User Pool Configuration
+    COGNITO_USER_POOL_ID = os.getenv('COGNITO_USER_POOL_ID')
+    COGNITO_CLIENT_ID = os.getenv('COGNITO_CLIENT_ID')
+    
+    # OAuth Configuration
+    COGNITO_BASE_URL = 'https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com'  
+    AUTHORITY = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}'
+    SERVER_METADATA_URL = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}/.well-known/openid-configuration'
+    
+    # Scopes to request
+    OAUTH_SCOPES = 'openid profile'
+    
+    # Redirect URLs 
+    REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'http://localhost:5234/authorize')
+    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'http://localhost:3000/login')  
+    
+    # Cognito Domain
+    COGNITO_DOMAIN = COGNITO_BASE_URL
+    
+    # flask secret key
+    SECRET_KEY = os.getenv('FLASK_SECRET_KEY', os.urandom(24))
+    
+    @classmethod
+    def get_oauth_config(cls):
+        """Get OAuth configuration dictionary"""
+        return {
+            'name': 'oidc',
+            'authority': cls.AUTHORITY,
+            'client_id': cls.COGNITO_CLIENT_ID,
+            'client_secret': os.getenv('COGNITO_CLIENT_SECRET'),
+            'server_metadata_url': cls.SERVER_METADATA_URL,
+            'client_kwargs': {
+                'scope': cls.OAUTH_SCOPES,
+                'response_type': 'code',
+                'redirect_uri': cls.REDIRECT_URI
+            }
+        }

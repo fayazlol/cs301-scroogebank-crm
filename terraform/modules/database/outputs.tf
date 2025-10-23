@@ -20,16 +20,16 @@ output "db_port" {
 
 output "db_password_secret_arn" {
   description = "The ARN of the Secrets Manager secret containing the database password."
-  value       = aws_secretsmanager_secret.db_password.arn
+  value       = data.aws_secretsmanager_secret.db_password.arn
 }
 
 output "redis_endpoint" {
   description = "The endpoint for the ElastiCache Redis cluster."
-  value       = aws_elasticache_cluster.redis.cache_nodes[0].address
+  value       = var.enable_redis ? aws_elasticache_cluster.redis[0].cache_nodes[0].address : null
 }
 
 output "redis_port" {
   description = "The port the Redis cluster is listening on."
-  value       = aws_elasticache_cluster.redis.cache_nodes[0].port
+  value       = var.enable_redis ? aws_elasticache_cluster.redis[0].cache_nodes[0].port : null
 }
 

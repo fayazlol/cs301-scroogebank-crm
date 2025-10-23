@@ -14,6 +14,37 @@ data "aws_ami" "amazon_linux" {
   }
 }
 
+# Generate SSH key pair for Lambda to connect to SFTP
+resource "tls_private_key" "sftp_key" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
+# Create AWS key pair from generated public key
+resource "aws_key_pair" "sftp_key" {
+  key_name   = "${var.project_name}-${var.environment}-sftp-key"
+  public_key = tls_private_key.sftp_key.public_key_openssh
+
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-sftp-key"
+    Environment = var.environment
+    Project     = var.project_name
+  }
+}
+
+# Store private key in Secrets Manager for Lambda to use
+resource "aws_secretsmanager_secret_version" "sftp_private_key" {
+  secret_id = var.sftp_secret_id
+  secret_string = jsonencode({
+    private_key = tls_private_key.sftp_key.private_key_pem
+    host        = aws_instance.sftp_server.private_ip
+    username    = "ec2-user"
+    port        = 22
+  })
+
+  depends_on = [aws_instance.sftp_server]
+}
+
 # Security Group for SFTP Server
 resource "aws_security_group" "sftp_sg" {
   name_prefix = "${var.project_name}-${var.environment}-sftp-"
@@ -86,23 +117,28 @@ resource "aws_iam_role_policy_attachment" "sftp_ssm_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# User Data Script for SFTP Server Setup
+# User Data Script for SFTP Server Setup with embedded mock_transactions.py
 locals {
-  user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-    project_name = var.project_name
-    environment  = var.environment
-  }))
+  mock_transactions_script = file("${path.module}/../../../backend/transaction/mock-sftp/mock_transactions.py")
+  sftp_service_file        = file("${path.module}/../../../backend/transaction/mock-sftp/sftp.service")
+  
+  user_data = templatefile("${path.module}/user_data.sh", {
+    project_name             = var.project_name
+    environment              = var.environment
+    mock_transactions_script = local.mock_transactions_script
+    sftp_service_content     = local.sftp_service_file
+  })
 }
 
 # EC2 Instance for SFTP Server
 resource "aws_instance" "sftp_server" {
   ami                     = data.aws_ami.amazon_linux.id
   instance_type          = var.instance_type
-  key_name               = var.key_pair_name != "" ? var.key_pair_name : null
+  key_name               = aws_key_pair.sftp_key.key_name
   vpc_security_group_ids  = [aws_security_group.sftp_sg.id]
   subnet_id              = var.private_subnet_ids[0] # Place in first private subnet
   iam_instance_profile   = aws_iam_instance_profile.sftp_ec2_profile.name
-  user_data              = local.user_data
+  user_data              = base64encode(local.user_data)
 
   # Enable detailed monitoring
   monitoring = true
