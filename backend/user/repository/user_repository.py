@@ -148,7 +148,7 @@ class UserRepository(BaseUserRepository):
                 self._update_user_role(username, user_data['role'])
             
             # Return updated user
-            return self.get_user_by_id(username)
+            return self.get_user_by_username(username)
             
         except ClientError as e:
             if e.response['Error']['Code'] == 'UserNotFoundException':
@@ -190,7 +190,7 @@ class UserRepository(BaseUserRepository):
             
     #         if response['AuthenticationResult']:
     #             # Get user info by username (which is now the Cognito Username)
-    #             user = self.get_user_by_id(username)
+    #             user = self.get_user_by_username(username)
     #             return user
             
     #         return None
