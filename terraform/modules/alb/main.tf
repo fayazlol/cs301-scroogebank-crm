@@ -64,6 +64,27 @@ resource "aws_lb_listener" "https" {
   certificate_arn   = var.acm_certificate_arn
 
   default_action {
+    type = "authenticate-cognito"
+    
+    authenticate_cognito {
+      user_pool_arn       = var.cognito_user_pool_arn
+      user_pool_client_id = var.cognito_user_pool_client_id
+      user_pool_domain    = var.cognito_user_pool_domain
+      
+      # Session configuration
+      session_cookie_name = "AWSELBAuthSessionCookie"
+      session_timeout     = 604800  # 7 days in seconds
+      
+      # Authentication behavior
+      on_unauthenticated_request = "authenticate"
+      
+      # OAuth scopes
+      scope = "openid"
+    }
+  }
+
+  # Forward action after successful authentication
+  default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.main.arn
   }
