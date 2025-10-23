@@ -5,7 +5,7 @@ from botocore.exceptions import ClientError
 from ..model.user import User
 from ..model.user_role import UserRole
 from .base_user_repository import BaseUserRepository
-from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, AuthenticationError
 
 class UserRepository(BaseUserRepository):
 
@@ -25,6 +25,7 @@ class UserRepository(BaseUserRepository):
 
     def get_all_users(self) -> List[User]:
         """Get all users from Cognito User Pool"""
+
         try:
             users = []
             paginator = self.cognito_client.get_paginator('list_users')
@@ -42,6 +43,7 @@ class UserRepository(BaseUserRepository):
     
     def get_user_by_username(self, username: str) -> Optional[User]:
         """Retrieve user by their username"""
+
         try:
             response = self.cognito_client.admin_get_user(
                 UserPoolId=self.user_pool_id,
@@ -58,6 +60,7 @@ class UserRepository(BaseUserRepository):
 
     def get_user_by_email(self, email: str) -> Optional[User]:
         """Retrieve user by their email address"""
+
         try:
             response = self.cognito_client.admin_get_user(
                 UserPoolId=self.user_pool_id,
@@ -79,17 +82,7 @@ class UserRepository(BaseUserRepository):
     def create_user(self, user: User) -> User:
         """Create a new user in Cognito User Pool"""
         
-        # Check if user's email already exists
-        exisitng_user_email = self.get_user_by_email(user.email)
-        if exisitng_user_email:
-            raise UserAlreadyExistsError(f"User with email {user.email} already exists")
-        
-        # Ckeck if username already exists
-        exisitng_user_username = self.get_user_by_username(user.username)
-        if exisitng_user_username:
-            raise UserAlreadyExistsError(f"User with username {user.username} already exists")
         try:
-            
             # Create user in Cognito
             response = self.cognito_client.admin_create_user(
                 UserPoolId=self.user_pool_id,
@@ -165,10 +158,6 @@ class UserRepository(BaseUserRepository):
     
     def disable_user(self, username: str) -> User:
         """Disable a user account in Cognito"""
-
-        # check if user is root admin
-        if user.role == 'admin' and username == 'RootAdmin':
-            raise CannotDeleteUserError(f"Cannot delete root admin user")
 
         try:
             self.cognito_client.admin_disable_user(
