@@ -106,7 +106,7 @@ class UserRepository(BaseUserRepository):
             # Return user with assigned ID
             return User(
                 id=user_id,
-                username=user.username
+                username=user.username,
                 given_name=user.given_name,
                 family_name=user.family_name,
                 email=user.email,
@@ -230,7 +230,7 @@ class UserRepository(BaseUserRepository):
         
         return User(
             id=attributes.get('sub', ''),
-            username=response['Username']
+            username=response['Username'],
             given_name=attributes.get('given_name', ''),
             family_name=attributes.get('family_name', ''),
             email=attributes.get('email', ''),
@@ -247,7 +247,7 @@ class UserRepository(BaseUserRepository):
             
             return User(
                 id=attributes.get('sub', ''),
-                username=response['Username']
+                username=response['Username'],
                 given_name=attributes.get('given_name', ''),
                 family_name=attributes.get('family_name', ''),
                 email=attributes.get('email', ''),
