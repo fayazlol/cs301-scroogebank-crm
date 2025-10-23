@@ -1,4 +1,8 @@
 import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 class AuthConfig:
     """Configuration for OAuth authentication with Amazon Cognito"""
@@ -8,12 +12,12 @@ class AuthConfig:
     COGNITO_CLIENT_ID = os.getenv('COGNITO_CLIENT_ID')
     
     # OAuth Configuration
-    COGNITO_BASE_URL = 'https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com'  
+    COGNITO_BASE_URL = os.getenv('COGNITO_BASE_URL', 'https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com')
     AUTHORITY = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}'
     SERVER_METADATA_URL = f'https://cognito-idp.ap-southeast-1.amazonaws.com/{COGNITO_USER_POOL_ID}/.well-known/openid-configuration'
     
     # Scopes to request
-    OAUTH_SCOPES = 'openid profile'
+    OAUTH_SCOPES = os.getenv('OAUTH_SCOPES', 'openid profile')
     
     # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'http://localhost:5234/authorize')
@@ -22,7 +26,7 @@ class AuthConfig:
     # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL
     
-    # flask secret key
+    # Flask secret key
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY', os.urandom(24))
     
     @classmethod

@@ -25,7 +25,7 @@ class User(BaseModel):
         schema_extra = {
             "example": {
                 "id": "cognito-sub-id",
-                "username": "johndoe"
+                "username": "johndoe",
                 "given_name": "John",
                 "family_name": "Doe", 
                 "email": "john.doe@example.com",
