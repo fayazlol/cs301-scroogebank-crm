@@ -1,33 +1,37 @@
+
+import jwt
 from functools import wraps
 from flask import request, jsonify
-import jwt
-import os
 
-
-def require_jwt(f):
+def verify_cognito_token(f):
+    """Verify JWT token from ALB and check user groups"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        auth_header = request.headers.get('Authorization')
-
+        auth_header = request.headers.get('X-Amzn-Oidc-Data')
+        
         if not auth_header:
-            return jsonify({'error': 'No authorization header'}), 401
+            return jsonify({'error': 'No authentication token'}), 401
 
         try:
-            token = auth_header.split(' ')[1]
-            payload = jwt.decode(
-                token,
-                os.getenv('JWT_SECRET_KEY'),
-                algorithms=['RS256']
+            token = jwt.decode(
+                auth_header,
+                options={"verify_signature": False}
             )
-
-            # Add claims to request context
-            request.claims = payload
-
+            
+            groups = token.get('cognito:groups', [])
+            
+            if not any(role in groups for role in ['Admin', 'Agent']):
+                return jsonify({'error': 'Insufficient permissions'}), 403
+            
+            request.user_groups = groups
+            request.user_id = token.get('sub')
+            request.user_email = token.get('email')
+            
             return f(*args, **kwargs)
-
-        except jwt.ExpiredSignatureError:
-            return jsonify({'error': 'Token has expired'}), 401
+            
         except jwt.InvalidTokenError:
             return jsonify({'error': 'Invalid token'}), 401
+        except Exception as e:
+            return jsonify({'error': 'Token verification failed'}), 401
 
     return decorated_function

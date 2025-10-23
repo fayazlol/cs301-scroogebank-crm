@@ -9,7 +9,8 @@ import { Users, UserPlus, Building2, Activity } from "lucide-react"
 import { ClientList } from "@/components/agent/client-list"
 import { ActivityLog } from "@/components/agent/activity-log"
 import { CreateClientDialog } from "@/components/agent/create-client-dialog"
-import { requireAuth, getUser } from "@/lib/auth"
+import { getUser } from "@/lib/auth"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 interface DashboardStats {
   totalClients: number
@@ -29,7 +30,6 @@ export default function AgentDashboard() {
     const [refreshKey] = useState(0)
 
   useEffect(() => {
-    requireAuth("agent")
     fetchStats()
   }, [refreshKey])
 
@@ -45,70 +45,72 @@ export default function AgentDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-        <main className="flex-1 p-6">
-          <div className="max-w-7xl mx-auto space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold">Agent Dashboard</h1>
-                <p className="text-muted-foreground">Manage your clients and accounts</p>
+    <RoleGuard requiredRole="agent">
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex">
+          <Sidebar />
+          <main className="flex-1 p-6">
+            <div className="max-w-7xl mx-auto space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-3xl font-bold">Agent Dashboard</h1>
+                  <p className="text-muted-foreground">Manage your clients and accounts</p>
+                </div>
               </div>
+
+              {/* Stats Cards */}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">My Clients</CardTitle>
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stats.totalClients}</div>
+                    <p className="text-xs text-muted-foreground">Total clients managed</p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Accounts</CardTitle>
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stats.totalAccounts}</div>
+                    <p className="text-xs text-muted-foreground">Active accounts</p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Pending Verifications</CardTitle>
+                    <Activity className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stats.pendingVerifications}</div>
+                    <p className="text-xs text-muted-foreground">Awaiting verification</p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Recent Activities</CardTitle>
+                    <Activity className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stats.recentActivities}</div>
+                    <p className="text-xs text-muted-foreground">Last 7 days</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <ActivityLog />
             </div>
-
-            {/* Stats Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">My Clients</CardTitle>
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stats.totalClients}</div>
-                  <p className="text-xs text-muted-foreground">Total clients managed</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Accounts</CardTitle>
-                  <Building2 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stats.totalAccounts}</div>
-                  <p className="text-xs text-muted-foreground">Active accounts</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Pending Verifications</CardTitle>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stats.pendingVerifications}</div>
-                  <p className="text-xs text-muted-foreground">Awaiting verification</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Recent Activities</CardTitle>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stats.recentActivities}</div>
-                  <p className="text-xs text-muted-foreground">Last 7 days</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            <ActivityLog />
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
-    </div>
+    </RoleGuard>
   )
 }

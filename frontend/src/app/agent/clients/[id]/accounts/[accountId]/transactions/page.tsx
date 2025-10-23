@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 interface Transaction {
   id: string
@@ -141,21 +142,22 @@ export default function TransactionsPage({
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-          <main className="flex-1 p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              <div className="flex items-center gap-4">
-                <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => router.push(`/agent/clients/${clientId}`)}>
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Client
-                </Button>
-              </div>
+    <RoleGuard requiredRole="agent">
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex">
+          <Sidebar />
+            <main className="flex-1 p-6">
+              <div className="max-w-7xl mx-auto space-y-6">
+                <div className="flex items-center gap-4">
+                  <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => router.push(`/agent/clients/${clientId}`)}>
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back to Client
+                  </Button>
+                </div>
 
-              <div className="flex items-start justify-between">
-                <div>
+                <div className="flex items-start justify-between">
+                  <div>
                   <h1 className="text-3xl font-bold">Account Transactions</h1>
                   <p className="text-muted-foreground">
                     Account ID: {accountId} • {account?.accountType}
@@ -366,5 +368,6 @@ export default function TransactionsPage({
           </main>
       </div>
     </div>
+    </RoleGuard>
   )
 }

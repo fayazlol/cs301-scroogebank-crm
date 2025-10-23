@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 // Placeholder transaction data
 const transactions = [
@@ -120,150 +121,152 @@ export default function AdminTransactionsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-        <Header />
-        <div className="flex">
-            <Sidebar />
-            <main className="flex-1 p-6">
-                <div className="mx-auto max-w-7xl space-y-6">
-                    {/* Header */}
-                    <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                        <h1 className="text-3xl font-bold">System-Wide Transaction Monitor</h1>
-                    </div>
-                    <p className="text-muted-foreground">
-                        View and audit all client transactions processed across the bank system
-                    </p>
-                    </div>
+    <RoleGuard requiredRole="admin">
+      <div className="min-h-screen bg-background">
+          <Header />
+          <div className="flex">
+              <Sidebar />
+              <main className="flex-1 p-6">
+                  <div className="mx-auto max-w-7xl space-y-6">
+                      {/* Header */}
+                      <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                          <h1 className="text-3xl font-bold">System-Wide Transaction Monitor</h1>
+                      </div>
+                      <p className="text-muted-foreground">
+                          View and audit all client transactions processed across the bank system
+                      </p>
+                      </div>
 
-                    {/* Filters Card */}
-                    <Card>
-                    <CardHeader>
-                        <div className="space-y-4">
-                        {/* Search Input */}
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                            placeholder="Search by client or transaction ID..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-9"
-                            />
-                        </div>
+                      {/* Filters Card */}
+                      <Card>
+                      <CardHeader>
+                          <div className="space-y-4">
+                          {/* Search Input */}
+                          <div className="relative">
+                              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                              <Input
+                              placeholder="Search by client or transaction ID..."
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              className="pl-9"
+                              />
+                          </div>
 
-                        {/* Filter Controls */}
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                            {/* Date Filter */}
-                            <Popover>
-                            <PopoverTrigger asChild>
-                                <Button variant="outline" className="justify-start text-left font-normal bg-transparent">
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {selectedDate ? format(selectedDate, "PPP") : "Filter by Date"}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                                <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
-                                {selectedDate && (
-                                <div className="border-t p-3">
-                                    <Button
-                                    variant="outline"
-                                    className="w-full bg-transparent"
-                                    onClick={() => setSelectedDate(undefined)}
-                                    >
-                                    Clear Date
-                                    </Button>
-                                </div>
-                                )}
-                            </PopoverContent>
-                            </Popover>
+                          {/* Filter Controls */}
+                          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                              {/* Date Filter */}
+                              <Popover>
+                              <PopoverTrigger asChild>
+                                  <Button variant="outline" className="justify-start text-left font-normal bg-transparent">
+                                  <CalendarIcon className="mr-2 h-4 w-4" />
+                                  {selectedDate ? format(selectedDate, "PPP") : "Filter by Date"}
+                                  </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus />
+                                  {selectedDate && (
+                                  <div className="border-t p-3">
+                                      <Button
+                                      variant="outline"
+                                      className="w-full bg-transparent"
+                                      onClick={() => setSelectedDate(undefined)}
+                                      >
+                                      Clear Date
+                                      </Button>
+                                  </div>
+                                  )}
+                              </PopoverContent>
+                              </Popover>
 
-                            {/* Type Filter */}
-                            <Select value={typeFilter} onValueChange={setTypeFilter}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="All Types" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Types</SelectItem>
-                                <SelectItem value="deposit">Deposit</SelectItem>
-                                <SelectItem value="withdrawal">Withdrawal</SelectItem>
-                                <SelectItem value="transfer">Transfer</SelectItem>
-                            </SelectContent>
-                            </Select>
+                              {/* Type Filter */}
+                              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                              <SelectTrigger>
+                                  <SelectValue placeholder="All Types" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                  <SelectItem value="all">All Types</SelectItem>
+                                  <SelectItem value="deposit">Deposit</SelectItem>
+                                  <SelectItem value="withdrawal">Withdrawal</SelectItem>
+                                  <SelectItem value="transfer">Transfer</SelectItem>
+                              </SelectContent>
+                              </Select>
 
-                            {/* Status Filter */}
-                            <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="All Statuses" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Statuses</SelectItem>
-                                <SelectItem value="completed">Completed</SelectItem>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="failed">Failed</SelectItem>
-                            </SelectContent>
-                            </Select>
+                              {/* Status Filter */}
+                              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                              <SelectTrigger>
+                                  <SelectValue placeholder="All Statuses" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                  <SelectItem value="all">All Statuses</SelectItem>
+                                  <SelectItem value="completed">Completed</SelectItem>
+                                  <SelectItem value="pending">Pending</SelectItem>
+                                  <SelectItem value="failed">Failed</SelectItem>
+                              </SelectContent>
+                              </Select>
 
-                            {/* Apply Filters Button */}
-                            <Button className="w-full">
-                            <Filter className="mr-2 h-4 w-4" />
-                            Apply Filters
-                            </Button>
-                        </div>
-                        </div>
-                    </CardHeader>
-                    </Card>
+                              {/* Apply Filters Button */}
+                              <Button className="w-full">
+                              <Filter className="mr-2 h-4 w-4" />
+                              Apply Filters
+                              </Button>
+                          </div>
+                          </div>
+                      </CardHeader>
+                      </Card>
 
-                    {/* Transactions Table */}
-                    <Card>
-                    <CardContent className="p-0">
-                        <Table>
-                        <TableHeader>
-                            <TableRow>
-                            <TableHead>ID</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Client Name</TableHead>
-                            <TableHead>Agent</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead className="text-right">Amount</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="w-[50px]">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {transactions.map((transaction) => (
-                            <TableRow key={transaction.id}>
-                                <TableCell className="font-medium">{transaction.id}</TableCell>
-                                <TableCell>{format(transaction.date, "MMM dd, yyyy")}</TableCell>
-                                <TableCell>{transaction.clientName}</TableCell>
-                                <TableCell>{transaction.agent}</TableCell>
-                                <TableCell>{transaction.type}</TableCell>
-                                <TableCell className="text-right font-medium">{formatCurrency(transaction.amount)}</TableCell>
-                                <TableCell>
-                                <Badge className={getStatusBadgeClass(transaction.status)}>{transaction.status}</Badge>
-                                </TableCell>
-                                <TableCell>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon">
-                                        <MoreHorizontal className="h-4 w-4" />
-                                        <span className="sr-only">Open menu</span>
-                                    </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>View Details</DropdownMenuItem>
-                                    <DropdownMenuItem>Audit Trail</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                </TableCell>
-                            </TableRow>
-                            ))}
-                        </TableBody>
-                        </Table>
-                    </CardContent>
-                    </Card>
-                </div>
-            </main>
-        </div>
-    </div>
+                      {/* Transactions Table */}
+                      <Card>
+                      <CardContent className="p-0">
+                          <Table>
+                          <TableHeader>
+                              <TableRow>
+                              <TableHead>ID</TableHead>
+                              <TableHead>Date</TableHead>
+                              <TableHead>Client Name</TableHead>
+                              <TableHead>Agent</TableHead>
+                              <TableHead>Type</TableHead>
+                              <TableHead className="text-right">Amount</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead className="w-[50px]">Actions</TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                              {transactions.map((transaction) => (
+                              <TableRow key={transaction.id}>
+                                  <TableCell className="font-medium">{transaction.id}</TableCell>
+                                  <TableCell>{format(transaction.date, "MMM dd, yyyy")}</TableCell>
+                                  <TableCell>{transaction.clientName}</TableCell>
+                                  <TableCell>{transaction.agent}</TableCell>
+                                  <TableCell>{transaction.type}</TableCell>
+                                  <TableCell className="text-right font-medium">{formatCurrency(transaction.amount)}</TableCell>
+                                  <TableCell>
+                                  <Badge className={getStatusBadgeClass(transaction.status)}>{transaction.status}</Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                  <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                      <Button variant="ghost" size="icon">
+                                          <MoreHorizontal className="h-4 w-4" />
+                                          <span className="sr-only">Open menu</span>
+                                      </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                      <DropdownMenuItem>View Details</DropdownMenuItem>
+                                      <DropdownMenuItem>Audit Trail</DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                  </DropdownMenu>
+                                  </TableCell>
+                              </TableRow>
+                              ))}
+                          </TableBody>
+                          </Table>
+                      </CardContent>
+                      </Card>
+                  </div>
+              </main>
+          </div>
+      </div>
+    </RoleGuard>
   )
 }

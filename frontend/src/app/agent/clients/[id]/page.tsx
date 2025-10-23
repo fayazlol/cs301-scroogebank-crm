@@ -10,6 +10,7 @@ import { ArrowLeft, CheckCircle, XCircle, Building2, Plus, User, Mail, Phone, Ma
 import { useRouter, useParams } from "next/navigation"
 import { CreateAccountDialog } from "@/components/agent/create-account-dialog"
 import { AccountList } from "@/components/agent/account-list"
+import { RoleGuard } from "@/components/auth/role-guard"
 
 interface Client {
   id: string
@@ -93,19 +94,20 @@ export default function ClientDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="flex">
-        <Sidebar />
-          <main className="flex-1 p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-4">
-                  <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => router.back()}>
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back
-                  </Button>
-                </div>
+    <RoleGuard requiredRole="agent">
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex">
+          <Sidebar />
+            <main className="flex-1 p-6">
+              <div className="max-w-7xl mx-auto space-y-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => router.back()}>
+                      <ArrowLeft className="h-4 w-4 mr-2" />
+                      Back
+                    </Button>
+                  </div>
 
                 <div className="flex justify-end">
                   <div className="flex gap-2">
@@ -225,5 +227,6 @@ export default function ClientDetailPage() {
         onSuccess={() => setRefreshKey((prev) => prev + 1)}
       />
     </div>
+    </RoleGuard>
   )
 }
