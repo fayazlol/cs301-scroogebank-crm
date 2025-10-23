@@ -255,12 +255,22 @@ class TransactionProcessor:
         return transactions
     
     def _save_transactions(self, transactions: List[Transaction]) -> List[Transaction]:
-        """Save transactions via TransactionService."""
+        """Save transactions via TransactionService to RDS."""
         saved = []
         
-        logger.info(f"Saving {len(transactions)} transactions to DynamoDB...")
-        sys.stdout.flush()  
+        logger.info(f"💾 Saving {len(transactions)} transactions to RDS database...")
+        sys.stdout.flush()
         
-        logger.info(f"Successfully saved {len(saved)}/{len(transactions)} transactions")
+        for idx, transaction in enumerate(transactions, 1):
+            try:
+                logger.debug(f"Saving transaction {idx}/{len(transactions)}: {transaction.id}")
+                saved_tx = self.service.create_transaction(transaction)
+                saved.append(saved_tx)
+                logger.debug(f"✓ Saved transaction {transaction.id}")
+            except Exception as e:
+                logger.error(f"✗ Failed to save transaction {transaction.id}: {str(e)}", exc_info=True)
+                # Continue processing other transactions even if one fails
+        
+        logger.info(f"✅ Successfully saved {len(saved)}/{len(transactions)} transactions to RDS")
         sys.stdout.flush()
         return saved

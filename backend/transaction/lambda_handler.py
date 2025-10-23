@@ -11,7 +11,7 @@ from datetime import datetime, timezone, timedelta
 import boto3
 
 from service import TransactionService
-from repository import InMemoryTransactionRepository
+from repository import TransactionRepository
 from processor import TransactionProcessor
 
 # Configure logging for AWS Lambda
@@ -33,8 +33,8 @@ for handler in logger.handlers:
 
 logger.info("Lambda function initialized - logging configured")
 
-# Initialize service and processor
-repo = InMemoryTransactionRepository()
+# Initialize repository - automatically detects RDS or in-memory based on environment
+repo = TransactionRepository()
 service = TransactionService(repo)
 processor = TransactionProcessor(service)
 
