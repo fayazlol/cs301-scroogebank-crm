@@ -60,11 +60,12 @@ const mockUsers = [
   },
 ]
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Simulate network delay
   await new Promise((resolve) => setTimeout(resolve, 500))
 
-  const user = mockUsers.find((u) => String(u.id) === params.id)
+  const { id } = await params
+  const user = mockUsers.find((u) => String(u.id) === id)
 
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 })
