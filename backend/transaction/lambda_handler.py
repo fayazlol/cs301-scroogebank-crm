@@ -13,7 +13,7 @@ import boto3
 from service import TransactionService
 from repository import InMemoryTransactionRepository
 from processor import TransactionProcessor
-
+# retrigger lamda.yml workflow to deploy changes.
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
@@ -89,7 +89,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             logger.warning(msg)
             summary["errors"].append(msg)
             return summary
-
+ 
         # Calculate time window (last 15 minutes)
         time_window = detail.get("time_window_minutes", TIME_WINDOW_MINUTES)
         now_utc = datetime.now(timezone.utc)
