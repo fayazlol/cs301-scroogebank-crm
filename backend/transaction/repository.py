@@ -78,7 +78,6 @@ class TransactionRepository:
             if not secret_arn:
                 raise ValueError("Missing DB_PASSWORD_SECRET_ARN - required to retrieve database password from Secrets Manager")
             
-            logger.info(f"Retrieving database password from Secrets Manager: {secret_arn}")
             self.db_password = self._get_secret_from_secrets_manager(secret_arn)
         
         # Validate required configuration
@@ -120,8 +119,6 @@ class TransactionRepository:
                 region_name=region_name
             )
             
-            logger.info(f"Fetching secret from region: {region_name}")
-            
             # Retrieve the secret value
             get_secret_value_response = client.get_secret_value(
                 SecretId=secret_arn
@@ -138,15 +135,10 @@ class TransactionRepository:
                     # Try common password key names
                     password = secret_dict.get('password') or secret_dict.get('Password') or secret_dict.get('db_password')
                     if password:
-                        logger.info("✓ Successfully retrieved database password from Secrets Manager")
                         return password
                     else:
-                        # If no standard key found, log available keys for debugging
-                        logger.warning(f"Secret is a dict but no 'password' key found. Available keys: {list(secret_dict.keys())}")
                         raise DatabaseError(f"Secret format error: Expected 'password' key in secret dict")
             except json.JSONDecodeError:
-                # Not JSON, treat as plain text password
-                logger.info("✓ Successfully retrieved database password from Secrets Manager (plain text)")
                 return secret_string
             
         except ClientError as e:
@@ -173,7 +165,6 @@ class TransactionRepository:
     def _init_rds(self):
         """Initialize RDS connection pool and schema."""
         try:
-            logger.info("Creating database connection pool...")
             # Create connection pool
             self.pool = SimpleConnectionPool(
                 1,  # min connections
@@ -188,7 +179,6 @@ class TransactionRepository:
             logger.info("Connection pool created successfully")
             
             # Initialize schema
-            logger.info("Initializing database schema...")
             self._init_schema()
             logger.info("RDS connection pool and schema initialized successfully")
             
@@ -218,14 +208,12 @@ class TransactionRepository:
                         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                     );
                 """)
-                logger.info("✓ Transactions table created/verified")
             except Exception as table_error:
                 logger.error(f"❌ Failed to create transactions table: {str(table_error)}")
                 raise DatabaseError(f"Failed to create transactions table: {str(table_error)}")
             
             # Create indexes if they don't exist (PostgreSQL syntax)
             try:
-                logger.info("Creating index: idx_client_id...")
                 cursor.execute("""
                     CREATE INDEX IF NOT EXISTS idx_client_id ON transactions(client_id);
                 """)
@@ -235,7 +223,6 @@ class TransactionRepository:
                 raise DatabaseError(f"Failed to create idx_client_id index: {str(idx_error)}")
             
             try:
-                logger.info("Creating index: idx_date...")
                 cursor.execute("""
                     CREATE INDEX IF NOT EXISTS idx_date ON transactions(date);
                 """)
@@ -245,7 +232,6 @@ class TransactionRepository:
                 raise DatabaseError(f"Failed to create idx_date index: {str(idx_error)}")
             
             try:
-                logger.info("Creating index: idx_status...")
                 cursor.execute("""
                     CREATE INDEX IF NOT EXISTS idx_status ON transactions(status);
                 """)
@@ -272,8 +258,7 @@ class TransactionRepository:
         try:
             conn = self.pool.getconn()
             cursor = conn.cursor()
-            
-            # Upsert: insert or update if exists
+        
             try:
                 cursor.execute("""
                     INSERT INTO transactions (id, client_id, transaction, amount, date, status)
@@ -293,6 +278,7 @@ class TransactionRepository:
                     transaction.date,
                     transaction.status
                 ))
+                # should implement sqs logging here for the insert of the individual transactions
                 logger.debug(f"✓ Executed INSERT/UPDATE for transaction {transaction.id}")
             except Exception as insert_error:
                 logger.error(f"❌ Failed to execute INSERT/UPDATE for transaction {transaction.id}: {str(insert_error)}")
@@ -332,7 +318,6 @@ class TransactionRepository:
                     "SELECT id, client_id, transaction, amount, date, status FROM transactions WHERE id = %s",
                     (transaction_id,)
                 )
-                logger.debug(f"✓ Executed SELECT query for transaction {transaction_id}")
             except Exception as query_error:
                 logger.error(f"❌ Failed to execute SELECT query for transaction {transaction_id}: {str(query_error)}")
                 raise DatabaseError(f"SELECT query failed for transaction {transaction_id}: {str(query_error)}")

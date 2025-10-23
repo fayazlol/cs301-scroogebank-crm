@@ -30,7 +30,6 @@ from exceptions import SFTPConnectionError
 # Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
-logger.info("TransactionProcessor initialized - Paramiko configured for Lambda (pure Python, no system dependencies)")
 
 
 class TransactionProcessor:
@@ -87,7 +86,8 @@ class TransactionProcessor:
             with sftp_client.open(remote_path, 'r') as remote_file:
                 file_content = remote_file.read().decode('utf-8')
             
-            logger.info(f"File content ({len(file_content)} bytes):\n{file_content[:500]}...")
+            # should log this into sqs too
+            # logger.info(f"File content ({len(file_content)} bytes):\n{file_content[:500]}...")
             
             # Parse and save transactions
             transactions = self._parse_file_content(file_content)
@@ -99,7 +99,7 @@ class TransactionProcessor:
                 'failed': len(transactions) - len(saved),
                 'total': len(transactions)
             }
-            
+            # should log this into sqs 
             logger.info(
                 f"Completed {filename}: {result['processed']}/{result['total']} transactions saved"
             )
@@ -151,31 +151,23 @@ class TransactionProcessor:
         transport = None
         
         try:
-            logger.info(f"Listing SFTP directory: {username}@{host}:{port}{remote_dir}")
-            
-            # Connect to SFTP using pure Python paramiko (no system SSH dependency)
             transport = paramiko.Transport((host, port))
             
-            # Use RSA key from string (no file system dependency)
             try:
                 pkey = paramiko.RSAKey.from_private_key(StringIO(private_key))
             except Exception as key_error:
                 logger.error(f"Failed to load RSA private key: {str(key_error)}")
                 raise ValueError(f"Invalid RSA private key format: {str(key_error)}")
             
-            # Connect with key-based authentication
             transport.connect(username=username, pkey=pkey)
             
             sftp_client = paramiko.SFTPClient.from_transport(transport)
             logger.info(f"Successfully connected to SFTP for listing: {username}@{host}:{port}")
             
             # List files in directory
-            logger.debug(f"Changing to directory: {remote_dir}")
             sftp_client.chdir(remote_dir)
             
-            logger.debug(f"Listing directory contents...")
             all_files = sftp_client.listdir_attr()
-            logger.info(f"Found {len(all_files)} total items in directory")
             
             # Filter by pattern if provided
             files = []
@@ -263,7 +255,6 @@ class TransactionProcessor:
         
         for idx, transaction in enumerate(transactions, 1):
             try:
-                logger.debug(f"Saving transaction {idx}/{len(transactions)}: {transaction.id}")
                 saved_tx = self.service.create_transaction(transaction)
                 saved.append(saved_tx)
                 logger.debug(f"✓ Saved transaction {transaction.id}")

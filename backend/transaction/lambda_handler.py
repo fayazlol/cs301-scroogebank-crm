@@ -39,13 +39,12 @@ service = TransactionService(repo)
 processor = TransactionProcessor(service)
 
 # Configuration from environment variables
-SIMULATE_SFTP_FAILURE = os.getenv("SIMULATE_SFTP_FAILURE") == "1"
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
 SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
 # Error handling and notifications configuration
 DLQ_URL = os.getenv("DLQ_URL")  # SQS Dead Letter Queue URL
-SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN")  # SNS Topic ARN for notifications
+# SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN")  # SNS Topic ARN for notifications
 
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -139,12 +138,12 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         try:
             if DLQ_URL:
                 send_to_dlq(event, error_msg, context)
-            if SNS_TOPIC_ARN:
-                send_sns_notification(
-                    subject="Transaction Processing Critical Failure",
-                    message=error_msg,
-                    error_type="CRITICAL"
-                )
+            # if SNS_TOPIC_ARN:
+            #     send_sns_notification(
+            #         subject="Transaction Processing Critical Failure",
+            #         message=error_msg,
+            #         error_type="CRITICAL"
+            #     )
         except Exception as notify_ex:
             logger.error("Failed to send failure notifications: %s", str(notify_ex))
 
@@ -197,26 +196,26 @@ def send_to_dlq(event: Dict[str, Any], error: str, context: Any = None) -> None:
         logger.error("Failed to send to DLQ: %s", str(e))
 
 
-def send_sns_notification(subject: str, message: str, error_type: str = "ERROR") -> None:
-    """Publish a notification to SNS (best-effort)."""
-    if not SNS_TOPIC_ARN:
-        return
-    try:
-        sns = boto3.client('sns')
-        formatted = (
-            f"Transaction Processing Notification\n\n"
-            f"Type: {error_type}\n"
-            f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n\n"
-            f"Details:\n{message}"
-        )
-        response = sns.publish(
-            TopicArn=SNS_TOPIC_ARN,
-            Subject=subject,
-            Message=formatted
-        )
-        logger.info("Published SNS message: %s", response.get('MessageId'))
-    except Exception as e:
-        logger.error("Failed to publish SNS notification: %s", str(e))
+# def send_sns_notification(subject: str, message: str, error_type: str = "ERROR") -> None:
+#     """Publish a notification to SNS (best-effort)."""
+#     if not SNS_TOPIC_ARN:
+#         return
+#     try:
+#         sns = boto3.client('sns')
+#         formatted = (
+#             f"Transaction Processing Notification\n\n"
+#             f"Type: {error_type}\n"
+#             f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n\n"
+#             f"Details:\n{message}"
+#         )
+#         response = sns.publish(
+#             TopicArn=SNS_TOPIC_ARN,
+#             Subject=subject,
+#             Message=formatted
+#         )
+#         logger.info("Published SNS message: %s", response.get('MessageId'))
+#     except Exception as e:
+#         logger.error("Failed to publish SNS notification: %s", str(e))
 
 
 def handle_sftp_processing_with_time_filter(
@@ -246,12 +245,6 @@ def handle_sftp_processing_with_time_filter(
     
     if not sftp_host or not sftp_path:
         msg = "Missing sftp_host or sftp_path"
-        logger.error(msg)
-        summary["errors"].append(msg)
-        return summary
-    
-    if SIMULATE_SFTP_FAILURE:
-        msg = "Simulated SFTP processing failure"
         logger.error(msg)
         summary["errors"].append(msg)
         return summary
@@ -320,27 +313,25 @@ def handle_sftp_processing_with_time_filter(
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
         
-        logger.info("=" * 60)
         logger.info("SFTP Processing Summary:")
         logger.info(f"   Files scanned: {summary['files_scanned']}")
         logger.info(f"   Files matched: {summary['files_matched']}")
         logger.info(f"   Transactions processed: {total_processed}")
         logger.info(f"   Transactions failed: {total_failed}")
-        logger.info("=" * 60)
         sys.stdout.flush()  
         # If partial failures occurred, send a warning notification (best-effort)
-        if total_failed > 0 and SNS_TOPIC_ARN:
-            try:
-                send_sns_notification(
-                    subject="Transaction Processing Partial Failure",
-                    message=(
-                        f"Processed: {total_processed}, Failed: {total_failed} "
-                        f"in window {summary.get('time_window_start')} - {summary.get('time_window_end')}"
-                    ),
-                    error_type="WARNING"
-                )
-            except Exception as notify_ex:
-                logger.error("Failed to send partial failure notification: %s", str(notify_ex))
+        # if total_failed > 0 and SNS_TOPIC_ARN:
+        #     try:
+        #         send_sns_notification(
+        #             subject="Transaction Processing Partial Failure",
+        #             message=(
+        #                 f"Processed: {total_processed}, Failed: {total_failed} "
+        #                 f"in window {summary.get('time_window_start')} - {summary.get('time_window_end')}"
+        #             ),
+        #             error_type="WARNING"
+        #         )
+        #     except Exception as notify_ex:
+        #         logger.error("Failed to send partial failure notification: %s", str(notify_ex))
 
         return result_payload
         
@@ -359,12 +350,12 @@ def handle_sftp_processing_with_time_filter(
             }
             if DLQ_URL:
                 send_to_dlq(minimal_event, msg)
-            if SNS_TOPIC_ARN:
-                send_sns_notification(
-                    subject="Transaction Processing SFTP Failure",
-                    message=msg,
-                    error_type="ERROR"
-                )
+            # if SNS_TOPIC_ARN:
+            #     send_sns_notification(
+            #         subject="Transaction Processing SFTP Failure",
+            #         message=msg,
+            #         error_type="ERROR"
+            #     )
         except Exception as notify_ex:
             logger.error("Failed to send SFTP failure notifications: %s", str(notify_ex))
 
