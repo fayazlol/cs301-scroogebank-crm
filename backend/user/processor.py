@@ -46,21 +46,26 @@ class UserProcessor:
                 return {'status_code': 200, 'body': {}}
             
             # Route requests based on method and path
-            # works
+            
+            # PASS
             if method == 'POST' and path == '/api/users':
                 return self._create_user(event)
-            # works (role need test again)
+            # PASS
             elif method == 'PUT' and path.startswith('/api/users/'):
                 return self._update_user(event)
-            # need to test
+            # PASS
             elif method == 'DELETE' and path.startswith('/api/users/'):
                 return self._disable_user(event)
+            
+            # handled by cognito hosted UI in ALB.
             # elif method == 'POST' and path == '/api/users/authenticate':
             #     return self._authenticate_user(event)
-            # to remove
-            elif method == 'POST' and path == '/api/users/reset-password':
-                return self._reset_password(event)
-            # FAIL
+
+            # handled by cognito hosted UI in ALB.
+            # elif method == 'POST' and path == '/api/users/reset-password':
+            #     return self._reset_password(event)
+
+            # PASS
             elif method == 'GET' and path == '/api/users':
                 return self._get_all_users(event)
             # PASS

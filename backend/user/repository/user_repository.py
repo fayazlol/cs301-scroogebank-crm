@@ -201,21 +201,22 @@ class UserRepository(BaseUserRepository):
     #         else:
     #             raise AuthenticationError(f"Authentication failed: {str(e)}")
     
-    def reset_password(self, email: str) -> bool:
-        """Initiate password reset process in Cognito"""
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # def reset_password(self, email: str) -> bool:
+    #     """Initiate password reset process in Cognito"""
 
-        try:
-            self.cognito_client.forgot_password(
-                ClientId=self.client_id,
-                Username=email
-            )
-            return True
+    #     try:
+    #         self.cognito_client.forgot_password(
+    #             ClientId=self.client_id,
+    #             Username=email
+    #         )
+    #         return True
             
-        except ClientError as e:
-            if e.response['Error']['Code'] == 'UserNotFoundException':
-                raise UserNotFoundError(f"User with email {email} not found")
-            else:
-                raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
+    #     except ClientError as e:
+    #         if e.response['Error']['Code'] == 'UserNotFoundException':
+    #             raise UserNotFoundError(f"User with email {email} not found")
+    #         else:
+    #             raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
 
 
 

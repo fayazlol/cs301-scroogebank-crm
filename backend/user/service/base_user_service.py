@@ -116,18 +116,19 @@ class BaseUserService(ABC):
     #     """
     #     pass
     
-    @abstractmethod
-    def reset_password(self, email: str) -> bool:
-        """
-        Initiate password reset process
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # @abstractmethod
+    # def reset_password(self, email: str) -> bool:
+    #     """
+    #     Initiate password reset process
         
-        Args:
-            email: User's email address
+    #     Args:
+    #         email: User's email address
             
-        Returns:
-            bool: True if reset process initiated successfully
+    #     Returns:
+    #         bool: True if reset process initiated successfully
             
-        Raises:
-            UserNotFoundError: If user is not found
-        """
-        pass
+    #     Raises:
+    #         UserNotFoundError: If user is not found
+    #     """
+    #     pass

@@ -147,21 +147,22 @@ class UserService(BaseUserService):
     #     except Exception as e:
     #         raise AuthenticationError(f"Authentication failed: {str(e)}")
     
-    def reset_password(self, email: str) -> bool:
-        """Initiate password reset process"""
-        try:
-            # Validate email
-            if not email or '@' not in email:
-                raise InvalidUserDataError("Valid email address is required")
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # def reset_password(self, email: str) -> bool:
+    #     """Initiate password reset process"""
+    #     try:
+    #         # Validate email
+    #         if not email or '@' not in email:
+    #             raise InvalidUserDataError("Valid email address is required")
             
-            # Reset password via repository
-            return self.user_repository.reset_password(email)
+    #         # Reset password via repository
+    #         return self.user_repository.reset_password(email)
             
-        except (UserNotFoundError, InvalidUserDataError):
-            # Re-raise repository exceptions
-            raise
-        except Exception as e:
-            raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
+    #     except (UserNotFoundError, InvalidUserDataError):
+    #         # Re-raise repository exceptions
+    #         raise
+    #     except Exception as e:
+    #         raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
 
 
 
