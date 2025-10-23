@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field, EmailStr, validator
 from typing import Optional
 from datetime import datetime
-from .user_role import UserRole, UserRoleType
+from model.user_role import UserRole, UserRoleType
 
 class User(BaseModel):
     """User model with Pydantic validation and type safety"""
@@ -25,7 +25,7 @@ class User(BaseModel):
         schema_extra = {
             "example": {
                 "id": "cognito-sub-id",
-                "username": "johndoe"
+                "username": "johndoe",
                 "given_name": "John",
                 "family_name": "Doe", 
                 "email": "john.doe@example.com",

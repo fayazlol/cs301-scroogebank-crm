@@ -1,7 +1,7 @@
 from typing import Optional, List, Dict, Any
-from ..model import User, UserRole
-from ..repository import UserRepository
-from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+from model import User, UserRole
+from repository import UserRepository
+from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
@@ -129,21 +129,22 @@ class UserService(BaseUserService):
 
     """other methods"""
 
-    def authenticate_user(self, username: str, password: str) -> Optional[User]:
-        """Authenticate user credentials"""
-        try:
-            # Validate input
-            if not username or not password:
-                raise AuthenticationError("Username and password are required")
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # def authenticate_user(self, username: str, password: str) -> Optional[User]:
+    #     """Authenticate user credentials"""
+    #     try:
+    #         # Validate input
+    #         if not username or not password:
+    #             raise AuthenticationError("Username and password are required")
             
-            # Authenticate via repository
-            return self.user_repository.authenticate_user(username, password)
+    #         # Authenticate via repository
+    #         return self.user_repository.authenticate_user(username, password)
             
-        except AuthenticationError:
-            # Re-raise authentication exceptions
-            raise
-        except Exception as e:
-            raise AuthenticationError(f"Authentication failed: {str(e)}")
+    #     except AuthenticationError:
+    #         # Re-raise authentication exceptions
+    #         raise
+    #     except Exception as e:
+    #         raise AuthenticationError(f"Authentication failed: {str(e)}")
     
     def reset_password(self, email: str) -> bool:
         """Initiate password reset process"""
