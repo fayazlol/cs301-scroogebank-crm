@@ -21,6 +21,7 @@ resource "aws_elasticache_subnet_group" "redis" {
 # -----------------------------------------------------------------------------
 # AWS SECRETS MANAGER
 # All database services share the same password secret
+# The secret is stored as JSON with multiple fields (username, password, host, etc.)
 # -----------------------------------------------------------------------------
 data "aws_secretsmanager_secret" "db_password" {
   name = "${var.project_name}dbpassword-${var.environment}"
@@ -28,6 +29,10 @@ data "aws_secretsmanager_secret" "db_password" {
 
 data "aws_secretsmanager_secret_version" "db_password" {
   secret_id = data.aws_secretsmanager_secret.db_password.id
+}
+
+locals {
+  db_secret = jsondecode(data.aws_secretsmanager_secret_version.db_password.secret_string)
 }
 
 # -----------------------------------------------------------------------------
@@ -41,11 +46,12 @@ resource "aws_rds_cluster" "main" {
   engine_version          = "15.5"
   database_name           = "${var.db_name}db"
   master_username         = var.db_username
-  master_password         = data.aws_secretsmanager_secret_version.db_password.secret_string
+  master_password         = local.db_secret.password 
   db_subnet_group_name    = aws_db_subnet_group.main.name
   vpc_security_group_ids  = [var.db_security_group_id]
   skip_final_snapshot     = true
   deletion_protection     = true
+  enable_http_endpoint    = true
 
   # lifecycle {
   #   prevent_destroy = true

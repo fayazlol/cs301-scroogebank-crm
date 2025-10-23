@@ -1,11 +1,11 @@
 output "lambda_function_name" {
-  description = "Name of the transaction processor Lambda function"
-  value       = aws_lambda_function.transaction_processor.function_name
+  description = "Name of the Lambda function"
+  value       = aws_lambda_function.main.function_name
 }
 
 output "lambda_function_arn" {
-  description = "ARN of the transaction processor Lambda function"
-  value       = aws_lambda_function.transaction_processor.arn
+  description = "ARN of the Lambda function"
+  value       = aws_lambda_function.main.arn
 }
 
 output "lambda_role_arn" {
@@ -18,7 +18,7 @@ output "lambda_log_group_name" {
   value       = aws_cloudwatch_log_group.lambda_logs.name
 }
 
-# output "lambda_schedule_rule_name" {
-#   description = "Name of the CloudWatch Event Rule for Lambda scheduling"
-#   value       = aws_cloudwatch_event_rule.lambda_schedule.name
-# }
+output "lambda_invoke_arn" {
+  description = "Invoke ARN of the Lambda function"
+  value       = aws_lambda_function.main.invoke_arn
+}
