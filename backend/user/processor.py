@@ -46,18 +46,24 @@ class UserProcessor:
                 return {'status_code': 200, 'body': {}}
             
             # Route requests based on method and path
+            # works
             if method == 'POST' and path == '/api/users':
                 return self._create_user(event)
+            # works (role need test again)
             elif method == 'PUT' and path.startswith('/api/users/'):
                 return self._update_user(event)
+            # need to test
             elif method == 'DELETE' and path.startswith('/api/users/'):
                 return self._disable_user(event)
             # elif method == 'POST' and path == '/api/users/authenticate':
             #     return self._authenticate_user(event)
+            # to remove
             elif method == 'POST' and path == '/api/users/reset-password':
                 return self._reset_password(event)
+            # FAIL
             elif method == 'GET' and path == '/api/users':
                 return self._get_all_users(event)
+            # PASS
             elif method == 'GET' and path.startswith('/api/users/'):
                 return self._get_user_by_username(event)
             else:
