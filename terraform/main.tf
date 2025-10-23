@@ -180,6 +180,11 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
+  
+  # Cognito authentication parameters
+  cognito_user_pool_arn       = module.cognito.user_pool_arn
+  cognito_user_pool_client_id = module.cognito.user_pool_client_id
+  cognito_user_pool_domain    = module.cognito.user_pool_domain
 }
 
 # ------------------------------------------------------------------------------
