@@ -9,7 +9,7 @@ from typing import Dict, Any
 
 from service import UserService
 from repository import UserRepository
-from new_processor import UserProcessor
+from processor import UserProcessor
 from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
 
 # Configure logging

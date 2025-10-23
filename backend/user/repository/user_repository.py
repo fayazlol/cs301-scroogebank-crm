@@ -173,32 +173,33 @@ class UserRepository(BaseUserRepository):
             else:
                 raise InvalidUserDataError(f"Failed to disable user: {str(e)}")
     
-    def authenticate_user(self, username: str, password: str) -> Optional[User]:
-        """Authenticate user credentials using Cognito"""
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # def authenticate_user(self, username: str, password: str) -> Optional[User]:
+    #     """Authenticate user credentials using Cognito"""
         
-        try:
-            response = self.cognito_client.admin_initiate_auth(
-                UserPoolId=self.user_pool_id,
-                ClientId=self.client_id,
-                AuthFlow='ADMIN_NO_SRP_AUTH',
-                AuthParameters={
-                    'USERNAME': username,
-                    'PASSWORD': password
-                }
-            )
+    #     try:
+    #         response = self.cognito_client.admin_initiate_auth(
+    #             UserPoolId=self.user_pool_id,
+    #             ClientId=self.client_id,
+    #             AuthFlow='ADMIN_NO_SRP_AUTH',
+    #             AuthParameters={
+    #                 'USERNAME': username,
+    #                 'PASSWORD': password
+    #             }
+    #         )
             
-            if response['AuthenticationResult']:
-                # Get user info by username (which is now the Cognito Username)
-                user = self.get_user_by_id(username)
-                return user
+    #         if response['AuthenticationResult']:
+    #             # Get user info by username (which is now the Cognito Username)
+    #             user = self.get_user_by_id(username)
+    #             return user
             
-            return None
+    #         return None
             
-        except ClientError as e:
-            if e.response['Error']['Code'] in ['NotAuthorizedException', 'UserNotFoundException']:
-                return None
-            else:
-                raise AuthenticationError(f"Authentication failed: {str(e)}")
+    #     except ClientError as e:
+    #         if e.response['Error']['Code'] in ['NotAuthorizedException', 'UserNotFoundException']:
+    #             return None
+    #         else:
+    #             raise AuthenticationError(f"Authentication failed: {str(e)}")
     
     def reset_password(self, email: str) -> bool:
         """Initiate password reset process in Cognito"""

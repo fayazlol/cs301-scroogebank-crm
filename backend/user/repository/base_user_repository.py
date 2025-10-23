@@ -117,23 +117,24 @@ class BaseUserRepository(ABC):
 
 
     """other methods"""
-    
-    @abstractmethod
-    def authenticate_user(self, username: str, password: str) -> Optional[User]:
-        """
-        Authenticate user credentials
+
+    # done in congnito hosted UI in ALB. Left in case need to revert to backend authentication.
+    # @abstractmethod
+    # def authenticate_user(self, username: str, password: str) -> Optional[User]:
+    #     """
+    #     Authenticate user credentials
         
-        Args:
-            username: User's username
-            password: User's password
+    #     Args:
+    #         username: User's username
+    #         password: User's password
             
-        Returns:
-            User: User object if authentication successful, None otherwise
+    #     Returns:
+    #         User: User object if authentication successful, None otherwise
             
-        Raises:
-            AuthenticationError: If authentication fails
-        """
-        pass
+    #     Raises:
+    #         AuthenticationError: If authentication fails
+    #     """
+    #     pass
     
     @abstractmethod
     def reset_password(self, email: str) -> bool:
