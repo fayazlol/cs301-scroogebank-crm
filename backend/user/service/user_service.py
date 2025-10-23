@@ -1,7 +1,7 @@
 from typing import Optional, List, Dict, Any
-from ..model import User, UserRole
-from ..repository import UserRepository
-from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+from model import User, UserRole
+from repository import UserRepository
+from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
