@@ -247,7 +247,7 @@ class UserRepository(BaseUserRepository):
             
             return User(
                 id=attributes.get('sub', ''),
-                username=response['Username'],
+                username=user_data['Username'],
                 given_name=attributes.get('given_name', ''),
                 family_name=attributes.get('family_name', ''),
                 email=attributes.get('email', ''),
