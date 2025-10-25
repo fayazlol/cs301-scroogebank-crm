@@ -14,12 +14,12 @@ output "user_pool_endpoint" {
 }
 
 output "user_pool_client_id" {
-  description = "The ID of the Cognito User Pool Client"
+  description = "The ID of the Cognito User Pool Client (frontend)"
   value       = aws_cognito_user_pool_client.frontend.id
 }
 
 output "user_pool_client_secret" {
-  description = "The secret of the Cognito User Pool Client"
+  description = "The secret of the Cognito User Pool Client (frontend - none for public clients)"
   value       = aws_cognito_user_pool_client.frontend.client_secret
   sensitive   = true
 }
@@ -52,18 +52,6 @@ output "admin_group_role_arn" {
 output "agent_group_role_arn" {
   description = "ARN of the IAM role for agent group"
   value       = aws_iam_role.cognito_agent_group.arn
-}
-
-# Backend API Client outputs for JWT validation
-output "backend_client_id" {
-  description = "The ID of the backend API client for token validation"
-  value       = aws_cognito_user_pool_client.backend_api.id
-}
-
-output "backend_client_secret" {
-  description = "The secret of the backend API client"
-  value       = aws_cognito_user_pool_client.backend_api.client_secret
-  sensitive   = true
 }
 
 output "jwt_issuer" {
