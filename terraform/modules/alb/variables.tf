@@ -28,22 +28,3 @@ variable "acm_certificate_arn" {
   type        = string
   default     = ""
 }
-
-# Cognito Authentication Variables
-variable "cognito_user_pool_arn" {
-  description = "The ARN of the Cognito User Pool for authentication."
-  type        = string
-  default     = ""
-}
-
-variable "cognito_user_pool_client_id" {
-  description = "The ID of the Cognito User Pool Client for authentication."
-  type        = string
-  default     = ""
-}
-
-variable "cognito_user_pool_domain" {
-  description = "The domain of the Cognito User Pool for authentication."
-  type        = string
-  default     = ""
-}

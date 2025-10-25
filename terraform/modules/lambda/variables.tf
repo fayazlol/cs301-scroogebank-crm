@@ -1,3 +1,4 @@
+# Core configuration
 variable "project_name" {
   description = "Name of the project"
   type        = string
@@ -8,6 +9,18 @@ variable "environment" {
   type        = string
 }
 
+variable "lambda_name" {
+  description = "Name of the Lambda function (e.g., 'transaction-processor', 'user-processor')"
+  type        = string
+}
+
+variable "lambda_handler" {
+  description = "Lambda function handler (e.g., 'lambda_handler.lambda_handler')"
+  type        = string
+  default     = "lambda_handler.lambda_handler"
+}
+
+# Networking
 variable "vpc_id" {
   description = "ID of the VPC"
   type        = string
@@ -23,6 +36,7 @@ variable "lambda_security_group_id" {
   type        = string
 }
 
+# Lambda configuration
 variable "lambda_runtime" {
   description = "Lambda runtime version"
   type        = string
@@ -41,21 +55,48 @@ variable "lambda_memory_size" {
   default     = 256
 }
 
+variable "environment_variables" {
+  description = "Environment variables for the Lambda function"
+  type        = map(string)
+  default     = {}
+}
+
+variable "lambda_tags" {
+  description = "Additional tags for the Lambda function"
+  type        = map(string)
+  default     = {}
+}
+
+variable "log_retention_days" {
+  description = "CloudWatch log retention in days"
+  type        = number
+  default     = 7
+}
+
+# EventBridge schedule (optional)
+variable "enable_schedule" {
+  description = "Enable CloudWatch Events scheduled trigger"
+  type        = bool
+  default     = false
+}
+
 variable "schedule_expression" {
   description = "CloudWatch Events schedule expression for Lambda trigger"
   type        = string
   default     = "rate(15 minutes)"
 }
 
+variable "schedule_description" {
+  description = "Description for the EventBridge schedule"
+  type        = string
+  default     = "Scheduled Lambda execution"
+}
+
+# IAM permissions
 variable "sftp_secret_name" {
   description = "Name of the Secrets Manager secret for SFTP credentials (optional)"
   type        = string
   default     = ""
-}
-
-variable "sftp_path" {
-  description = "Remote path on SFTP server where transaction files are stored"
-  type        = string
 }
 
 variable "db_password_secret_arn" {
@@ -64,26 +105,46 @@ variable "db_password_secret_arn" {
   default     = ""
 }
 
-variable "db_endpoint" {
-  description = "Database endpoint (optional)"
+variable "enable_cognito_permissions" {
+  description = "Enable Cognito admin permissions for user management"
+  type        = bool
+  default     = false
+}
+
+variable "cognito_user_pool_arn" {
+  description = "ARN of the Cognito User Pool (required if enable_cognito_permissions is true)"
   type        = string
   default     = ""
 }
 
-variable "db_reader_endpoint" {
-  description = "Database reader (replica) endpoint (optional)"
-  type        = string
-  default     = ""
+# SQS configuration
+variable "sqs_queue_arns" {
+  description = "List of SQS queue ARNs that trigger this Lambda"
+  type        = list(string)
+  default     = []
 }
 
-variable "db_name" {
-  description = "Database name (optional)"
-  type        = string
-  default     = ""
+variable "sqs_batch_size" {
+  description = "Maximum number of messages to retrieve from SQS in a single batch"
+  type        = number
+  default     = 10
 }
 
-variable "db_username" {
-  description = "Database username (optional)"
-  type        = string
-  default     = ""
+variable "sqs_max_concurrency" {
+  description = "Maximum concurrent Lambda executions for SQS processing"
+  type        = number
+  default     = 5
+}
+
+# DynamoDB permissions
+variable "enable_dynamodb_permissions" {
+  description = "Enable DynamoDB read/write permissions"
+  type        = bool
+  default     = false
+}
+
+variable "dynamodb_table_arns" {
+  description = "List of DynamoDB table ARNs to grant access to"
+  type        = list(string)
+  default     = []
 }

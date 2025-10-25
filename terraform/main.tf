@@ -1,17 +1,3 @@
-# ------------------------------------------------------------------------------
-# TERRAFORM STATE MANAGEMENT & NETWORKING
-# These foundational modules are created once for the entire environment.
-# ------------------------------------------------------------------------------
-# module "terraform_state_s3" {
-#   source      = "./modules/s3"
-#   bucket_name = "scrooge-crm-g9-tfstate-bucket"
-# }
-
-# module "terraform_state_dynamodb" {
-#   source     = "./modules/dynamodb"
-#   table_name = "scrooge-crm-tf-locks"
-# }
-
 module "network" {
   source             = "./modules/network"
   project_name       = var.project_name
@@ -71,7 +57,6 @@ resource "aws_route53_zone" "main" {
     Project     = var.project_name
   }
 
-  # CRITICAL: Prevent accidental deletion of DNS zone
   lifecycle {
     prevent_destroy = true
   }
@@ -109,66 +94,6 @@ resource "aws_route53_record" "cloudfront" {
 }
 
 # ------------------------------------------------------------------------------
-# DATA & CACHING LAYER
-# Three separate databases for each microservice
-# ------------------------------------------------------------------------------
-
-# User Service Database (with Redis cache)
-# module "user_database" {
-#   source                  = "./modules/database"
-#   project_name            = var.project_name
-#   environment             = var.environment
-#   database_subnet_ids     = module.network.database_subnet_ids
-#   db_security_group_id    = module.network.db_security_group_id
-#   redis_security_group_id = module.network.redis_security_group_id
-#   vpc_id                  = module.network.vpc_id
-  
-#   service_name            = "user"
-#   db_name                 = "userservice"
-#   db_username             = var.db_username
-#   db_password             = var.db_password
-#   enable_redis            = true
-#   enable_read_replica     = true
-# }
-
-# # Client Service Database (with Redis cache)
-# module "client_database" {
-#   source                  = "./modules/database"
-#   project_name            = var.project_name
-#   environment             = var.environment
-#   database_subnet_ids     = module.network.database_subnet_ids
-#   db_security_group_id    = module.network.db_security_group_id
-#   redis_security_group_id = module.network.redis_security_group_id
-#   vpc_id                  = module.network.vpc_id
-  
-#   service_name            = "client"
-#   db_name                 = "clientservice"
-#   db_username             = var.db_username
-#   db_password             = var.db_password
-#   enable_redis            = true
-#   enable_read_replica     = true
-# }
-
-# Transaction Service Database (read replica only, no cache)
-# module "transaction_database" {
-#   source                  = "./modules/database"
-#   project_name            = var.project_name
-#   environment             = var.environment
-#   database_subnet_ids     = module.network.database_subnet_ids
-#   db_security_group_id    = module.network.db_security_group_id
-#   redis_security_group_id = module.network.redis_security_group_id
-#   vpc_id                  = module.network.vpc_id
-  
-#   service_name            = "transaction"
-#   db_name                 = "transactionservice"
-#   db_username             = var.db_username
-#   db_password             = var.db_password
-#   enable_redis            = false  # No ElastiCache for transaction service
-#   enable_read_replica     = true
-# }
-
-
-# ------------------------------------------------------------------------------
 # SHARED APPLICATION INFRASTRUCTURE (ALB & ECS Cluster)
 # ------------------------------------------------------------------------------
 module "alb" {
@@ -180,29 +105,6 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
-  
-  # Cognito authentication parameters
-  cognito_user_pool_arn       = module.cognito.user_pool_arn
-  cognito_user_pool_client_id = module.cognito.user_pool_client_id
-  cognito_user_pool_domain    = module.cognito.user_pool_domain
-}
-
-# ------------------------------------------------------------------------------
-# SHARED S3 BUCKETS (for Application Content)
-# ------------------------------------------------------------------------------
-module "s3" {
-  source = "./modules/s3"
-
-  buckets = {
-    "frontend" = {
-      name       = "${var.project_name}-frontend-bucket-${var.environment}"
-      is_website = true
-    },
-    "documents" = {
-      name       = "${var.project_name}-documents-bucket-${var.environment}"
-      is_website = false
-    }
-  }
 }
 
 # ------------------------------------------------------------------------------
@@ -237,86 +139,22 @@ module "cognito" {
 }
 
 # ------------------------------------------------------------------------------
-# MICROSERVICES LAYER
-# This block iterates over the 'microservices' map and creates a dedicated
-# ECS service and ALB target group for each one.
+# SHARED S3 BUCKETS (for Application Content)
 # ------------------------------------------------------------------------------
-
-# A single, shared ECS cluster to host all our microservices.
-# resource "aws_ecs_cluster" "main" {
-#   name = "${var.project_name}-cluster-${var.environment}"
-# }
-
-# module "ecs_services" {
-#   source   = "./modules/ecs"
-#   for_each = var.microservices # This creates one module instance per service
-
-#   # --- General Info ---
-#   project_name          = "${var.project_name}-${each.key}" 
-#   environment           = var.environment
-#   ecs_cluster_name      = aws_ecs_cluster.main.name
-#   vpc_id                = module.network.vpc_id
-#   private_subnet_ids    = module.network.private_subnet_ids
-#   ecs_security_group_id = module.network.ecs_security_group_id
-
-#   # --- ALB Connection Info ---
-#   alb_listener_arn           = module.alb.listener_arn
-#   path_pattern               = each.value.path_pattern
-#   alb_listener_rule_priority = each.value.priority
-
-#   # --- Container & Task Info ---
-#   container_image = each.value.container_image
-#   container_port  = each.value.container_port
-#   task_cpu        = each.value.task_cpu
-#   task_memory     = each.value.task_memory
-
-#   # --- Database Connection Info (passed to the container) ---
-#   db_endpoint            = module.database.db_cluster_endpoint
-#   db_name                = module.database.db_name
-#   db_username            = var.db_username
-#   db_password_secret_arn = module.database.db_password_secret_arn
-#   redis_endpoint         = module.database.redis_endpoint
-#   redis_port             = module.database.redis_port
-
-#   # --- Auto Scaling Configuration ---
-#   min_capacity        = 1    # Minimum number of tasks
-#   max_capacity        = 10   # Maximum number of tasks
-#   cpu_target_value    = 70   # CPU utilization target (percentage)
-#   memory_target_value = 80   # Memory utilization target (percentage)
-# }
-
-# ------------------------------------------------------------------------------
-# SFTP SERVER FOR TRANSACTION FILES
-# ------------------------------------------------------------------------------
-# module "sftp_server" {
-#   source = "./modules/sftp"
-
-#   project_name         = var.project_name
-#   environment          = var.environment
-#   vpc_id               = module.network.vpc_id
-#   private_subnet_ids   = module.network.private_subnet_ids
-#   instance_type        = "t3.micro"
-#   sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
-  
-#   # Allow access from VPC and Lambda security group
-#   allowed_cidr_blocks  = [module.network.vpc_cidr]
-# }
-
-# # ------------------------------------------------------------------------------
-# # SECRETS MANAGER SECRET FOR SFTP CREDENTIALS
-# # ------------------------------------------------------------------------------
-resource "aws_secretsmanager_secret" "sftp_credentials" {
-  name                    = "sftp/transaction-ingest-key"
-  description             = "SFTP credentials for transaction file processing"
-  recovery_window_in_days = 7
-
-  tags = {
-    Name        = "${var.project_name}-${var.environment}-sftp-secret"
-    Environment = var.environment
-    Project     = var.project_name
-    Purpose     = "SFTP authentication for transaction processing"
+module "s3" {
+  source = "./modules/s3"
+  buckets = {
+    "frontend" = {
+      name       = "${var.project_name}-frontend-bucket-${var.environment}"
+      is_website = true
+    },
+    "documents" = {
+      name       = "${var.project_name}-documents-bucket-${var.environment}"
+      is_website = false
+    }
   }
 }
+
 
 # ------------------------------------------------------------------------------
 # SSM PARAMETERS FOR SFTP CONFIGURATION (COMMENTED FOR FUTURE USE)
@@ -347,37 +185,4 @@ resource "aws_secretsmanager_secret" "sftp_credentials" {
 #   }
 # }
 
-# ------------------------------------------------------------------------------
-# LAMBDA FUNCTION FOR TRANSACTION PROCESSING
-# ------------------------------------------------------------------------------
-# module "transaction_lambda" {
-#   source = "./modules/lambda"
-
-#   project_name             = var.project_name
-#   environment              = var.environment
-#   vpc_id                   = module.network.vpc_id
-#   private_subnet_ids       = module.network.private_subnet_ids
-#   lambda_security_group_id = module.network.lambda_security_group_id
-
-#   # SFTP server connection 
-#   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
-#   sftp_path                = var.sftp_path
-
-#   # Database connection (transaction DB)
-#   db_endpoint              = module.transaction_database.db_cluster_endpoint
-#   db_reader_endpoint       = module.transaction_database.db_cluster_reader_endpoint
-#   db_name                  = module.transaction_database.db_name
-#   db_username              = var.db_username
-#   db_password_secret_arn   = module.transaction_database.db_password_secret_arn
-
-#   # Ensure Lambda is created after the transaction DB cluster
-#   # depends_on = [module.transaction_database, module.sftp_server]
-#   depends_on = [module.transaction_database]
-
-#   # Lambda configuration
-#   lambda_runtime           = "python3.11"
-#   lambda_timeout           = 300  # 5 minutes
-#   lambda_memory_size       = 256
-#   schedule_expression      = "rate(15 minutes)"  # Run every 15 minutes
-# }
-
+data "aws_region" "current" {}
