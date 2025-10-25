@@ -58,6 +58,34 @@ class AuthService {
     }
   }
 
+  /**
+   * Returns the current user's group as a lowercase string (e.g., "admin" | "agent").
+   */
+  async getUserGroup(): Promise<string | undefined> {
+    const { user } = await this.checkAuth()
+    return user?.group?.toLowerCase()
+  }
+
+  /**
+   * Wrapper around fetch that automatically adds the X-User-Group header.
+   * Note: For security, backend services should still derive authorization from JWTs;
+   * this header is a convenience hint.
+   */
+  async fetchWithUserGroup(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const group = await this.getUserGroup()
+
+    const mergedHeaders = new Headers(init?.headers || {})
+    if (group) {
+      mergedHeaders.set('X-User-Group', group)
+    }
+
+    return fetch(input, {
+      ...init,
+      credentials: init?.credentials ?? 'include',
+      headers: mergedHeaders,
+    })
+  }
+
   /*login user by calling cognito login url*/
   async login(): Promise<void> {
     window.location.href = `${this.backendUrl}/login`
