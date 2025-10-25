@@ -4,6 +4,7 @@ on:
     push:
         branches:
             - main
+            - zy-lambda-staging
         paths:
             - "backend/log/**"
             - "backend/transaction/**"
@@ -61,9 +62,24 @@ jobs:
                     --upgrade \
                     -r backend/${{ matrix.service.folder }}/requirements.txt
 
-            - name: Copy Python code
+            - name: Copy Python code and folders
               if: steps.changes.outputs.folder_changed == 'true'
-              run: cp backend/${{ matrix.service.folder }}/*.py lambda_layer_${{ matrix.service.folder }}/
+              run: |
+                  # Copy all Python files from root directory
+                  if ls backend/${{ matrix.service.folder }}/*.py 1> /dev/null 2>&1; then
+                    cp backend/${{ matrix.service.folder }}/*.py lambda_layer_${{ matrix.service.folder }}/
+                  fi
+                  
+                  # Copy all subdirectories (service, repository, model, etc.)
+                  for dir in backend/${{ matrix.service.folder }}/*/; do
+                    if [ -d "$dir" ]; then
+                      dirname=$(basename "$dir")
+                      cp -r "$dir" lambda_layer_${{ matrix.service.folder }}/
+                    fi
+                  done
+                  
+                  # Copy any other Python files in subdirectories (if any)
+                  find backend/${{ matrix.service.folder }} -name "*.py" -not -path "*/.*" -exec cp --parents {} lambda_layer_${{ matrix.service.folder }}/ \;
 
             - name: Zip deployment package
               if: steps.changes.outputs.folder_changed == 'true'

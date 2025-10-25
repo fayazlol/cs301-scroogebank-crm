@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server"
 let CLIENTS = [
   {
     id: "C001",
+    agentId: "1",
     firstName: "Alice",
     lastName: "Johnson",
     dateOfBirth: "1990-05-15",

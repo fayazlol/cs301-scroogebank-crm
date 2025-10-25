@@ -4,7 +4,7 @@ from flask import Flask, redirect, url_for, session, render_template_string, req
 from flask_cors import CORS
 from authlib.integrations.flask_client import OAuth
 from auth_config import AuthConfig
-from models import User
+from model import User
 import logging
 import os
 

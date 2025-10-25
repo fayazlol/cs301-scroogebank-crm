@@ -43,3 +43,21 @@ variable "db_name"{
   description = "The name given to the database."
   type        = string
 }
+
+variable "service_name" {
+  description = "Name of the service this database serves (user, client, transaction)"
+  type        = string
+  default     = "main"
+}
+
+variable "enable_redis" {
+  description = "Whether to create an ElastiCache Redis cluster for this service"
+  type        = bool
+  default     = true
+}
+
+variable "enable_read_replica" {
+  description = "Whether to create a read replica for this database"
+  type        = bool
+  default     = true
+}

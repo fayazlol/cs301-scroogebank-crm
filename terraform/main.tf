@@ -71,7 +71,6 @@ resource "aws_route53_zone" "main" {
     Project     = var.project_name
   }
 
-  # CRITICAL: Prevent accidental deletion of DNS zone
   lifecycle {
     prevent_destroy = true
   }
@@ -110,9 +109,47 @@ resource "aws_route53_record" "cloudfront" {
 
 # ------------------------------------------------------------------------------
 # DATA & CACHING LAYER
+# Three separate databases for each microservice
 # ------------------------------------------------------------------------------
 
-module "database" {
+# User Service Database (with Redis cache)
+# module "user_database" {
+#   source                  = "./modules/database"
+#   project_name            = var.project_name
+#   environment             = var.environment
+#   database_subnet_ids     = module.network.database_subnet_ids
+#   db_security_group_id    = module.network.db_security_group_id
+#   redis_security_group_id = module.network.redis_security_group_id
+#   vpc_id                  = module.network.vpc_id
+  
+#   service_name            = "user"
+#   db_name                 = "userservice"
+#   db_username             = var.db_username
+#   db_password             = var.db_password
+#   enable_redis            = true
+#   enable_read_replica     = true
+# }
+
+# # Client Service Database (with Redis cache)
+# module "client_database" {
+#   source                  = "./modules/database"
+#   project_name            = var.project_name
+#   environment             = var.environment
+#   database_subnet_ids     = module.network.database_subnet_ids
+#   db_security_group_id    = module.network.db_security_group_id
+#   redis_security_group_id = module.network.redis_security_group_id
+#   vpc_id                  = module.network.vpc_id
+  
+#   service_name            = "client"
+#   db_name                 = "clientservice"
+#   db_username             = var.db_username
+#   db_password             = var.db_password
+#   enable_redis            = true
+#   enable_read_replica     = true
+# }
+
+# Transaction Service Database (read replica only, no cache)
+module "transaction_database" {
   source                  = "./modules/database"
   project_name            = var.project_name
   environment             = var.environment
@@ -120,9 +157,13 @@ module "database" {
   db_security_group_id    = module.network.db_security_group_id
   redis_security_group_id = module.network.redis_security_group_id
   vpc_id                  = module.network.vpc_id
-  db_name                 = var.db_name
+  
+  service_name            = "transaction"
+  db_name                 = "transactionservice"
   db_username             = var.db_username
   db_password             = var.db_password
+  enable_redis            = false  # No ElastiCache for transaction service
+  enable_read_replica     = true
 }
 
 
@@ -138,6 +179,11 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
+  
+  # Cognito authentication parameters
+  cognito_user_pool_arn       = module.cognito.user_pool_arn
+  cognito_user_pool_client_id = module.cognito.user_pool_client_id
+  cognito_user_pool_domain    = module.cognito.user_pool_domain
 }
 
 # ------------------------------------------------------------------------------
@@ -241,18 +287,19 @@ module "cognito" {
 # ------------------------------------------------------------------------------
 # SFTP SERVER FOR TRANSACTION FILES
 # ------------------------------------------------------------------------------
-# module "sftp_server" {
-#   source = "./modules/sftp"
+module "sftp_server" {
+  source = "./modules/sftp"
 
-#   project_name         = var.project_name
-#   environment          = var.environment
-#   vpc_id               = module.network.vpc_id
-#   private_subnet_ids   = module.network.private_subnet_ids
-#   instance_type        = "t3.micro"
+  project_name         = var.project_name
+  environment          = var.environment
+  vpc_id               = module.network.vpc_id
+  private_subnet_ids   = module.network.private_subnet_ids
+  instance_type        = "t3.micro"
+  sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
   
-#   # Allow access from VPC and Lambda security group
-#   allowed_cidr_blocks  = [module.network.vpc_cidr]
-# }
+  # Allow access from VPC and Lambda security group
+  allowed_cidr_blocks  = [module.network.vpc_cidr]
+}
 
 # # ------------------------------------------------------------------------------
 # # SECRETS MANAGER SECRET FOR SFTP CREDENTIALS
@@ -300,33 +347,95 @@ resource "aws_secretsmanager_secret" "sftp_credentials" {
 # }
 
 # ------------------------------------------------------------------------------
-# LAMBDA FUNCTION FOR TRANSACTION PROCESSING
+# LAMBDA FUNCTIONS
 # ------------------------------------------------------------------------------
+
+# Transaction Processing Lambda 
 module "transaction_lambda" {
   source = "./modules/lambda"
 
   project_name             = var.project_name
   environment              = var.environment
+  lambda_name              = "transaction-processor"
+  lambda_handler           = "lambda_handler.lambda_handler"
+  
+  # Networking
   vpc_id                   = module.network.vpc_id
   private_subnet_ids       = module.network.private_subnet_ids
   lambda_security_group_id = module.network.lambda_security_group_id
 
-  # SFTP server connection 
   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
-  sftp_path                = var.sftp_path
+  db_password_secret_arn   = module.transaction_database.db_password_secret_arn
 
-  # Database connection (commented out - no database module yet)
-  # db_endpoint              = module.database.db_cluster_endpoint
-  # db_name                  = module.database.db_name
-  # db_username              = var.db_username
-  # db_password_secret_arn   = module.database.db_password_secret_arn
+  # Environment variables for transaction processing
+  environment_variables = {
+    SFTP_SECRET_NAME       = aws_secretsmanager_secret.sftp_credentials.name
+    SFTP_PATH              = var.sftp_path
+    DB_ENDPOINT            = module.transaction_database.db_cluster_endpoint
+    DB_READER              = module.transaction_database.db_cluster_reader_endpoint
+    DB_NAME                = module.transaction_database.db_name
+    DB_USERNAME            = var.db_username
+    DB_PASSWORD_SECRET_ARN = module.transaction_database.db_password_secret_arn
+  }
+
+  # EventBridge schedule configuration
+  enable_schedule      = true
+  schedule_expression  = "rate(15 minutes)"
+  schedule_description = "Trigger transaction processing Lambda every 15 minutes"
 
   # Lambda configuration
-  lambda_runtime           = "python3.11"
-  lambda_timeout           = 300  # 5 minutes
-  lambda_memory_size       = 256
-  schedule_expression      = "rate(15 minutes)"  # Run every 15 minutes
+  lambda_runtime     = "python3.11"
+  lambda_timeout     = 300  # 5 minutes
+  lambda_memory_size = 256
+  log_retention_days = 7
 
-  # depends_on = [module.sftp_server]
+  lambda_tags = {
+    Purpose = "Process transaction files from SFTP server"
+  }
+
+  depends_on = [module.transaction_database, module.sftp_server]
 }
+
+# User Management Lambda 
+module "user_lambda" {
+  source = "./modules/lambda"
+
+  project_name             = var.project_name
+  environment              = var.environment
+  lambda_name              = "user-processor"
+  lambda_handler           = "lambda_handler.lambda_handler"
+  
+  # Networking
+  vpc_id                   = module.network.vpc_id
+  private_subnet_ids       = module.network.private_subnet_ids
+  lambda_security_group_id = module.network.lambda_security_group_id
+
+  # IAM permissions for Cognito user management
+  enable_cognito_permissions = true
+  cognito_user_pool_arn      = module.cognito.user_pool_arn
+
+  # Environment variables for user management
+  environment_variables = {
+    COGNITO_USER_POOL_ID     = module.cognito.user_pool_id
+    COGNITO_CLIENT_ID        = module.cognito.backend_client_id
+    COGNITO_CLIENT_SECRET    = module.cognito.backend_client_secret
+    COGNITO_DOMAIN           = module.cognito.cognito_domain_url
+  }
+
+  enable_schedule = false
+
+  # Lambda configuration
+  lambda_runtime     = "python3.11"
+  lambda_timeout     = 30  
+  lambda_memory_size = 256
+  log_retention_days = 14  # Longer retention for user management operations
+
+  lambda_tags = {
+    Purpose = "Manage admin and agent users in Cognito"
+  }
+
+  depends_on = [module.cognito]
+}
+
+data "aws_region" "current" {}
 

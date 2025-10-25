@@ -3,31 +3,36 @@
 # Defines which subnets the RDS and ElastiCache clusters can be placed in.
 # -----------------------------------------------------------------------------
 resource "aws_db_subnet_group" "main" {
-  name       = "${var.db_name}-db-sng-${var.environment}"
+  name       = "${var.project_name}-${var.service_name}-db-sng-${var.environment}"
   subnet_ids = var.database_subnet_ids
 }
 
 # -----------------------------------------------------------------------------
-# ELASTICACHE SUBNET GROUP
+# ELASTICACHE SUBNET GROUP (conditional)
 # Defines which subnets the ElastiCache Redis cluster can be placed in.
-# Similar to an RDS subnet group, this is for  in-memory cache cluster.
+# Only created if Redis is enabled for this service.
 # -----------------------------------------------------------------------------
 resource "aws_elasticache_subnet_group" "redis" {
-  name       = "${var.db_name}-redis-sng-${var.environment}"
+  count      = var.enable_redis ? 1 : 0
+  name       = "${var.project_name}-${var.service_name}-redis-sng-${var.environment}"
   subnet_ids = var.database_subnet_ids # Often share the same subnets as RDS
 }
 
 # -----------------------------------------------------------------------------
 # AWS SECRETS MANAGER
-# Creates a secret to securely store and manage the database password.
+# All database services share the same password secret
+# The secret is stored as JSON with multiple fields (username, password, host, etc.)
 # -----------------------------------------------------------------------------
-resource "aws_secretsmanager_secret" "db_password" {
-  name = "${var.project_name}-db-password-${var.environment}"
+data "aws_secretsmanager_secret" "db_password" {
+  name = "${var.project_name}dbpassword-${var.environment}"
 }
 
-resource "aws_secretsmanager_secret_version" "db_password" {
-  secret_id     = aws_secretsmanager_secret.db_password.id
-  secret_string = var.db_password
+data "aws_secretsmanager_secret_version" "db_password" {
+  secret_id = data.aws_secretsmanager_secret.db_password.id
+}
+
+locals {
+  db_secret = jsondecode(data.aws_secretsmanager_secret_version.db_password.secret_string)
 }
 
 # -----------------------------------------------------------------------------
@@ -36,23 +41,25 @@ resource "aws_secretsmanager_secret_version" "db_password" {
 # database name, credentials, and the single endpoint for your application to connect to.
 # -----------------------------------------------------------------------------
 resource "aws_rds_cluster" "main" {
-  cluster_identifier      = "${var.db_name}-aurora-cluster-${var.environment}"
+  cluster_identifier      = "${var.project_name}-${var.service_name}-aurora-cluster-${var.environment}"
   engine                  = "aurora-postgresql"
   engine_version          = "15.5"
   database_name           = "${var.db_name}db"
   master_username         = var.db_username
-  master_password         = var.db_password
+  master_password         = local.db_secret.password 
   db_subnet_group_name    = aws_db_subnet_group.main.name
   vpc_security_group_ids  = [var.db_security_group_id]
   skip_final_snapshot     = true
   deletion_protection     = true
+  enable_http_endpoint    = true
 
   # lifecycle {
   #   prevent_destroy = true
   # }
 
   tags = {
-    Name        = "${var.db_name}-aurora-cluster-${var.environment}"
+    Name        = "${var.project_name}-${var.service_name}-aurora-cluster-${var.environment}"
+    Service     = var.service_name
     Environment = var.environment
   }
 }
@@ -60,31 +67,64 @@ resource "aws_rds_cluster" "main" {
 # -----------------------------------------------------------------------------
 # AURORA CLUSTER INSTANCES
 # These are the actual database servers (compute and memory) that process queries.
+# Primary instance + optional read replica based on enable_read_replica flag
 # -----------------------------------------------------------------------------
-resource "aws_rds_cluster_instance" "main" {
-  count                = 2 # For Multi-AZ High Availability
-  identifier           = "${var.db_name}-aurora-instance-${count.index}"
+resource "aws_rds_cluster_instance" "primary" {
+  identifier           = "${var.project_name}-${var.service_name}-aurora-primary-${var.environment}"
   cluster_identifier   = aws_rds_cluster.main.id
   instance_class       = "db.t3.medium" 
   engine               = aws_rds_cluster.main.engine
   engine_version       = aws_rds_cluster.main.engine_version
   publicly_accessible  = false
+
+  tags = {
+    Name        = "${var.project_name}-${var.service_name}-aurora-primary-${var.environment}"
+    Service     = var.service_name
+    Environment = var.environment
+    Role        = "primary"
+  }
+}
+
+# Read replica (conditional)
+resource "aws_rds_cluster_instance" "replica" {
+  count                = var.enable_read_replica ? 1 : 0
+  identifier           = "${var.project_name}-${var.service_name}-aurora-replica-${var.environment}"
+  cluster_identifier   = aws_rds_cluster.main.id
+  instance_class       = "db.t3.medium" 
+  engine               = aws_rds_cluster.main.engine
+  engine_version       = aws_rds_cluster.main.engine_version
+  publicly_accessible  = false
+
+  tags = {
+    Name        = "${var.project_name}-${var.service_name}-aurora-replica-${var.environment}"
+    Service     = var.service_name
+    Environment = var.environment
+    Role        = "replica"
+  }
 }
 
 # -----------------------------------------------------------------------------
-# ELASTICACHE REDIS CLUSTER
+# ELASTICACHE REDIS CLUSTER (conditional)
 # This resource creates a managed Redis cluster for in-memory caching,
 # which helps improve application performance by reducing database load.
+# Only created if Redis is enabled for this service.
 # -----------------------------------------------------------------------------
 resource "aws_elasticache_cluster" "redis" {
-  cluster_id           = "${var.db_name}-redis-${var.environment}"
+  count                = var.enable_redis ? 1 : 0
+  cluster_id           = "${var.project_name}-${var.service_name}-redis-${var.environment}"
   engine               = "redis"
   node_type            = "cache.t3.small" 
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
   engine_version       = "7.0"
   port                 = 6379
-  subnet_group_name    = aws_elasticache_subnet_group.redis.name
+  subnet_group_name    = aws_elasticache_subnet_group.redis[0].name
   security_group_ids   = [var.redis_security_group_id]
+
+  tags = {
+    Name        = "${var.project_name}-${var.service_name}-redis-${var.environment}"
+    Service     = var.service_name
+    Environment = var.environment
+  }
 }
 
