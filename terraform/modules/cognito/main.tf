@@ -181,45 +181,6 @@ resource "aws_cognito_user_pool_client" "frontend" {
 }
 
 # -----------------------------------------------------------------------------
-# COGNITO USER POOL CLIENT (Backend API Validation)
-# Configuration for backend services to validate JWT tokens from frontend
-# -----------------------------------------------------------------------------
-resource "aws_cognito_user_pool_client" "backend_api" {
-  name         = "${var.project_name}-backend-api-client-${var.environment}"
-  user_pool_id = aws_cognito_user_pool.main.id
-
-  # --- Simple client for JWT validation  ---
-  generate_secret = true
-  
-  # --- Token Configuration ---
-  access_token_validity = 60  # minutes
-  id_token_validity     = 60  # minutes
-
-  token_validity_units {
-    access_token = "minutes"
-    id_token     = "minutes"
-  }
-
-  # --- Basic auth flows (backend validates tokens, doesn't generate them) ---
-  explicit_auth_flows = [
-    "ALLOW_USER_SRP_AUTH",
-    "ALLOW_REFRESH_TOKEN_AUTH"
-  ]
-
-  # --- Read attributes that backend needs ---
-  read_attributes = [
-    "email",
-    "family_name",
-    "given_name", 
-    "preferred_username"
-  ]
-
-  # lifecycle {
-  #   prevent_destroy = true
-  # }
-}
-
-# -----------------------------------------------------------------------------
 # COGNITO IDENTITY POOL
 # Provides AWS credentials for authenticated and unauthenticated users
 # -----------------------------------------------------------------------------

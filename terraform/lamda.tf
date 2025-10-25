@@ -69,8 +69,7 @@ module "user_lambda" {
   # Environment variables for user management
   environment_variables = {
     COGNITO_USER_POOL_ID     = module.cognito.user_pool_id
-    COGNITO_CLIENT_ID        = module.cognito.backend_client_id
-    COGNITO_CLIENT_SECRET    = module.cognito.backend_client_secret
+    COGNITO_CLIENT_ID        = module.cognito.user_pool_client_id
     COGNITO_DOMAIN           = module.cognito.cognito_domain_url
   }
 
@@ -123,7 +122,6 @@ module "log_lambda" {
     APPLICATION_LOGS_TABLE = module.dynamodb.application_logs_table_name
     USER_ACTIVITY_TABLE    = module.dynamodb.user_activity_table_name
     TRANSACTION_LOGS_TABLE = module.dynamodb.transaction_logs_table_name
-    AWS_REGION_NAME        = data.aws_region.current.name
   }
 
   enable_schedule = false

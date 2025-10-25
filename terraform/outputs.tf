@@ -27,17 +27,9 @@ output "cognito_domain_url" {
   value = module.cognito.cognito_domain_url
 }
 
-output "cognito_backend_client_id" {
-  value = module.cognito.backend_client_id
-}
-
-output "cognito_backend_client_secret" {
-  value     = module.cognito.backend_client_secret
-  sensitive = true
-}
-
 output "cognito_jwks_uri" {
-  value = module.cognito.jwks_uri
+  value       = module.cognito.jwks_uri
+  description = "JWKS URI for backend JWT validation"
 }
 
 output "route53_name_servers" {

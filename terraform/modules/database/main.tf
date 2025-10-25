@@ -51,7 +51,7 @@ resource "aws_rds_cluster" "main" {
   vpc_security_group_ids  = [var.db_security_group_id]
   skip_final_snapshot     = true
   deletion_protection     = true
-  enable_http_endpoint    = true
+  enable_http_endpoint    = false
 
   # lifecycle {
   #   prevent_destroy = true
