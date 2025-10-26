@@ -133,7 +133,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             summary["status"] = "FAILED"
 
-        # Log completione vent
+        # Log completion event
         sqs_logger.log_system_event(
             event_type="lambda_completed",
             message="Transaction processing lambda completed",
