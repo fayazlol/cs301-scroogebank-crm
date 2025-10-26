@@ -1,11 +1,12 @@
+import config from "./config"
 
 export interface User {
   email: string
   family_name?: string
   given_name?: string
-  sub: string
+  id: string
   preferred_username?: string
-  group?: string
+  role?: string
 }
 
 export interface AuthResponse {
@@ -14,7 +15,7 @@ export interface AuthResponse {
 }
 
 class AuthService {
-  private backendUrl = 'http://localhost:5234'
+  private backendUrl = config.backendUrl
   private authCheckPromise: Promise<AuthResponse> | null = null
 
   /*Check if user is authenticated by calling frontend API*/
@@ -24,7 +25,7 @@ class AuthService {
     }
 
     this.authCheckPromise = this.performAuthCheck()
-    
+
     try {
       const result = await this.authCheckPromise
       return result
@@ -35,18 +36,18 @@ class AuthService {
 
   private async performAuthCheck(): Promise<AuthResponse> {
     try {
-      const response = await fetch('http://localhost:5234/api/auth/status', {
+      const response = await fetch(`${this.backendUrl}/api/auth/status`, {
         method: 'GET',
-        credentials: 'include', 
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
       })
-  
+
       if (!response.ok) {
         return { user: null, isAuthenticated: false }
       }
-  
+
       const data = await response.json()
       return {
         user: data.user,
@@ -59,24 +60,24 @@ class AuthService {
   }
 
   /**
-   * Returns the current user's group as a lowercase string (e.g., "admin" | "agent").
+   * Returns the current user's role as a lowercase string (e.g., "admin" | "agent").
    */
-  async getUserGroup(): Promise<string | undefined> {
+  async getUserRole(): Promise<string | undefined> {
     const { user } = await this.checkAuth()
-    return user?.group?.toLowerCase()
+    return user?.role?.toLowerCase()
   }
 
   /**
-   * Wrapper around fetch that automatically adds the X-User-Group header.
+   * Wrapper around fetch that automatically adds the X-User-Role header.
    * Note: For security, backend services should still derive authorization from JWTs;
    * this header is a convenience hint.
    */
-  async fetchWithUserGroup(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    const group = await this.getUserGroup()
+  async fetchWithUserRole(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const role = await this.getUserRole()
 
     const mergedHeaders = new Headers(init?.headers || {})
-    if (group) {
-      mergedHeaders.set('X-User-Group', group)
+    if (role) {
+      mergedHeaders.set('X-User-Role', role)
     }
 
     return fetch(input, {
@@ -97,15 +98,15 @@ class AuthService {
       // Set the logout flag and some metadata
       sessionStorage.setItem('logging_out', 'true')
       sessionStorage.setItem('logout_time', Date.now().toString())
-      
+
 
       localStorage.clear()
-      
+
       // Clear cookies on frontend domain
-      document.cookie.split(";").forEach(function(c) { 
+      document.cookie.split(";").forEach(function (c) {
         document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
       })
-      
+
       window.location.href = `${this.backendUrl}/logout`
     } catch (error) {
       console.error('Logout failed:', error)
@@ -118,15 +119,15 @@ class AuthService {
   //       method: 'GET',
   //       credentials: 'include',
   //     })
-      
+
   //     if (response.ok) {
   //       const data = await response.json()
   //       console.log('Logout successful:', data.message)
-        
+
   //       // Clear local storage first
   //       localStorage.removeItem('user')
   //       localStorage.removeItem('token')
-        
+
   //       // If backend provides a Cognito logout URL, redirect to it
   //       if (data.logout_url) {
   //         window.location.href = data.logout_url
@@ -144,11 +145,11 @@ class AuthService {
   //   }
   // }
 
-  /*Get user dashboard URL based on user group*/
-  getDashboardUrl(group?: string): string {
-    if (group === 'admin') {
+  /*Get user dashboard URL based on user role*/
+  getDashboardUrl(role?: string): string {
+    if (role === 'admin') {
       return '/admin/dashboard'
-    } else if (group === 'agent') {
+    } else if (role === 'agent') {
       return '/agent/dashboard'
     }
     return '/login'
@@ -158,8 +159,8 @@ class AuthService {
    * Check if user has required role
    */
   hasRole(user: User | null, requiredRole: 'admin' | 'agent'): boolean {
-    if (!user || !user.group) return false
-    return user.group.toLowerCase() === requiredRole.toLowerCase()
+    if (!user || !user.role) return false
+    return user.role.toLowerCase() === requiredRole.toLowerCase()
   }
 }
 
