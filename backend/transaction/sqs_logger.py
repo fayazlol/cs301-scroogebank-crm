@@ -1,6 +1,6 @@
 """
-SQS logging utility for transaction processing.
-Sends structured logs to SQS for monitoring and debugging.
+SQS logging utility for file processing events only.
+Sends file processing logs to SQS for monitoring and debugging.
 """
 import json
 import logging
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class SQSLogger:
-    """SQS logging utility for transaction processing events with DLQ support."""
+    """SQS logging utility for file processing events with DLQ support."""
     
     def __init__(self, queue_url: str = None, dlq_url: str = None, region_name: str = None):
         """
@@ -43,44 +43,6 @@ class SQSLogger:
         except Exception as e:
             logger.error(f"Failed to initialize SQS client: {str(e)}")
             self.enabled = False
-    
-    def log_transaction_event(
-        self,
-        event_type: str,
-        transaction_id: str = None,
-        client_id: str = None,
-        message: str = None,
-        metadata: Dict[str, Any] = None,
-        level: str = "INFO"
-    ) -> bool:
-        """
-        Log a transaction-related event to SQS.
-        
-        Args:
-            event_type: Type of event (e.g., 'transaction_processed', 'transaction_failed')
-            transaction_id: Transaction ID (optional)
-            client_id: Client ID (optional)
-            message: Human-readable message (optional)
-            metadata: Additional metadata (optional)
-            level: Log level (INFO, WARNING, ERROR)
-        
-        Returns:
-            bool: True if successfully sent, False otherwise
-        """
-        if not self.enabled:
-            return False
-        
-        log_entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "level": level,
-            "event_type": event_type,
-            "transaction_id": transaction_id,
-            "client_id": client_id,
-            "message": message,
-            "metadata": metadata or {}
-        }
-        
-        return self._send_to_sqs(log_entry)
     
     def log_file_processing_event(
         self,
@@ -120,38 +82,6 @@ class SQSLogger:
             "file_size": file_size,
             "records_processed": records_processed,
             "records_failed": records_failed,
-            "message": message,
-            "metadata": metadata or {}
-        }
-        
-        return self._send_to_sqs(log_entry)
-    
-    def log_system_event(
-        self,
-        event_type: str,
-        message: str,
-        metadata: Dict[str, Any] = None,
-        level: str = "INFO"
-    ) -> bool:
-        """
-        Log a system-level event to SQS.
-        
-        Args:
-            event_type: Type of event (e.g., 'lambda_started', 'lambda_completed')
-            message: Human-readable message
-            metadata: Additional metadata (optional)
-            level: Log level (INFO, WARNING, ERROR)
-        
-        Returns:
-            bool: True if successfully sent, False otherwise
-        """
-        if not self.enabled:
-            return False
-        
-        log_entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "level": level,
-            "event_type": event_type,
             "message": message,
             "metadata": metadata or {}
         }

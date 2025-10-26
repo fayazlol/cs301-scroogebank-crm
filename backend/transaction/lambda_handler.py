@@ -13,7 +13,7 @@ import boto3
 from service import TransactionService
 from repository import TransactionRepository
 from processor import TransactionProcessor
-from sqs_logger import initialize_sqs_logger
+from sqs_logger import initialize_sqs_logger, SQSLogger
 from failure_tracker import failure_tracker
 # retrigger lamda.yml workflow to deploy changes.
 # Configure logging for AWS Lambda
@@ -80,15 +80,6 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     try:
         detail = event.get("detail", {})
         
-        # Log lambdaa start event
-        sqs_logger.log_system_event(
-            event_type="lambda_started",
-            message="Transaction processing lambda started",
-            metadata={
-                "event": event,
-                "time_window_minutes": detail.get("time_window_minutes", TIME_WINDOW_MINUTES)
-            }
-        )
         action = detail.get("action", "process_transactions")
 
         if action != "process_transactions":
@@ -118,7 +109,8 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             detail=detail,
             summary=summary,
             start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp
+            end_timestamp=end_timestamp,
+            sqs_logger=sqs_logger
         )
         
         summary.update(result)
@@ -133,17 +125,6 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             summary["status"] = "FAILED"
 
-        # Log completione vent
-        sqs_logger.log_system_event(
-            event_type="lambda_completed",
-            message="Transaction processing lambda completed",
-            metadata={
-                "summary": summary,
-                "status": summary["status"]
-            },
-            level="INFO" if summary["status"] in ["SUCCESS", "PARTIAL"] else "ERROR"
-        )
-        
         failure_tracker.cleanup_old_failures(max_age_hours=24)
         
         # For failure summary later
@@ -200,7 +181,8 @@ def handle_sftp_processing_with_time_filter(
     detail: Dict[str, Any],
     summary: Dict[str, Any],
     start_timestamp: int,
-    end_timestamp: int
+    end_timestamp: int,
+    sqs_logger: SQSLogger
 ) -> Dict[str, Any]:
     """Process transaction files from SFTP server within the specified time window."""
     
@@ -299,22 +281,6 @@ def handle_sftp_processing_with_time_filter(
             "files_skipped": total_skipped_files,
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
-        
-        # log sftp processing summary to sqs
-        sqs_logger.log_system_event(
-            event_type="sftp_processing_summary",
-            message="SFTP processing completed",
-            metadata={
-                "files_scanned": summary['files_scanned'],
-                "files_matched": summary['files_matched'],
-                "files_skipped": total_skipped_files,
-                "transactions_processed": total_processed,
-                "transactions_failed": total_failed,
-                "transactions_skipped": total_skipped_transactions,
-                "source_location": result_payload.get("source_location")
-            },
-            level="INFO" if total_failed == 0 else "WARNING"
-        )
         
         logger.info("SFTP Processing Summary:")
         logger.info(f"   Files scanned: {summary['files_scanned']}")
