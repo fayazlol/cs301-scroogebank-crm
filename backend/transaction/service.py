@@ -1,15 +1,15 @@
 from typing import List, Optional
 
 from models import Transaction
-from repository import InMemoryTransactionRepository
+from repository import TransactionRepository
 from exceptions import DuplicateTransactionError
 
 
 class TransactionService:
     """Service layer for transaction business logic."""
     
-    def __init__(self, repository: InMemoryTransactionRepository = None):
-        self.repository = repository or InMemoryTransactionRepository()
+    def __init__(self, repository: TransactionRepository = None):
+        self.repository = repository or TransactionRepository()
     
     def create_transaction(self, transaction: Transaction) -> Transaction:
         """Create a new transaction."""
