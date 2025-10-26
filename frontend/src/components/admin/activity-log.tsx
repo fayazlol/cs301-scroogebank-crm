@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { formatDistanceToNow } from "date-fns"
+import { apiClient } from "@/lib/api-client"
 
 interface Activity {
   id: string
@@ -21,14 +22,45 @@ export function ActivityLog() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchActivities()
+    // fetchActivities()
+    setActivities([
+  {
+    id: "1",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Create" as const,
+    attribute: "Client Profile",
+    dateTime: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+  },
+  {
+    id: "2",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Update" as const,
+    attribute: "Address",
+    dateTime: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+  },
+  {
+    id: "3",
+    agentId: "3",
+    agentName: "Jane Smith",
+    clientId: "C002",
+    action: "Create" as const,
+    attribute: "Account",
+    dateTime: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+  },
+])
+  setLoading(false)
   }, [])
 
   const fetchActivities = async () => {
     try {
-      const response = await fetch("/api/admin/activities")
-      const data = await response.json()
-      setActivities(data)
+      const response = await apiClient.get<Activity[]>("/api/admin/activities")
+      if (response.data) {
+        setActivities(response.data)
+      }
     } catch (error) {
       console.error("Failed to fetch activities:", error)
     } finally {

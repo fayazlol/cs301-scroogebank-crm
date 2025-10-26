@@ -12,7 +12,6 @@ from botocore.exceptions import ClientError
 
 from models import Transaction
 from exceptions import DatabaseError
-from sqs_logger import initialize_sqs_logger
 from failure_tracker import failure_tracker
 
 logger = logging.getLogger(__name__)
@@ -258,21 +257,6 @@ class TransactionRepository:
             
             if transaction_exists:
                 logger.info(f"ℹ️ Transaction {transaction.id} already exists - skipping")
-                # Log transaction skip to SQS
-                sqs_logger = initialize_sqs_logger()
-                sqs_logger.log_transaction_event(
-                    event_type="transaction_skipped",
-                    transaction_id=transaction.id,
-                    client_id=transaction.client_id,
-                    message=f"Transaction {transaction.id} already exists - skipped",
-                    metadata={
-                        "transaction_type": transaction.transaction,
-                        "amount": float(transaction.amount),
-                        "date": transaction.date,
-                        "status": transaction.status,
-                        "operation": "SKIP"
-                    }
-                )
                 return transaction  # Return the transaction as if it was saved
             
             try:
@@ -288,21 +272,6 @@ class TransactionRepository:
                     transaction.status
                 ))
                 
-                # Log transaction insert to SQS
-                sqs_logger = initialize_sqs_logger()
-                sqs_logger.log_transaction_event(
-                    event_type="transaction_saved",
-                    transaction_id=transaction.id,
-                    client_id=transaction.client_id,
-                    message=f"Transaction {transaction.id} inserted in RDS",
-                    metadata={
-                        "transaction_type": transaction.transaction,
-                        "amount": float(transaction.amount),
-                        "date": transaction.date,
-                        "status": transaction.status,
-                        "operation": "INSERT"
-                    }
-                )
                 
                 logger.debug(f"✓ Executed INSERT for new transaction {transaction.id}")
                     

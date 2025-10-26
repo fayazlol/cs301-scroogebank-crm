@@ -1,10 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Trash2, Eye } from "lucide-react"
-import { useRouter } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useToast } from "@/hooks/use-toast"
+import { Building2, Eye, Trash2 } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 
 interface Account {
   id: string
@@ -27,11 +28,47 @@ interface Account {
   branchId: string
 }
 
+// Dummy account data for testing
+const DUMMY_ACCOUNTS: { [clientId: string]: Account[] } = {
+  "C001": [
+    {
+      id: "A001",
+      accountType: "Savings",
+      accountStatus: "Active",
+      openingDate: "2024-01-15",
+      initialDeposit: 5000,
+      currency: "SGD",
+      branchId: "SG-001",
+    },
+    {
+      id: "A002",
+      accountType: "Checking",
+      accountStatus: "Active",
+      openingDate: "2024-02-20",
+      initialDeposit: 2000,
+      currency: "SGD",
+      branchId: "SG-001",
+    },
+  ],
+  "C002": [
+    {
+      id: "A003",
+      accountType: "Savings",
+      accountStatus: "Active",
+      openingDate: "2024-03-10",
+      initialDeposit: 3000,
+      currency: "SGD",
+      branchId: "SG-002",
+    },
+  ],
+}
+
 export function AccountList({ clientId }: { clientId: string }) {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteAccountId, setDeleteAccountId] = useState<string | null>(null)
   const router = useRouter()
+  const { toast } = useToast()
 
   useEffect(() => {
     fetchAccounts()
@@ -39,11 +76,25 @@ export function AccountList({ clientId }: { clientId: string }) {
 
   const fetchAccounts = async () => {
     try {
-      const response = await fetch(`/api/accounts?clientId=${clientId}`)
-      const data = await response.json()
-      setAccounts(data)
+      setLoading(true)
+
+      // Use dummy data for now (remove this when API is ready)
+      const dummyAccounts = DUMMY_ACCOUNTS[clientId] || []
+      setAccounts(dummyAccounts)
+
+      // Uncomment this when API is ready:
+      // const response = await apiClient.get<Account[]>(`/api/accounts?clientId=${clientId}`)
+      // if (response.data) {
+      //   setAccounts(response.data)
+      // }
     } catch (error) {
       console.error("Failed to fetch accounts:", error)
+      toast({
+        title: "Error",
+        description: "Failed to load accounts. Please try again.",
+        variant: "destructive",
+      })
+      setAccounts([])
     } finally {
       setLoading(false)
     }
@@ -51,12 +102,40 @@ export function AccountList({ clientId }: { clientId: string }) {
 
   const handleDelete = async (accountId: string) => {
     try {
-      await fetch(`/api/accounts/${accountId}`, { method: "DELETE" })
+      // Simulate delete (remove this when API is ready)
+      await new Promise(resolve => setTimeout(resolve, 500))
+      console.log('Deleted account:', accountId)
+
+      // Uncomment this when API is ready:
+      // await apiClient.delete(`/api/accounts/${accountId}`)
+
+      toast({
+        title: "Success",
+        description: "Account deleted successfully.",
+      })
       await fetchAccounts()
     } catch (error) {
       console.error("Failed to delete account:", error)
+      toast({
+        title: "Error",
+        description: "Failed to delete account. Please try again.",
+        variant: "destructive",
+      })
     }
     setDeleteAccountId(null)
+  }
+
+  const getStatusVariant = (status: string) => {
+    switch (status) {
+      case "Active":
+        return "default"
+      case "Inactive":
+        return "secondary"
+      case "Closed":
+        return "destructive"
+      default:
+        return "secondary"
+    }
   }
 
   if (loading) {
@@ -64,7 +143,12 @@ export function AccountList({ clientId }: { clientId: string }) {
   }
 
   if (accounts.length === 0) {
-    return <div className="text-center text-muted-foreground py-4">No accounts yet. Create one to get started.</div>
+    return (
+      <div className="text-center text-muted-foreground py-8">
+        <Building2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+        <p>No accounts yet. Create one to get started.</p>
+      </div>
+    )
   }
 
   return (
@@ -87,7 +171,7 @@ export function AccountList({ clientId }: { clientId: string }) {
               <TableCell className="font-mono text-sm">{account.id}</TableCell>
               <TableCell>{account.accountType}</TableCell>
               <TableCell>
-                <Badge variant={account.accountStatus === "Active" ? "default" : "secondary"}>
+                <Badge variant={getStatusVariant(account.accountStatus)}>
                   {account.accountStatus}
                 </Badge>
               </TableCell>
@@ -102,14 +186,14 @@ export function AccountList({ clientId }: { clientId: string }) {
                     variant="ghost"
                     size="sm"
                     className="cursor-pointer"
-                    onClick={() => router.push(`/agent/clients/${clientId}/accounts/${account.id}/transactions`)}
+                    onClick={() => router.push(`/agent/clients/view/account?clientId=${clientId}&accountId=${account.id}`)}
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
-                  <Button 
+                  <Button
                     variant="ghost"
                     size="sm"
-                    className="cursor-pointer"
+                    className="cursor-pointer text-destructive hover:text-destructive"
                     onClick={() => setDeleteAccountId(account.id)}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -131,7 +215,10 @@ export function AccountList({ clientId }: { clientId: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteAccountId && handleDelete(deleteAccountId)}>
+            <AlertDialogAction
+              onClick={() => deleteAccountId && handleDelete(deleteAccountId)}
+              className="bg-destructive text-white hover:bg-red-700 font-semibold px-6 py-2.5 rounded-md shadow hover:shadow-lg transform hover:scale-[1.02] transition-all duration-150"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

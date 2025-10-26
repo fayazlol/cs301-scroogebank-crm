@@ -106,7 +106,6 @@ class TransactionProcessor:
             sqs_logger.log_file_processing_event(
                 event_type="file_content_retrieved",
                 filename=filename,
-                file_size=len(file_content),
                 message=f"Retrieved file content from SFTP: {filename}",
                 metadata={
                     "remote_path": remote_path,

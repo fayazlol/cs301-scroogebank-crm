@@ -77,7 +77,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   # --- MFA Configuration ---
-  mfa_configuration = "OPTIONAL"
+  mfa_configuration = "ON"
 
   software_token_mfa_configuration {
     enabled = true
@@ -119,7 +119,7 @@ resource "aws_cognito_user_pool_client" "frontend" {
 
   # --- OAuth Configuration ---
   allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code", "implicit"]
+  allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes = [
     "email",
     "openid",
