@@ -134,41 +134,38 @@ resource "aws_dynamodb_table" "verification_records" {
 resource "aws_dynamodb_table" "transaction_logs" {
   name         = "${var.project_name}-transaction-logs-${var.environment}"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "transaction_id"
+  hash_key     = "log_id"
   range_key    = "timestamp"
-
+  
   attribute {
-    name = "transaction_id"
+    name = "log_id"
     type = "S"
   }
-
   attribute {
     name = "timestamp"
     type = "N"
   }
-
   attribute {
-    name = "account_id"
+    name = "level"
+    type = "S"
+  }
+  attribute {
+    name = "event_type"
     type = "S"
   }
 
-  attribute {
-    name = "transaction_type"
-    type = "S"
-  }
-
-  # GSI for querying by account
+  # GSI for event type
   global_secondary_index {
-    name            = "AccountIndex"
-    hash_key        = "account_id"
+    name            = "EventIndex"
+    hash_key        = "event_type"
     range_key       = "timestamp"
     projection_type = "ALL"
   }
 
   # GSI for querying by transaction type
   global_secondary_index {
-    name            = "TransactionTypeIndex"
-    hash_key        = "transaction_type"
+    name            = "LevelIndex"
+    hash_key        = "level"
     range_key       = "timestamp"
     projection_type = "ALL"
   }
