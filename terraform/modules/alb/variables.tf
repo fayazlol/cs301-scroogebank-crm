@@ -28,3 +28,15 @@ variable "acm_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "user_lambda_arn" {
+  description = "The ARN of the user management Lambda function."
+  type        = string
+  default     = ""
+}
+
+variable "user_lambda_function_name" {
+  description = "The name of the user management Lambda function."
+  type        = string
+  default     = ""
+}

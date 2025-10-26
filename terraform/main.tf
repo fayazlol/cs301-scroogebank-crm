@@ -105,6 +105,12 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
+  
+  # Lambda integration for user management API
+  user_lambda_arn           = module.user_lambda.lambda_function_arn
+  user_lambda_function_name = module.user_lambda.lambda_function_name
+  
+  depends_on = [module.user_lambda]
 }
 
 # ------------------------------------------------------------------------------
@@ -153,6 +159,37 @@ module "s3" {
       is_website = false
     }
   }
+}
+
+# ------------------------------------------------------------------------------
+# S3 BUCKET POLICY FOR CLOUDFRONT ACCESS
+# Applied separately to avoid circular dependency (CloudFront needs S3, S3 policy needs CloudFront ARN)
+# ------------------------------------------------------------------------------
+resource "aws_s3_bucket_policy" "cloudfront_access" {
+  bucket = module.s3.bucket_ids["frontend"]
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Sid       = "AllowCloudFrontServicePrincipal",
+      Effect    = "Allow",
+      Principal = {
+        Service = "cloudfront.amazonaws.com"
+      },
+      Action    = "s3:GetObject",
+      Resource  = "${module.s3.bucket_arns["frontend"]}/*",
+      Condition = {
+        StringEquals = {
+          "AWS:SourceArn" = module.cloudfront.distribution_arn
+        }
+      }
+    }]
+  })
+
+  depends_on = [
+    module.cloudfront,
+    module.s3
+  ]
 }
 
 

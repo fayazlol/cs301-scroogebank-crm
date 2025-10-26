@@ -1,3 +1,15 @@
+# -----------------------------------------------------------------------------
+# ORIGIN ACCESS CONTROL (OAC)
+# Allows CloudFront to securely access private S3 bucket
+# -----------------------------------------------------------------------------
+resource "aws_cloudfront_origin_access_control" "s3_oac" {
+  name                              = "${var.project_name}-s3-oac-${var.environment}"
+  description                       = "OAC for S3 frontend bucket"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
 resource "aws_cloudfront_distribution" "main" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -6,8 +18,9 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- S3 Origin (for the frontend website) ---
   origin {
-    domain_name = var.s3_bucket_regional_domain_name
-    origin_id   = "S3-${var.project_name}-frontend"
+    domain_name              = var.s3_bucket_regional_domain_name
+    origin_id                = "S3-${var.project_name}-frontend"
+    origin_access_control_id = aws_cloudfront_origin_access_control.s3_oac.id
   }
 
   # --- ALB Origin (for backend API calls) ---

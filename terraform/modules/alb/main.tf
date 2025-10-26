@@ -35,6 +35,33 @@ resource "aws_lb_target_group" "main" {
 }
 
 # -----------------------------------------------------------------------------
+# LAMBDA TARGET GROUP (for User Management)
+# Routes /api/users/* requests to the user Lambda function
+# -----------------------------------------------------------------------------
+resource "aws_lb_target_group" "user_lambda" {
+  count       = var.user_lambda_arn != "" ? 1 : 0
+  name        = "${var.project_name}-user-lambda-tg-${var.environment}"
+  target_type = "lambda"
+
+}
+
+resource "aws_lb_target_group_attachment" "user_lambda" {
+  count            = var.user_lambda_arn != "" ? 1 : 0
+  target_group_arn = aws_lb_target_group.user_lambda[0].arn
+  target_id        = var.user_lambda_arn
+  depends_on       = [aws_lambda_permission.alb_invoke_user_lambda]
+}
+
+resource "aws_lambda_permission" "alb_invoke_user_lambda" {
+  count         = var.user_lambda_arn != "" ? 1 : 0
+  statement_id  = "AllowExecutionFromALB"
+  action        = "lambda:InvokeFunction"
+  function_name = var.user_lambda_function_name
+  principal     = "elasticloadbalancing.amazonaws.com"
+  source_arn    = aws_lb_target_group.user_lambda[0].arn
+}
+
+# -----------------------------------------------------------------------------
 # LISTENERS
 # Define rules for how the ALB handles incoming requests.
 # -----------------------------------------------------------------------------
@@ -63,9 +90,29 @@ resource "aws_lb_listener" "https" {
 
   certificate_arn   = var.acm_certificate_arn
 
-  # Simply forward to target group - JWT validation happens in backend
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.main.arn
+  }
+}
+
+# -----------------------------------------------------------------------------
+# LISTENER RULES (Path-based routing)
+# Route specific paths to different target groups
+# -----------------------------------------------------------------------------
+resource "aws_lb_listener_rule" "user_api" {
+  count        = var.user_lambda_arn != "" && var.acm_certificate_arn != "" ? 1 : 0
+  listener_arn = aws_lb_listener.https[0].arn
+  priority     = 100
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.user_lambda[0].arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/users", "/api/users/*"]
+    }
   }
 }

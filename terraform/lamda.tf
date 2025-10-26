@@ -19,6 +19,8 @@ module "transaction_lambda" {
   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
   db_password_secret_arn   = module.transaction_database.db_password_secret_arn
 
+  sqs_queue_arns = [module.logging_queue.queue_arn]
+
   # Environment variables for transaction processing
   environment_variables = {
     SFTP_SECRET_NAME       = aws_secretsmanager_secret.sftp_credentials.name
@@ -28,6 +30,7 @@ module "transaction_lambda" {
     DB_NAME                = module.transaction_database.db_name
     DB_USERNAME            = var.db_username
     DB_PASSWORD_SECRET_ARN = module.transaction_database.db_password_secret_arn
+    LOGGING_QUEUE_URL      = module.logging_queue.queue_url
   }
 
   # EventBridge schedule configuration
@@ -45,7 +48,7 @@ module "transaction_lambda" {
     Purpose = "Process transaction files from SFTP server"
   }
 
-  depends_on = [module.transaction_database, module.sftp_server]
+  depends_on = [module.transaction_database, module.sftp_server, module.logging_queue]
 }
 
 # User Management Lambda 
