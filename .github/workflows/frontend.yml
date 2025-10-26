@@ -45,7 +45,6 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Sync static files to S3
-        working-directory: frontend
         run: aws s3 sync frontend/out/ s3://${{ secrets.S3_FRONTEND_BUCKET_NAME }}/ --delete
 
       - name: Invalidate CloudFront cache
