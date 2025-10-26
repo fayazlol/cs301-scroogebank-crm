@@ -12,6 +12,8 @@ from botocore.exceptions import ClientError
 
 from models import Transaction
 from exceptions import DatabaseError
+from sqs_logger import initialize_sqs_logger
+from failure_tracker import failure_tracker
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +52,6 @@ class TransactionRepository:
     ):
         """
         Initialize RDS repository.
-        
-        Args:
-            db_host: Database endpoint (optional, reads from DB_ENDPOINT env var)
-            db_name: Database name (optional, reads from DB_NAME env var)
-            db_user: Database username (optional, reads from DB_USERNAME env var)
-            db_password: Database password (optional, used if provided, otherwise retrieves from Secrets Manager)
-            db_password_secret_arn: Secret ARN (optional, reads from DB_PASSWORD_SECRET_ARN env var)
-            db_port: Database port (optional, reads from DB_PORT env var, default 5432)
         
         Raises:
             ValueError: If required database configuration is missing
@@ -259,17 +253,32 @@ class TransactionRepository:
             conn = self.pool.getconn()
             cursor = conn.cursor()
         
+            # Check if transaction already exists
+            transaction_exists = self._transaction_exists(transaction.id)
+            
+            if transaction_exists:
+                logger.info(f"ℹ️ Transaction {transaction.id} already exists - skipping")
+                # Log transaction skip to SQS
+                sqs_logger = initialize_sqs_logger()
+                sqs_logger.log_transaction_event(
+                    event_type="transaction_skipped",
+                    transaction_id=transaction.id,
+                    client_id=transaction.client_id,
+                    message=f"Transaction {transaction.id} already exists - skipped",
+                    metadata={
+                        "transaction_type": transaction.transaction,
+                        "amount": float(transaction.amount),
+                        "date": transaction.date,
+                        "status": transaction.status,
+                        "operation": "SKIP"
+                    }
+                )
+                return transaction  # Return the transaction as if it was saved
+            
             try:
                 cursor.execute("""
                     INSERT INTO transactions (id, client_id, transaction, amount, date, status)
                     VALUES (%s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (id) DO UPDATE SET
-                        client_id = EXCLUDED.client_id,
-                        transaction = EXCLUDED.transaction,
-                        amount = EXCLUDED.amount,
-                        date = EXCLUDED.date,
-                        status = EXCLUDED.status,
-                        updated_at = CURRENT_TIMESTAMP
                 """, (
                     transaction.id,
                     transaction.client_id,
@@ -278,11 +287,28 @@ class TransactionRepository:
                     transaction.date,
                     transaction.status
                 ))
-                # should implement sqs logging here for the insert of the individual transactions
-                logger.debug(f"✓ Executed INSERT/UPDATE for transaction {transaction.id}")
+                
+                # Log transaction insert to SQS
+                sqs_logger = initialize_sqs_logger()
+                sqs_logger.log_transaction_event(
+                    event_type="transaction_saved",
+                    transaction_id=transaction.id,
+                    client_id=transaction.client_id,
+                    message=f"Transaction {transaction.id} inserted in RDS",
+                    metadata={
+                        "transaction_type": transaction.transaction,
+                        "amount": float(transaction.amount),
+                        "date": transaction.date,
+                        "status": transaction.status,
+                        "operation": "INSERT"
+                    }
+                )
+                
+                logger.debug(f"✓ Executed INSERT for new transaction {transaction.id}")
+                    
             except Exception as insert_error:
-                logger.error(f"❌ Failed to execute INSERT/UPDATE for transaction {transaction.id}: {str(insert_error)}")
-                raise DatabaseError(f"INSERT/UPDATE failed for transaction {transaction.id}: {str(insert_error)}")
+                logger.error(f"❌ Failed to execute INSERT for transaction {transaction.id}: {str(insert_error)}")
+                raise DatabaseError(f"INSERT failed for transaction {transaction.id}: {str(insert_error)}")
             
             try:
                 conn.commit()
@@ -300,8 +326,45 @@ class TransactionRepository:
                     logger.debug(f"✓ Rolled back transaction {transaction.id}")
                 except Exception as rollback_error:
                     logger.error(f"❌ Failed to rollback transaction {transaction.id}: {str(rollback_error)}")
-            logger.error(f"❌ Failed to save transaction {transaction.id}: {str(e)}", exc_info=True)
+            
+            error_msg = f"Failed to save transaction {transaction.id}: {str(e)}"
+            logger.error(f"❌ {error_msg}", exc_info=True)
+            
+            failure_tracker.track_failure(
+                failure_key=f"db_save_{transaction.id}",
+                failure_type="database_save",
+                error_message=error_msg,
+                context={
+                    "transaction_id": transaction.id,
+                    "client_id": transaction.client_id,
+                    "database_host": self.db_host,
+                    "database_name": self.db_name,
+                    "operation": "save_transaction"
+                }
+            )
+            
             raise DatabaseError(f"Save failed for transaction {transaction.id}: {str(e)}")
+        finally:
+            if conn:
+                self.pool.putconn(conn)
+    
+    def _transaction_exists(self, transaction_id: str) -> bool:
+        """Check if a transaction exists in the database."""
+        conn = None
+        try:
+            conn = self.pool.getconn()
+            cursor = conn.cursor()
+            
+            cursor.execute(
+                "SELECT 1 FROM transactions WHERE id = %s LIMIT 1",
+                (transaction_id,)
+            )
+            
+            return cursor.fetchone() is not None
+            
+        except Exception as e:
+            logger.warning(f"Failed to check if transaction {transaction_id} exists: {str(e)}")
+            return False
         finally:
             if conn:
                 self.pool.putconn(conn)
@@ -332,7 +395,22 @@ class TransactionRepository:
                 raise DatabaseError(f"Fetch failed for transaction {transaction_id}: {str(fetch_error)}")
             
         except Exception as e:
-            logger.error(f"❌ Failed to find transaction {transaction_id}: {str(e)}", exc_info=True)
+            error_msg = f"Failed to find transaction {transaction_id}: {str(e)}"
+            logger.error(f"❌ {error_msg}", exc_info=True)
+            
+            # Track persistent failure for database find operation
+            failure_tracker.track_failure(
+                failure_key=f"db_find_{transaction_id}",
+                failure_type="database_find",
+                error_message=error_msg,
+                context={
+                    "transaction_id": transaction_id,
+                    "database_host": self.db_host,
+                    "database_name": self.db_name,
+                    "operation": "find_transaction"
+                }
+            )
+            
             raise DatabaseError(f"Find failed for transaction {transaction_id}: {str(e)}")
         finally:
             if conn:
