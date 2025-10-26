@@ -13,11 +13,11 @@ export interface FrontendUser {
 // Convert backend User in users/models.py to FrontendUser interface
 export function userToFrontendUser(user: User): FrontendUser {
   return {
-    id: user.sub,
+    id: user.id,
     email: user.email,
     firstName: user.given_name || '',
     lastName: user.family_name || '',
-    role: user.group?.toLowerCase() as "admin" | "agent" || 'agent',
+    role: user.role?.toLowerCase() as "admin" | "agent" || 'agent',
     username: user.preferred_username || ''
   }
 }
@@ -70,14 +70,14 @@ export function isAuthenticated(): boolean {
 export async function checkAuthAndRedirect(): Promise<void> {
   try {
     const { user, isAuthenticated } = await authService.checkAuth()
-    
+
     if (isAuthenticated && user) {
       // Store user in localStorage
       const userData = userToFrontendUser(user)
       localStorage.setItem('user', JSON.stringify(userData))
-      
-      // Redirect based on user group
-      const dashboardUrl = authService.getDashboardUrl(user.group)
+
+      // Redirect based on user role
+      const dashboardUrl = authService.getDashboardUrl(user.role)
       window.location.href = dashboardUrl
     } else {
       // Not authenticated, redirect to login

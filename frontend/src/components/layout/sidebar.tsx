@@ -1,10 +1,10 @@
 "use client"
 
-import { usePathname, useRouter } from "next/navigation"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { LayoutDashboard, Users, Activity, ArrowRightLeft, Settings } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { Activity, ArrowRightLeft, LayoutDashboard, Users } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
 
 export function Sidebar() {
   const pathname = usePathname()
@@ -41,6 +41,11 @@ export function Sidebar() {
       label: "Clients",
       icon: Users,
       href: "/agent/clients",
+    },
+    {
+      label: "Activity",
+      icon: Activity,
+      href: "/agent/activity",
     }
   ]
 

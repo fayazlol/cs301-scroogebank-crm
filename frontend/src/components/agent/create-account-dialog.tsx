@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 interface CreateAccountDialogProps {
   open: boolean
@@ -39,20 +40,14 @@ export function CreateAccountDialog({ open, onOpenChange, clientId, onSuccess }:
     setLoading(true)
 
     try {
-      const response = await fetch("/api/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          clientId,
-          initialDeposit: Number.parseFloat(formData.initialDeposit),
-        }),
+      const response = await apiClient.post("/api/accounts", {
+        ...formData,
+        clientId,
+        initialDeposit: Number.parseFloat(formData.initialDeposit),
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create account")
+      if (response.error) {
+        throw new Error(response.error)
       }
 
       // Reset form
