@@ -5,6 +5,7 @@ Sends file processing logs to SQS for monitoring and debugging.
 import json
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 import boto3
@@ -48,25 +49,26 @@ class SQSLogger:
         self,
         event_type: str,
         filename: str = None,
-        file_size: int = None,
         records_processed: int = None,
         records_failed: int = None,
         message: str = None,
         metadata: Dict[str, Any] = None,
-        level: str = "INFO"
+        level: str = "INFO",
+        log_id: str = None
     ) -> bool:
         """
         Log a file processing event to SQS.
         
         Args:
+            log_id: Unique identifier for the log entry (is a random str(uuid.uuid4()))
+            timestamp: time it was generated in utc format
+            level: Log level (INFO, WARNING, ERROR)
             event_type: Type of event (e.g., 'file_processed', 'file_failed')
             filename: Name of the file (optional)
-            file_size: Size of the file in bytes (optional)
             records_processed: Number of records processed (optional)
             records_failed: Number of records that failed (optional)
             message: Human-readable message (optional)
             metadata: Additional metadata (optional)
-            level: Log level (INFO, WARNING, ERROR)
         
         Returns:
             bool: True if successfully sent, False otherwise
@@ -75,11 +77,11 @@ class SQSLogger:
             return False
         
         log_entry = {
+            "log_id": str(uuid.uuid4()),
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": level,
             "event_type": event_type,
             "filename": filename,
-            "file_size": file_size,
             "records_processed": records_processed,
             "records_failed": records_failed,
             "message": message,
