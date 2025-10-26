@@ -106,11 +106,22 @@ module "alb" {
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
   
-  # Lambda integration for user management API
-  user_lambda_arn           = module.user_lambda.lambda_function_arn
-  user_lambda_function_name = module.user_lambda.lambda_function_name
+  lambda_integrations = {
+    user-processor = {
+      lambda_arn           = module.user_lambda.lambda_function_arn
+      lambda_function_name = module.user_lambda.lambda_function_name
+      path_patterns        = ["/api/users", "/api/users/*"]
+      priority             = 100
+    }
+    user-auth = {
+      lambda_arn           = module.user_auth_lambda.lambda_function_arn
+      lambda_function_name = module.user_auth_lambda.lambda_function_name
+      path_patterns        = ["/authorize", "/api/auth/*"]
+      priority             = 90
+    }
+  }
   
-  depends_on = [module.user_lambda]
+  depends_on = [module.user_lambda, module.user_auth_lambda]
 }
 
 # ------------------------------------------------------------------------------
@@ -139,6 +150,7 @@ module "cognito" {
 
   project_name            = var.project_name
   environment             = var.environment
+  domain_name             = var.domain_name
   frontend_callback_urls  = var.cognito_callback_urls
   frontend_logout_urls    = var.cognito_logout_urls
   documents_bucket_arn    = module.s3.bucket_arns["documents"]
