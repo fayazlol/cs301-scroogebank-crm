@@ -5,6 +5,10 @@ locals {
   )
 }
 
+# -----------------------------------------------------------------------------
+# LAMBDA FUNCTION
+# -----------------------------------------------------------------------------
+
 # Create a minimal placeholder ZIP for initial deployment
 data "archive_file" "placeholder_zip" {
   type        = "zip"
@@ -35,8 +39,7 @@ resource "aws_lambda_function" "main" {
   lifecycle {
     ignore_changes = [
       source_code_hash,
-      filename,
-      last_modified
+      filename
     ]
   }
 
@@ -108,6 +111,25 @@ resource "aws_lambda_permission" "allow_cloudwatch" {
   function_name = aws_lambda_function.main.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.lambda_schedule[0].arn
+}
+
+# -----------------------------------------------------------------------------
+# SQS EVENT SOURCE MAPPING
+# Triggers Lambda from SQS queue messages
+# -----------------------------------------------------------------------------
+resource "aws_lambda_event_source_mapping" "sqs_trigger" {
+  count            = length(var.sqs_queue_arns)
+  event_source_arn = var.sqs_queue_arns[count.index]
+  function_name    = aws_lambda_function.main.arn
+  batch_size       = var.sqs_batch_size
+  enabled          = true
+
+  # For FIFO queues or when you want ordered processing
+  # function_response_types = ["ReportBatchItemFailures"]
+
+  scaling_config {
+    maximum_concurrency = var.sqs_max_concurrency
+  }
 }
 
 data "aws_region" "current" {}

@@ -1,31 +1,15 @@
-class ValidationError(Exception):
-    """Raised when there's an error validating transaction data"""
-    pass
-
-
-class NotFoundError(Exception):
-    """Raised when a transaction is not found"""
-    pass
-
-
-class TransactionFileError(Exception):
-    """Raised when there's an error processing transaction files"""
+class SFTPConnectionError(Exception):
+    """Raised when SFTP connection or operations fail."""
     pass
 
 
 class DatabaseError(Exception):
-    """Raised when there's an error with database operations"""
+    """Raised for database-related errors (connection, queries, schema)."""
     pass
 
-
-class SFTPConnectionError(Exception):
-    """Raised when there's an error connecting to SFTP server"""
-    pass
-
-class TransactionNotFoundError(Exception):
-    """Raised when a specific transaction is not found"""
-    pass
 
 class DuplicateTransactionError(Exception):
-    """Raised when attempting to create a duplicate transaction"""
+    """Raised when attempting to create a duplicate transaction (conflict)."""
     pass
+
+

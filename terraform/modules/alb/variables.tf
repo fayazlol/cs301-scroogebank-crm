@@ -29,21 +29,13 @@ variable "acm_certificate_arn" {
   default     = ""
 }
 
-# Cognito Authentication Variables
-variable "cognito_user_pool_arn" {
-  description = "The ARN of the Cognito User Pool for authentication."
-  type        = string
-  default     = ""
-}
-
-variable "cognito_user_pool_client_id" {
-  description = "The ID of the Cognito User Pool Client for authentication."
-  type        = string
-  default     = ""
-}
-
-variable "cognito_user_pool_domain" {
-  description = "The domain of the Cognito User Pool for authentication."
-  type        = string
-  default     = ""
+variable "lambda_integrations" {
+  description = "Map of Lambda functions to integrate with ALB. Key is the Lambda name, value contains ARN, function name, path patterns, and priority."
+  type = map(object({
+    lambda_arn          = string
+    lambda_function_name = string
+    path_patterns       = list(string)
+    priority            = number
+  }))
+  default = {}
 }

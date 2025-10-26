@@ -35,6 +35,38 @@ resource "aws_lb_target_group" "main" {
 }
 
 # -----------------------------------------------------------------------------
+# LAMBDA TARGET GROUPS (Dynamic)
+# Routes API requests to Lambda functions based on path patterns
+# -----------------------------------------------------------------------------
+resource "aws_lb_target_group" "lambda" {
+  for_each    = var.lambda_integrations
+  name        = "${each.key}-tg-${var.environment}"
+  target_type = "lambda"
+
+  tags = {
+    Name        = "${each.key}-tg-${var.environment}"
+    Environment = var.environment
+    Lambda      = each.key
+  }
+}
+
+resource "aws_lb_target_group_attachment" "lambda" {
+  for_each         = var.lambda_integrations
+  target_group_arn = aws_lb_target_group.lambda[each.key].arn
+  target_id        = each.value.lambda_arn
+  depends_on       = [aws_lambda_permission.alb_invoke_lambda]
+}
+
+resource "aws_lambda_permission" "alb_invoke_lambda" {
+  for_each      = var.lambda_integrations
+  statement_id  = "AllowExecutionFromALB-${each.key}"
+  action        = "lambda:InvokeFunction"
+  function_name = each.value.lambda_function_name
+  principal     = "elasticloadbalancing.amazonaws.com"
+  source_arn    = aws_lb_target_group.lambda[each.key].arn
+}
+
+# -----------------------------------------------------------------------------
 # LISTENERS
 # Define rules for how the ALB handles incoming requests.
 # -----------------------------------------------------------------------------
@@ -64,28 +96,33 @@ resource "aws_lb_listener" "https" {
   certificate_arn   = var.acm_certificate_arn
 
   default_action {
-    type = "authenticate-cognito"
-    
-    authenticate_cognito {
-      user_pool_arn       = var.cognito_user_pool_arn
-      user_pool_client_id = var.cognito_user_pool_client_id
-      user_pool_domain    = var.cognito_user_pool_domain
-      
-      # Session configuration
-      session_cookie_name = "AWSELBAuthSessionCookie"
-      session_timeout     = 604800  # 7 days in seconds
-      
-      # Authentication behavior
-      on_unauthenticated_request = "authenticate"
-      
-      # OAuth scopes
-      scope = "openid"
-    }
-  }
-
-  # Forward action after successful authentication
-  default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.main.arn
+  }
+}
+
+# -----------------------------------------------------------------------------
+# LISTENER RULES (Path-based routing)
+# Route specific paths to Lambda functions dynamically
+# -----------------------------------------------------------------------------
+resource "aws_lb_listener_rule" "lambda_api" {
+  for_each     = var.acm_certificate_arn != "" ? var.lambda_integrations : {}
+  listener_arn = aws_lb_listener.https[0].arn
+  priority     = each.value.priority
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.lambda[each.key].arn
+  }
+
+  condition {
+    path_pattern {
+      values = each.value.path_patterns
+    }
+  }
+  tags = {
+    Name        = "${var.project_name}-${each.key}-rule-${var.environment}"
+    Environment = var.environment
+    Lambda      = each.key
   }
 }

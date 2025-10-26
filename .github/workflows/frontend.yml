@@ -16,10 +16,6 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      AWS_REGION: ${{ secrets.AWS_REGION }}
-      S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
-      CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
 
     steps:
       - name: Checkout code
@@ -36,22 +32,26 @@ jobs:
 
       - name: Build and export static site
         working-directory: frontend
-        run: npm run build && npm run export
+        env:
+          NEXT_PUBLIC_BACKEND_URL: ${{ secrets.BACKEND_URL }}
+        run: |
+          npm run build
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Sync static files to S3
-        run: aws s3 sync frontend/out/ s3://${{ env.S3_BUCKET_NAME }}/ --delete --acl public-read
+        working-directory: frontend
+        run: aws s3 sync frontend/out/ s3://${{ secrets.S3_FRONTEND_BUCKET_NAME }}/ --delete
 
       - name: Invalidate CloudFront cache
         run: |
           aws cloudfront create-invalidation \
-            --distribution-id ${{ env.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
             --paths "/*"
 
   owasp-zap:
@@ -66,4 +66,4 @@ jobs:
         uses: zaproxy/action-baseline@v0.10.0
         with:
           # prefer user-provided input when manually triggered, fall back to default
-          target: ${{ github.event.inputs.target_url != '' && github.event.inputs.target_url || 'http://YOUR-S3-WEBSITE-ENDPOINT' }}
+          target: ${{ github.event.inputs.target_url != '' && github.event.inputs.target_url || secrets.BACKEND_URL }}

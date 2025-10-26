@@ -116,3 +116,41 @@ variable "cognito_user_pool_arn" {
   type        = string
   default     = ""
 }
+
+# SQS configuration
+variable "sqs_queue_arns" {
+  description = "List of SQS queue ARNs that trigger this Lambda (creates event source mappings)"
+  type        = list(string)
+  default     = []
+}
+
+variable "sqs_send_message_arns" {
+  description = "List of SQS queue ARNs this Lambda can send messages to (IAM permissions only, no triggers)"
+  type        = list(string)
+  default     = []
+}
+
+variable "sqs_batch_size" {
+  description = "Maximum number of messages to retrieve from SQS in a single batch"
+  type        = number
+  default     = 10
+}
+
+variable "sqs_max_concurrency" {
+  description = "Maximum concurrent Lambda executions for SQS processing"
+  type        = number
+  default     = 5
+}
+
+# DynamoDB permissions
+variable "enable_dynamodb_permissions" {
+  description = "Enable DynamoDB read/write permissions"
+  type        = bool
+  default     = false
+}
+
+variable "dynamodb_table_arns" {
+  description = "List of DynamoDB table ARNs to grant access to"
+  type        = list(string)
+  default     = []
+}

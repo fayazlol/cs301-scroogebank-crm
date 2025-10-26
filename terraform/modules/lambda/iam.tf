@@ -1,4 +1,7 @@
-# IAM Role for Lambda Execution
+
+# -----------------------------------------------------------------------------
+# IAM ROLE FOR LAMBDA EXECUTION
+# -----------------------------------------------------------------------------
 resource "aws_iam_role" "lambda_execution_role" {
   name = "${var.project_name}-${var.environment}-${var.lambda_name}-role"
 
@@ -34,7 +37,7 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc_execution" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
-# Custom policy for accessing Secrets Manager and other AWS services
+# Custom policy for accessing AWS services
 resource "aws_iam_role_policy" "lambda_custom_policy" {
   name = "${var.project_name}-${var.environment}-${var.lambda_name}-policy"
   role = aws_iam_role.lambda_execution_role.id
@@ -51,6 +54,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         Resource = local.lambda_secret_arns
       }] : [],
       
+      # CloudWatch Logs (always needed)
       [{
         Effect = "Allow"
         Action = [
@@ -65,19 +69,55 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
       var.enable_cognito_permissions ? [{
         Effect = "Allow"
         Action = [
-				"cognito-idp:AdminCreateUser",
-				"cognito-idp:AdminGetUser",
-				"cognito-idp:AdminUpdateUserAttributes",
-				"cognito-idp:AdminDisableUser",
-				"cognito-idp:AdminInitiateAuth",
-				"cognito-idp:AdminResetUserPassword",
-				"cognito-idp:ListUsers",
-				"cognito-idp:AdminAddUserToGroup",
-				"cognito-idp:AdminRemoveUserFromGroup",
-				"cognito-idp:ListGroups",
-				"cognito-idp:AdminListGroupsForUser"
+          "cognito-idp:AdminCreateUser",
+          "cognito-idp:AdminDeleteUser",
+          "cognito-idp:AdminUpdateUserAttributes",
+          "cognito-idp:AdminGetUser",
+          "cognito-idp:AdminListGroupsForUser",
+          "cognito-idp:AdminAddUserToGroup",
+          "cognito-idp:AdminRemoveUserFromGroup",
+          "cognito-idp:ListUsers",
+          "cognito-idp:AdminSetUserPassword",
+          "cognito-idp:AdminDisableUser",
+          "cognito-idp:AdminEnableUser"
         ]
         Resource = var.cognito_user_pool_arn
+      }] : [],
+      
+      # SQS permissions (if queues are configured for triggering)
+      length(var.sqs_queue_arns) > 0 ? [{
+        Effect = "Allow"
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:SendMessage"
+        ]
+        Resource = var.sqs_queue_arns
+      }] : [],
+      
+      # SQS send-only permissions (for queues this Lambda sends to but isn't triggered by)
+      length(var.sqs_send_message_arns) > 0 ? [{
+        Effect = "Allow"
+        Action = [
+          "sqs:SendMessage",
+          "sqs:GetQueueAttributes"
+        ]
+        Resource = var.sqs_send_message_arns
+      }] : [],
+      
+      # DynamoDB permissions (if enabled)
+      var.enable_dynamodb_permissions ? [{
+        Effect = "Allow"
+        Action = [
+          "dynamodb:PutItem",
+          "dynamodb:GetItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:Query",
+          "dynamodb:Scan",
+          "dynamodb:BatchWriteItem"
+        ]
+        Resource = var.dynamodb_table_arns
       }] : []
     )
   })

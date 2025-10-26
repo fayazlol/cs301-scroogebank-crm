@@ -8,6 +8,11 @@ variable "environment" {
   type        = string
 }
 
+variable "domain_name" {
+  description = "The domain name for OAuth callback URLs"
+  type        = string
+}
+
 variable "frontend_callback_urls" {
   description = "List of allowed callback URLs for the frontend application"
   type        = list(string)

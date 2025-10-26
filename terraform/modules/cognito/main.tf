@@ -77,7 +77,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   # --- MFA Configuration ---
-  mfa_configuration = "OPTIONAL"
+  mfa_configuration = "ON"
 
   software_token_mfa_configuration {
     enabled = true
@@ -119,7 +119,7 @@ resource "aws_cognito_user_pool_client" "frontend" {
 
   # --- OAuth Configuration ---
   allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code", "implicit"]
+  allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes = [
     "email",
     "openid",
@@ -178,45 +178,6 @@ resource "aws_cognito_user_pool_client" "frontend" {
   ]
 
   depends_on = [aws_cognito_resource_server.api]
-}
-
-# -----------------------------------------------------------------------------
-# COGNITO USER POOL CLIENT (Backend API Validation)
-# Configuration for backend services to validate JWT tokens from frontend
-# -----------------------------------------------------------------------------
-resource "aws_cognito_user_pool_client" "backend_api" {
-  name         = "${var.project_name}-backend-api-client-${var.environment}"
-  user_pool_id = aws_cognito_user_pool.main.id
-
-  # --- Simple client for JWT validation  ---
-  generate_secret = true
-  
-  # --- Token Configuration ---
-  access_token_validity = 60  # minutes
-  id_token_validity     = 60  # minutes
-
-  token_validity_units {
-    access_token = "minutes"
-    id_token     = "minutes"
-  }
-
-  # --- Basic auth flows (backend validates tokens, doesn't generate them) ---
-  explicit_auth_flows = [
-    "ALLOW_USER_SRP_AUTH",
-    "ALLOW_REFRESH_TOKEN_AUTH"
-  ]
-
-  # --- Read attributes that backend needs ---
-  read_attributes = [
-    "email",
-    "family_name",
-    "given_name", 
-    "preferred_username"
-  ]
-
-  # lifecycle {
-  #   prevent_destroy = true
-  # }
 }
 
 # -----------------------------------------------------------------------------

@@ -83,13 +83,18 @@ def authorize():
         user = User.from_cognito_userinfo(userinfo)
         print(f"User created: {user.to_dict()}")
         
-        session['user'] = user.to_dict()
+        # session['user'] = user.to_dict()
+
+        # Temporary fix to add 'group' key for frontend compatibility (frontend expects 'group' key)
+        user_dict = user.to_dict()
+        user_dict['group'] = user.role  # Add this line
+        session['user'] = user_dict
         
         logger.info(f"User authenticated successfully: {user.email}")
         
-        if user.group == 'admin':
+        if user.role == 'admin':
             return redirect('http://localhost:3000/admin/dashboard')
-        elif user.group == 'agent':
+        elif user.role == 'agent':
             return redirect('http://localhost:3000/agent/dashboard')
         else:
             return redirect('http://localhost:3000/')
