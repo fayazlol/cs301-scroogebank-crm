@@ -35,30 +35,35 @@ resource "aws_lb_target_group" "main" {
 }
 
 # -----------------------------------------------------------------------------
-# LAMBDA TARGET GROUP (for User Management)
-# Routes /api/users/* requests to the user Lambda function
+# LAMBDA TARGET GROUPS (Dynamic)
+# Routes API requests to Lambda functions based on path patterns
 # -----------------------------------------------------------------------------
-resource "aws_lb_target_group" "user_lambda" {
-  count       = var.user_lambda_arn != "" ? 1 : 0
-  name        = "${var.project_name}-user-lambda-tg-${var.environment}"
+resource "aws_lb_target_group" "lambda" {
+  for_each    = var.lambda_integrations
+  name        = "${each.key}-tg-${var.environment}"
   target_type = "lambda"
 
+  tags = {
+    Name        = "${each.key}-tg-${var.environment}"
+    Environment = var.environment
+    Lambda      = each.key
+  }
 }
 
-resource "aws_lb_target_group_attachment" "user_lambda" {
-  count            = var.user_lambda_arn != "" ? 1 : 0
-  target_group_arn = aws_lb_target_group.user_lambda[0].arn
-  target_id        = var.user_lambda_arn
-  depends_on       = [aws_lambda_permission.alb_invoke_user_lambda]
+resource "aws_lb_target_group_attachment" "lambda" {
+  for_each         = var.lambda_integrations
+  target_group_arn = aws_lb_target_group.lambda[each.key].arn
+  target_id        = each.value.lambda_arn
+  depends_on       = [aws_lambda_permission.alb_invoke_lambda]
 }
 
-resource "aws_lambda_permission" "alb_invoke_user_lambda" {
-  count         = var.user_lambda_arn != "" ? 1 : 0
-  statement_id  = "AllowExecutionFromALB"
+resource "aws_lambda_permission" "alb_invoke_lambda" {
+  for_each      = var.lambda_integrations
+  statement_id  = "AllowExecutionFromALB-${each.key}"
   action        = "lambda:InvokeFunction"
-  function_name = var.user_lambda_function_name
+  function_name = each.value.lambda_function_name
   principal     = "elasticloadbalancing.amazonaws.com"
-  source_arn    = aws_lb_target_group.user_lambda[0].arn
+  source_arn    = aws_lb_target_group.lambda[each.key].arn
 }
 
 # -----------------------------------------------------------------------------
@@ -98,21 +103,26 @@ resource "aws_lb_listener" "https" {
 
 # -----------------------------------------------------------------------------
 # LISTENER RULES (Path-based routing)
-# Route specific paths to different target groups
+# Route specific paths to Lambda functions dynamically
 # -----------------------------------------------------------------------------
-resource "aws_lb_listener_rule" "user_api" {
-  count        = var.user_lambda_arn != "" && var.acm_certificate_arn != "" ? 1 : 0
+resource "aws_lb_listener_rule" "lambda_api" {
+  for_each     = var.acm_certificate_arn != "" ? var.lambda_integrations : {}
   listener_arn = aws_lb_listener.https[0].arn
-  priority     = 100
+  priority     = each.value.priority
 
   action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.user_lambda[0].arn
+    target_group_arn = aws_lb_target_group.lambda[each.key].arn
   }
 
   condition {
     path_pattern {
-      values = ["/api/users", "/api/users/*"]
+      values = each.value.path_patterns
     }
+  }
+  tags = {
+    Name        = "${var.project_name}-${each.key}-rule-${var.environment}"
+    Environment = var.environment
+    Lambda      = each.key
   }
 }
