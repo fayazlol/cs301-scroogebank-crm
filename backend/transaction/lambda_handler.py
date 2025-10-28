@@ -11,8 +11,10 @@ from datetime import datetime, timezone, timedelta
 import boto3
 
 from service import TransactionService
-from repository import InMemoryTransactionRepository
+from repository import TransactionRepository
 from processor import TransactionProcessor
+from sqs_logger import initialize_sqs_logger
+from failure_tracker import failure_tracker
 # retrigger lamda.yml workflow to deploy changes.
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
@@ -33,20 +35,14 @@ for handler in logger.handlers:
 
 logger.info("Lambda function initialized - logging configured")
 
-# Initialize service and processor
-repo = InMemoryTransactionRepository()
+# set up connectivity to RDS  
+repo = TransactionRepository()
 service = TransactionService(repo)
 processor = TransactionProcessor(service)
 
 # Configuration from environment variables
-SIMULATE_SFTP_FAILURE = os.getenv("SIMULATE_SFTP_FAILURE") == "1"
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
 SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
-
-# Error handling and notifications configuration
-DLQ_URL = os.getenv("DLQ_URL")  # SQS Dead Letter Queue URL
-SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN")  # SNS Topic ARN for notifications
-
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
@@ -65,7 +61,8 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     
     SFTP credentials are fetched from AWS Secrets Manager (sftp/transaction-ingest-key)
     """
-
+    # Initialize SQS logger now that environment variables are available
+    sqs_logger = initialize_sqs_logger()
     
     summary = {
         "status": "FAILED",
@@ -82,6 +79,16 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
 
     try:
         detail = event.get("detail", {})
+        
+        # Log lambdaa start event
+        sqs_logger.log_system_event(
+            event_type="lambda_started",
+            message="Transaction processing lambda started",
+            metadata={
+                "event": event,
+                "time_window_minutes": detail.get("time_window_minutes", TIME_WINDOW_MINUTES)
+            }
+        )
         action = detail.get("action", "process_transactions")
 
         if action != "process_transactions":
@@ -126,6 +133,24 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             summary["status"] = "FAILED"
 
+        # Log completione vent
+        sqs_logger.log_system_event(
+            event_type="lambda_completed",
+            message="Transaction processing lambda completed",
+            metadata={
+                "summary": summary,
+                "status": summary["status"]
+            },
+            level="INFO" if summary["status"] in ["SUCCESS", "PARTIAL"] else "ERROR"
+        )
+        
+        failure_tracker.cleanup_old_failures(max_age_hours=24)
+        
+        # For failure summary later
+        failure_stats = failure_tracker.get_failure_stats()
+        if failure_stats["total_tracked_failures"] > 0:
+            logger.warning(f"Active failure tracking: {failure_stats}")
+        
         logger.info("Ingestion completed. Summary: %s", json.dumps(summary, default=str))
         sys.stdout.flush()  
 
@@ -135,18 +160,17 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         error_msg = f"Unexpected error: {str(ex)}"
         summary["errors"].append(error_msg)
 
-        # Best-effort notifications
-        try:
-            if DLQ_URL:
-                send_to_dlq(event, error_msg, context)
-            if SNS_TOPIC_ARN:
-                send_sns_notification(
-                    subject="Transaction Processing Critical Failure",
-                    message=error_msg,
-                    error_type="CRITICAL"
-                )
-        except Exception as notify_ex:
-            logger.error("Failed to send failure notifications: %s", str(notify_ex))
+        failure_tracker.track_failure(
+            failure_key=f"lambda_execution_{context.aws_request_id if context else 'unknown'}",
+            failure_type="lambda_execution",
+            error_message=error_msg,
+            context={
+                "event": event,
+                "summary": summary,
+                "function_name": getattr(context, 'function_name', 'unknown') if context else 'unknown',
+                "request_id": getattr(context, 'aws_request_id', 'unknown') if context else 'unknown'
+            }
+        )
 
     sys.stdout.flush()  
     return summary
@@ -161,8 +185,6 @@ def get_sftp_credentials() -> Dict[str, str]:
         # Parse JSON secret
         secret_data = json.loads(response['SecretString'])
         
-        logger.info("Successfully retrieved SFTP credentials from Secrets Manager")
-        
         return {
             'host': secret_data.get('host'),
             'username': secret_data.get('username'),
@@ -172,51 +194,6 @@ def get_sftp_credentials() -> Dict[str, str]:
     except Exception as e:
         logger.error(f"Failed to retrieve SFTP credentials: {str(e)}")
         raise
-    
-
-
-def send_to_dlq(event: Dict[str, Any], error: str, context: Any = None) -> None:
-    """Send a failure message to the configured SQS DLQ (best-effort)."""
-    if not DLQ_URL:
-        return
-    try:
-        sqs = boto3.client('sqs')
-        message = {
-            "original_event": event,
-            "error_message": error,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "function_name": getattr(context, 'function_name', 'unknown') if context else 'unknown',
-            "request_id": getattr(context, 'aws_request_id', 'unknown') if context else 'unknown'
-        }
-        response = sqs.send_message(
-            QueueUrl=DLQ_URL,
-            MessageBody=json.dumps(message, default=str)
-        )
-        logger.info("Sent message to DLQ: %s", response.get('MessageId'))
-    except Exception as e:
-        logger.error("Failed to send to DLQ: %s", str(e))
-
-
-def send_sns_notification(subject: str, message: str, error_type: str = "ERROR") -> None:
-    """Publish a notification to SNS (best-effort)."""
-    if not SNS_TOPIC_ARN:
-        return
-    try:
-        sns = boto3.client('sns')
-        formatted = (
-            f"Transaction Processing Notification\n\n"
-            f"Type: {error_type}\n"
-            f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n\n"
-            f"Details:\n{message}"
-        )
-        response = sns.publish(
-            TopicArn=SNS_TOPIC_ARN,
-            Subject=subject,
-            Message=formatted
-        )
-        logger.info("Published SNS message: %s", response.get('MessageId'))
-    except Exception as e:
-        logger.error("Failed to publish SNS notification: %s", str(e))
 
 
 def handle_sftp_processing_with_time_filter(
@@ -246,12 +223,6 @@ def handle_sftp_processing_with_time_filter(
     
     if not sftp_host or not sftp_path:
         msg = "Missing sftp_host or sftp_path"
-        logger.error(msg)
-        summary["errors"].append(msg)
-        return summary
-    
-    if SIMULATE_SFTP_FAILURE:
-        msg = "Simulated SFTP processing failure"
         logger.error(msg)
         summary["errors"].append(msg)
         return summary
@@ -290,6 +261,8 @@ def handle_sftp_processing_with_time_filter(
         # Process each matching file using processor
         total_processed = 0
         total_failed = 0
+        total_skipped_files = 0
+        total_skipped_transactions = 0
         
         for file_info in matching_files:
             filename = file_info['filename']
@@ -305,8 +278,13 @@ def handle_sftp_processing_with_time_filter(
                     port=sftp_port
                 )
                 
-                total_processed += result['processed']
-                total_failed += result['failed']
+                if result.get('skipped', False):
+                    total_skipped_files += 1
+                    logger.info(f"File {filename} was skipped (already processed)")
+                else:
+                    total_processed += result['processed']
+                    total_failed += result['failed']
+                    total_skipped_transactions += result.get('skipped', 0)
                 
             except Exception as file_ex:
                 logger.error("Failed to process file %s: %s", filename, file_ex)
@@ -314,33 +292,38 @@ def handle_sftp_processing_with_time_filter(
                 total_failed += 1
         
         result_payload = {
-            "records_received": total_processed + total_failed,
+            "records_received": total_processed + total_failed + total_skipped_transactions,
             "records_processed": total_processed,
             "records_failed": total_failed,
+            "records_skipped": total_skipped_transactions,
+            "files_skipped": total_skipped_files,
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
         
-        logger.info("=" * 60)
+        # log sftp processing summary to sqs
+        sqs_logger.log_system_event(
+            event_type="sftp_processing_summary",
+            message="SFTP processing completed",
+            metadata={
+                "files_scanned": summary['files_scanned'],
+                "files_matched": summary['files_matched'],
+                "files_skipped": total_skipped_files,
+                "transactions_processed": total_processed,
+                "transactions_failed": total_failed,
+                "transactions_skipped": total_skipped_transactions,
+                "source_location": result_payload.get("source_location")
+            },
+            level="INFO" if total_failed == 0 else "WARNING"
+        )
+        
         logger.info("SFTP Processing Summary:")
         logger.info(f"   Files scanned: {summary['files_scanned']}")
         logger.info(f"   Files matched: {summary['files_matched']}")
+        logger.info(f"   Files skipped: {total_skipped_files}")
         logger.info(f"   Transactions processed: {total_processed}")
+        logger.info(f"   Transactions skipped: {total_skipped_transactions}")
         logger.info(f"   Transactions failed: {total_failed}")
-        logger.info("=" * 60)
         sys.stdout.flush()  
-        # If partial failures occurred, send a warning notification (best-effort)
-        if total_failed > 0 and SNS_TOPIC_ARN:
-            try:
-                send_sns_notification(
-                    subject="Transaction Processing Partial Failure",
-                    message=(
-                        f"Processed: {total_processed}, Failed: {total_failed} "
-                        f"in window {summary.get('time_window_start')} - {summary.get('time_window_end')}"
-                    ),
-                    error_type="WARNING"
-                )
-            except Exception as notify_ex:
-                logger.error("Failed to send partial failure notification: %s", str(notify_ex))
 
         return result_payload
         
@@ -349,24 +332,19 @@ def handle_sftp_processing_with_time_filter(
         logger.exception(msg)
         summary["errors"].append(msg)
 
-        # Best-effort notifications for SFTP failures
-        try:
-            # Recreate minimal event context for DLQ payload
-            minimal_event = {
-                "detail-type": "Scheduled Event",
-                "source": "aws.scheduler",
-                "detail": detail
+        # failures go to dlq 
+        failure_tracker.track_failure(
+            failure_key=f"sftp_processing_{detail.get('sftp_path', 'unknown')}",
+            failure_type="sftp_processing",
+            error_message=msg,
+            context={
+                "detail": detail,
+                "summary": summary,
+                "sftp_host": sftp_host,
+                "sftp_path": sftp_path,
+                "time_window": f"{start_timestamp}-{end_timestamp}"
             }
-            if DLQ_URL:
-                send_to_dlq(minimal_event, msg)
-            if SNS_TOPIC_ARN:
-                send_sns_notification(
-                    subject="Transaction Processing SFTP Failure",
-                    message=msg,
-                    error_type="ERROR"
-                )
-        except Exception as notify_ex:
-            logger.error("Failed to send SFTP failure notifications: %s", str(notify_ex))
+        )
 
         return summary
 
