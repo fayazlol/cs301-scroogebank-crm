@@ -87,9 +87,9 @@ def authorize():
         
         logger.info(f"User authenticated successfully: {user.email}")
         
-        if user.group == 'admin':
+        if user.role == 'admin':
             return redirect('http://localhost:3000/admin/dashboard')
-        elif user.group == 'agent':
+        elif user.role == 'agent':
             return redirect('http://localhost:3000/agent/dashboard')
         else:
             return redirect('http://localhost:3000/')
