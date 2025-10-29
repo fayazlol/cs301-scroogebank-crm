@@ -7,7 +7,7 @@ following SOLID principles:
 - Open/Closed: Easy to extend with new validators without modifying existing code
 - Dependency Inversion: Models depend on validator abstractions, not implementations
 """
-from .strategies import (
+from app.validators.strategies import (
     ValidatorStrategy,
     NameValidator,
     DateOfBirthValidator,
@@ -16,7 +16,7 @@ from .strategies import (
     CountryValidator,
     GenderValidator
 )
-from .registry import ValidatorRegistry, validator_registry, validate
+from app.validators.registry import ValidatorRegistry, validator_registry, validate
 
 __all__ = [
     'ValidatorStrategy',

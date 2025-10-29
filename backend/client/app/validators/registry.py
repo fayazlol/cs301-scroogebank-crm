@@ -3,7 +3,7 @@ Validator Registry pattern.
 Centralizes validator management and allows easy extension.
 """
 from typing import Any, Dict, Optional
-from .strategies import (
+from app.validators.strategies import (
     ValidatorStrategy, 
     NameValidator, 
     DateOfBirthValidator, 
@@ -33,7 +33,7 @@ class ValidatorRegistry:
     def _initialize_defaults(self) -> None:
         """Initialize default validators"""
         # Import Gender enum here to avoid circular imports
-        from ..models.enums import Gender
+        from app.models.enums import Gender
         
         self.register('first_name', NameValidator())
         self.register('last_name', NameValidator())

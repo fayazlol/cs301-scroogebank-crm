@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from datetime import date
 from typing import Any, Dict, Optional
 import re
-from ..exceptions.client_exceptions import (
+from app.exceptions.client_exceptions import (
     InvalidNameError,
     InvalidDateOfBirthError,
     InvalidPhoneFormatError,

@@ -22,8 +22,8 @@ from app.repositories.client_repository import ClientRepository
 from app.models.client import ClientCreate, ClientUpdate, ClientResponse
 from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
-from .logger import ClientLogger, get_client_logger
-from .verification_strategy import VerificationStrategy, DefaultVerificationStrategy
+from app.services.logger import ClientLogger, get_client_logger
+from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy
 
 
 class ClientService:

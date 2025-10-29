@@ -14,7 +14,7 @@ from app.exceptions.client_exceptions import (
     DuplicateEmailError,
     DuplicatePhoneError
 )
-from .base_client_repository import BaseClientRepository
+from app.repositories.base_client_repository import BaseClientRepository
 
 
 class ClientRepository(BaseClientRepository):

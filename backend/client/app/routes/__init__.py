@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from app.utils.auth import require_jwt
-from .command_handler import (
+from app.routes.command_handler import (
     CreateClientCommand,
     GetClientCommand,
     GetAgentClientsCommand,

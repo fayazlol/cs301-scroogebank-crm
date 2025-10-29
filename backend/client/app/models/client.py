@@ -10,8 +10,8 @@ Design Patterns Used:
 from datetime import date, datetime
 from typing import Optional
 from pydantic import BaseModel, Field, validator, EmailStr
-from .enums import VerificationStatus, Gender
-from ..validators.registry import validate
+from app.models.enums import VerificationStatus, Gender
+from app.validators.registry import validate
 
 
 class ClientBase(BaseModel):
@@ -91,7 +91,7 @@ class ClientUpdate(BaseModel):
     
     Follows Single Responsibility Principle:
     - Only handles partial updates
-    - Reuses validator strategies from mixins
+    - Reuses validator strategies from registry
     """
     first_name: Optional[str] = Field(None, min_length=2, max_length=50)
     last_name: Optional[str] = Field(None, min_length=2, max_length=50)
