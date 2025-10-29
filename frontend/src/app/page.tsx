@@ -1,9 +1,25 @@
 "use client"
 
 import { useAuth } from "@/components/auth/auth-provider"
+import { useRouter } from "next/navigation"
+import { useEffect } from "react"
 
 export default function HomePage() {
   const { user, loading } = useAuth()
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!loading && user) {
+      // Redirect based on user role (adjust paths as needed)
+      if (user.role === 'admin') {
+        router.push('/admin/dashboard')
+      } else if (user.role === 'agent') {
+        router.push('/agent/dashboard')
+      } else {
+        router.push('/')  // Fallback
+      }
+    }
+  }, [user, loading, router])
 
   if (loading) {
     return (

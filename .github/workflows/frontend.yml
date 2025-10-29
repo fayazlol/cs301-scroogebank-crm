@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - YSL-20
     paths:
       - "frontend/**"
   workflow_dispatch:
