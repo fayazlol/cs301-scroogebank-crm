@@ -166,20 +166,4 @@ class BaseClientRepository(ABC):
         """
         pass
     
-    @abstractmethod
-    def hard_delete(self, client_id: str) -> bool:
-        """
-        Permanently delete a client from the database.
-        Use with caution - typically only for compliance/GDPR requests.
-        
-        Args:
-            client_id: Unique client identifier
-            
-        Returns:
-            bool: True if deletion successful, False if client not found
-            
-        Raises:
-            ClientNotFoundError: If client is not found
-        """
-        pass
 

@@ -233,23 +233,6 @@ class ClientRepository(BaseClientRepository):
         
         return result > 0
     
-    def hard_delete(self, client_id: str) -> bool:
-        """
-        Permanently delete client from database.
-        Use with caution - typically only for compliance/GDPR requests.
-        """
-        client = self.get_by_id(client_id)
-        if not client:
-            return False
-        
-        self.session.query(ClientORM).filter(
-            ClientORM.client_id == client_id
-        ).delete()
-        
-        self.session.flush()
-        
-        return True
-    
     # ========== Helper Methods ==========
     
     def _to_model(self, orm_obj: ClientORM) -> Optional[ClientResponse]:
