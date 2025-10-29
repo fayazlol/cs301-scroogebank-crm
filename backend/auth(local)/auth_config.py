@@ -21,7 +21,7 @@ class AuthConfig:
     
     # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'http://localhost:5234/authorize')
-    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'http://localhost:3000/login')  
+    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'http://localhost:5234/login')  
     
     # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL
