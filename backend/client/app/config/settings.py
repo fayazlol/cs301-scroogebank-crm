@@ -2,6 +2,7 @@
 import os
 from functools import lru_cache
 from typing import Optional
+from urllib.parse import quote_plus
 
 
 class Settings:
@@ -20,6 +21,20 @@ class Settings:
     APP_NAME: str = "Client Service"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = os.getenv('DEBUG', 'False').lower() == 'true'
+    
+    @property
+    def database_url(self) -> str:
+        """
+        Get PostgreSQL database connection URL.
+        Format: postgresql+psycopg2://user:password@host:port/dbname
+        """
+        if not all([self.DB_HOST, self.DB_NAME, self.DB_USER, self.DB_PASSWORD]):
+            raise ValueError("Database configuration is incomplete. Ensure DB_HOST, DB_NAME, DB_USER, and DB_PASSWORD are set")
+        
+        # URL encode password to handle special characters
+        encoded_password = quote_plus(self.DB_PASSWORD)
+        
+        return f"postgresql+psycopg2://{self.DB_USER}:{encoded_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     @property
     def jwks_url(self) -> str:

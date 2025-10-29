@@ -166,6 +166,7 @@ class ClientResponse(ClientBase):
     Follows Liskov Substitution Principle:
     - Can be used anywhere ClientBase is expected
     - Adds response-specific fields without breaking behavior
+    - Used for both API responses and database operations
     """
     client_id: str = Field(..., description="Unique identifier for each client (auto-generated)")
     verification_status: VerificationStatus = Field(..., description="Identity verification status")
@@ -179,12 +180,3 @@ class ClientResponse(ClientBase):
             datetime: lambda v: v.isoformat(),
             date: lambda v: v.isoformat()
         }
-
-
-class ClientDB(ClientResponse):
-    """
-    Database model representation.
-    
-    Separates database concerns from API response concerns.
-    """
-    pass

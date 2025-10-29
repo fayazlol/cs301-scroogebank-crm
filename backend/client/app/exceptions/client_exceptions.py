@@ -13,6 +13,11 @@ class DuplicateEmailError(Exception):
     pass
 
 
+class DuplicatePhoneError(Exception):
+    """Raised when phone number already exists"""
+    pass
+
+
 class InvalidNameError(Exception):
     """Raised when name contains invalid characters"""
     pass
