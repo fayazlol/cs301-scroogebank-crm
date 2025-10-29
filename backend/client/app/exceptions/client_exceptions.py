@@ -11,3 +11,33 @@ class InvalidClientDataError(Exception):
 class DuplicateEmailError(Exception):
     """Raised when email already exists"""
     pass
+
+
+class InvalidNameError(Exception):
+    """Raised when name contains invalid characters"""
+    pass
+
+
+class InvalidDateOfBirthError(Exception):
+    """Raised when date of birth is invalid or age is out of range"""
+    pass
+
+
+class InvalidPhoneFormatError(Exception):
+    """Raised when phone number format is invalid"""
+    pass
+
+
+class InvalidPostalCodeError(Exception):
+    """Raised when postal code format is invalid"""
+    pass
+
+
+class InvalidCountryError(Exception):
+    """Raised when country is invalid"""
+    pass
+
+
+class InvalidGenderError(Exception):
+    """Raised when gender value is invalid"""
+    pass
