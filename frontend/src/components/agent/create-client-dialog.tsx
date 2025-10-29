@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
 import { getUser } from "@/lib/auth"
+import { apiClient } from "@/lib/api-client"
 
 interface CreateClientDialogProps {
   open: boolean
@@ -46,16 +47,13 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
 
     try {
       const user = getUser()
-      const response = await fetch("/api/clients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, agentId: user?.id }),
+      const response = await apiClient.post("/api/clients", {
+        ...formData,
+        agentId: user?.id,
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create client")
+      if (response.error) {
+        throw new Error(response.error)
       }
 
       // Reset form

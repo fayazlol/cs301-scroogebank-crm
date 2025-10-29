@@ -101,7 +101,7 @@ def clear_auth_cookies(response):
         response.delete_cookie(name, **cookie_kwargs)
 
 
-        
+
 @app.route('/')
 ##Not in use anymore, used for initial testing before frontend integration
 def index():
@@ -167,7 +167,12 @@ def authorize():
         user = User.from_cognito_userinfo(userinfo)
         print(f"User created: {user.to_dict()}")
         
-        session['user'] = user.to_dict()
+        # session['user'] = user.to_dict()
+
+        # Temporary fix to add 'group' key for frontend compatibility (frontend expects 'group' key)
+        user_dict = user.to_dict()
+        user_dict['group'] = user.role  # Add this line
+        session['user'] = user_dict
         
         logger.info(f"User authenticated successfully: {user.email}")
         
