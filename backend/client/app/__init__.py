@@ -2,11 +2,18 @@
 Client Service Flask Application
 Following the application factory pattern for better testability and configuration.
 """
-from flask import Flask
+from flask import Flask, jsonify
 from flask_cors import CORS
+from pydantic import ValidationError
 from app.config.settings import get_settings
 from app.database.connection import db_connection
 from app.routes import client_bp
+from app.exceptions.client_exceptions import (
+    ClientNotFoundError,
+    DuplicateEmailError,
+    DuplicatePhoneError,
+    InvalidClientDataError
+)
 
 
 def create_app():
@@ -38,16 +45,51 @@ def create_app():
         """Clean up database session at end of request"""
         db_connection.remove_session()
     
-    # Error handlers
+    # Error handlers for HTTP status codes
     @app.errorhandler(404)
     def not_found(error):
-        return {'error': 'Not found'}, 404
+        """Handle 404 Not Found errors"""
+        return jsonify({'error': 'Not found'}), 404
+    
+    @app.errorhandler(400)
+    def bad_request(error):
+        """Handle 400 Bad Request errors"""
+        return jsonify({'error': 'Bad request'}), 400
     
     @app.errorhandler(500)
     def internal_error(error):
         """Handle internal server errors and cleanup database session"""
         db_connection.remove_session()
-        return {'error': 'Internal server error'}, 500
+        return jsonify({'error': 'Internal server error'}), 500
+    
+    # Error handlers for custom exceptions
+    @app.errorhandler(ClientNotFoundError)
+    def handle_client_not_found(error):
+        """Handle client not found errors"""
+        return jsonify({'error': str(error)}), 404
+    
+    @app.errorhandler(DuplicateEmailError)
+    def handle_duplicate_email(error):
+        """Handle duplicate email errors"""
+        return jsonify({'error': str(error)}), 409
+    
+    @app.errorhandler(DuplicatePhoneError)
+    def handle_duplicate_phone(error):
+        """Handle duplicate phone errors"""
+        return jsonify({'error': str(error)}), 409
+    
+    @app.errorhandler(InvalidClientDataError)
+    def handle_invalid_client_data(error):
+        """Handle invalid client data errors"""
+        return jsonify({'error': str(error)}), 400
+    
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(error):
+        """Handle Pydantic validation errors"""
+        return jsonify({
+            'error': 'Validation error',
+            'details': error.errors()
+        }), 400
     
     return app
 
