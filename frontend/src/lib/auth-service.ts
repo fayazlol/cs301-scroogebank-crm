@@ -3,9 +3,12 @@ export interface User {
   email: string
   family_name?: string
   given_name?: string
-  sub: string
+  sub?: string
+  id?: string
   preferred_username?: string
+  username?: string
   group?: string
+  role?: string
 }
 
 export interface AuthResponse {
@@ -130,8 +133,10 @@ class AuthService {
    * Check if user has required role
    */
   hasRole(user: User | null, requiredRole: 'admin' | 'agent'): boolean {
-    if (!user || !user.group) return false
-    return user.group.toLowerCase() === requiredRole.toLowerCase()
+    if (!user) return false
+    const role = user.group || user.role
+    if (!role) return false
+    return role.toLowerCase() === requiredRole.toLowerCase()
   }
 }
 

@@ -4,7 +4,7 @@ import type React from "react"
 
 import { createContext, useContext, useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
-import { type FrontendUser, getUser, getToken, userToFrontendUser } from "@/lib/auth"
+import { type FrontendUser, getToken, userToFrontendUser } from "@/lib/auth"
 import { authService, type User } from "@/lib/auth-service"
 
 interface AuthContextType {
@@ -59,9 +59,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (isAuthenticated && backendUser) {
             const userData = userToFrontendUser(backendUser)
             localStorage.setItem('user', JSON.stringify(userData))
-            localStorage.setItem('token', 'cognito-session')
+            localStorage.removeItem('token')
             setUser(userData)
-            setToken('cognito-session')
+            const resolvedToken = getToken()
+            if (resolvedToken) {
+              setToken(resolvedToken)
+            } else {
+              setToken(null)
+            }
           } else {
             // Backend says not authenticated, clear everything
             localStorage.removeItem('user')

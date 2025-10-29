@@ -7,6 +7,7 @@ from auth_config import AuthConfig
 from model import User
 import logging
 import os
+from typing import Optional
 
 
 app = Flask(__name__)
@@ -17,6 +18,61 @@ oauth = OAuth(app)
 oauth.register(**AuthConfig.get_oauth_config())
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+COOKIE_SECURE = os.getenv('AUTH_COOKIE_SECURE', 'false').lower() == 'true'
+COOKIE_DOMAIN: Optional[str] = os.getenv('AUTH_COOKIE_DOMAIN')
+COOKIE_SAMESITE = os.getenv('AUTH_COOKIE_SAMESITE', 'Lax')
+REFRESH_TOKEN_MAX_AGE = int(os.getenv('AUTH_REFRESH_TOKEN_MAX_AGE', 60 * 60 * 24 * 30))
+
+
+def set_cookie(response, name: str, value: str, max_age: Optional[int], http_only: bool = True):
+    cookie_kwargs = {
+        'secure': COOKIE_SECURE,
+        'httponly': http_only,
+        'samesite': COOKIE_SAMESITE,
+        'path': '/',
+    }
+    if COOKIE_DOMAIN:
+        cookie_kwargs['domain'] = COOKIE_DOMAIN
+    if max_age is not None:
+        cookie_kwargs['max_age'] = int(max_age)
+    response.set_cookie(name, value, **cookie_kwargs)
+
+
+def set_auth_cookies(response, token: dict):
+    access_token = token.get('access_token')
+    id_token = token.get('id_token')
+    refresh_token = token.get('refresh_token')
+    expires_in = token.get('expires_in')
+    expires_at = token.get('expires_at')
+
+    if access_token:
+        set_cookie(response, 'cognito_access_token', access_token, expires_in)
+        set_cookie(response, 'cognito_access_token_client', access_token, expires_in, http_only=False)
+
+    if id_token:
+        set_cookie(response, 'cognito_id_token', id_token, expires_in)
+
+    if refresh_token:
+        set_cookie(response, 'cognito_refresh_token', refresh_token, REFRESH_TOKEN_MAX_AGE)
+
+    if expires_at:
+        set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
+
+
+def clear_auth_cookies(response):
+    cookie_kwargs = {'path': '/'}
+    if COOKIE_DOMAIN:
+        cookie_kwargs['domain'] = COOKIE_DOMAIN
+
+    for name in [
+        'cognito_access_token',
+        'cognito_access_token_client',
+        'cognito_id_token',
+        'cognito_refresh_token',
+        'cognito_access_expires_at',
+    ]:
+        response.delete_cookie(name, **cookie_kwargs)
 
 @app.route('/')
 ##Not in use anymore, used for initial testing before frontend integration
@@ -88,11 +144,15 @@ def authorize():
         logger.info(f"User authenticated successfully: {user.email}")
         
         if user.role == 'admin':
-            return redirect('http://localhost:3000/admin/dashboard')
+            redirect_url = 'http://localhost:3000/admin/dashboard'
         elif user.role == 'agent':
-            return redirect('http://localhost:3000/agent/dashboard')
+            redirect_url = 'http://localhost:3000/agent/dashboard'
         else:
-            return redirect('http://localhost:3000/')
+            redirect_url = 'http://localhost:3000/'
+
+        response = redirect(redirect_url)
+        set_auth_cookies(response, token)
+        return response
         
     except Exception as e:
         logger.error(f"Error in authorize route: {str(e)}")
@@ -111,7 +171,9 @@ def logout():
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
             f"logout_uri={AuthConfig.LOGOUT_URI}"
         )
-        return redirect(cognito_logout_url)
+        response = redirect(cognito_logout_url)
+        clear_auth_cookies(response)
+        return response
     except Exception as e:
         logger.error(f"Error in logout route: {str(e)}")
         return jsonify({"success": False, "error": str(e)}), 500

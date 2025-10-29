@@ -2,8 +2,8 @@ from flask import Flask, g
 from flask_cors import CORS
 from app.config.settings import get_settings
 from app.database.connection import db_connection
-from app.api.routes.accounts import accounts_bp
-from app.api.routes.health import health_bp
+from app.routes.accounts import accounts_bp
+from app.routes.health import health_bp
 
 def create_app():
     """Application factory pattern"""

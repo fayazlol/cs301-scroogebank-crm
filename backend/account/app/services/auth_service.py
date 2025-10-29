@@ -10,17 +10,57 @@ class TokenPayload:
     def __init__(self, payload: dict):
         self.sub: str = payload.get('sub')
         self.email: str = payload.get('email')
-        self.preferred_username: str = payload.get('preferred_username')
-        self.groups: List[str] = payload.get('cognito:groups', [])
+        username_candidates = [
+            payload.get('preferred_username'),
+            payload.get('cognito:username'),
+            payload.get('username'),
+            payload.get('sub'),
+        ]
+        self.preferred_username: Optional[str] = next((value for value in username_candidates if value), None)
+        raw_groups = payload.get('cognito:groups', [])
+        if isinstance(raw_groups, str):
+            raw_groups = [raw_groups]
+
+        cognito_roles = payload.get('cognito:roles', [])
+        if isinstance(cognito_roles, str):
+            cognito_roles = [cognito_roles]
+
+        preferred_role = payload.get('cognito:preferred_role')
+        extra_roles = [preferred_role] if preferred_role else []
+
+        self.groups: List[str] = [group for group in (raw_groups + extra_roles + cognito_roles) if group]
         self.token_use: str = payload.get('token_use')
     
     def has_role(self, role: UserRole) -> bool:
         """Check if user has specific role"""
-        return role.value in self.groups
+        normalized_role = role.value.lower()
+
+        for group in self.groups:
+            if self._group_matches_role(group, normalized_role):
+                return True
+
+        return False
     
     def has_any_role(self, roles: List[UserRole]) -> bool:
         """Check if user has any of the specified roles"""
-        return any(role.value in self.groups for role in roles)
+        return any(self.has_role(role) for role in roles)
+
+    @staticmethod
+    def _group_matches_role(group: str, normalized_role: str) -> bool:
+        if not group:
+            return False
+
+        value = group.lower()
+
+        for separator in ("/", ":"):
+            if separator in value:
+                value = value.rsplit(separator, 1)[-1]
+
+        if value == normalized_role:
+            return True
+
+        tokens = value.replace('-', ' ').replace('_', ' ').split()
+        return normalized_role in tokens
 
 class AuthService:
     """Authentication service - Singleton via dependency injection"""
@@ -52,8 +92,19 @@ class AuthService:
                 algorithms=["RS256"],
                 audience=self.settings.COGNITO_CLIENT_ID,
                 issuer=self.settings.token_issuer,
-                options={"verify_exp": True}
+                options={"verify_exp": True, "verify_aud": False}
             )
+
+            aud_claim = payload.get('aud')
+            client_id_claim = payload.get('client_id')
+
+            if aud_claim and aud_claim != self.settings.COGNITO_CLIENT_ID:
+                print("Token audience does not match configured client id")
+                return None
+
+            if not aud_claim and client_id_claim and client_id_claim != self.settings.COGNITO_CLIENT_ID:
+                print("Token client_id does not match configured client id")
+                return None
             
             return TokenPayload(payload)
             

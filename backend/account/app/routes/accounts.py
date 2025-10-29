@@ -1,9 +1,40 @@
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, current_app
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+import json
 from pydantic import ValidationError
-from app.models.account import AccountCreate, AccountUpdate
+from app.models.account import AccountCreate, AccountUpdate, AccountDB
 from app.services.account_service import AccountService
 from app.database.connection import get_db_session
 from app.api.decorators import require_admin, require_agent_or_admin
+
+
+def serialize_for_json(data):
+    if isinstance(data, Decimal):
+        return str(data)
+    if isinstance(data, (datetime, date)):
+        return data.isoformat()
+    if isinstance(data, Enum):
+        return data.value if hasattr(data, "value") else data.name
+    raise TypeError(f"Type {type(data)} not serializable")
+
+
+def account_to_response(account: AccountDB) -> dict:
+    if hasattr(account, "model_dump_json"):
+        return json.loads(account.model_dump_json())
+    if hasattr(account, "model_dump"):
+        raw_data = account.model_dump()
+        return json.loads(json.dumps(raw_data, default=serialize_for_json))
+    if hasattr(account, "json"):
+        return json.loads(account.json())  # Pydantic v1 fallback
+    if hasattr(account, "dict"):
+        raw_data = account.dict()
+    elif hasattr(account, "__dict__"):
+        raw_data = account.__dict__
+    else:
+        raw_data = account
+    return json.loads(json.dumps(raw_data, default=serialize_for_json))
 
 accounts_bp = Blueprint('accounts', __name__, url_prefix='/api/accounts')
 
@@ -21,13 +52,18 @@ def create_account():
         
         # Create account
         account = account_service.create_account(account_data, g.current_user)
+        session.commit()
         
-        return jsonify(account.dict()), 201
+        return jsonify(account_to_response(account)), 201
         
     except ValidationError as e:
         return jsonify({'error': 'Validation error', 'details': e.errors()}), 400
     except Exception as e:
+        current_app.logger.exception("Failed to create account")
+        session.rollback()
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/<account_id>', methods=['GET'])
 @require_agent_or_admin
@@ -42,10 +78,13 @@ def get_account_by_id(account_id):
         if not account:
             return jsonify({'error': 'Account not found'}), 404
         
-        return jsonify(account.dict()), 200
+        return jsonify(account_to_response(account)), 200
         
     except Exception as e:
+        current_app.logger.exception("Failed to fetch account by id")
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/client/<client_id>', methods=['GET'])
 @require_agent_or_admin
@@ -60,10 +99,13 @@ def get_account_by_client_id(client_id):
         if not account:
             return jsonify({'error': 'Account not found for this client'}), 404
         
-        return jsonify(account.dict()), 200
+        return jsonify(account_to_response(account)), 200
         
     except Exception as e:
+        current_app.logger.exception("Failed to fetch account by client id")
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/agent/my-accounts', methods=['GET'])
 @require_agent_or_admin
@@ -73,12 +115,19 @@ def get_my_accounts():
         session = get_db_session()
         account_service = AccountService(session)
         
-        accounts = account_service.get_accounts_by_agent(g.current_user.preferred_username)
+        preferred_username = getattr(g.current_user, 'preferred_username', None)
+        if not preferred_username:
+            return jsonify({'error': 'User identity is missing'}), 400
+
+        accounts = account_service.get_accounts_by_agent(preferred_username)
         
-        return jsonify([acc.dict() for acc in accounts]), 200
+        return jsonify([account_to_response(acc) for acc in accounts]), 200
         
     except Exception as e:
+        current_app.logger.exception("Failed to fetch agent accounts")
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/', methods=['GET'])
 @require_admin
@@ -99,10 +148,13 @@ def get_all_accounts():
         
         accounts = account_service.get_all_accounts(skip=skip, limit=limit)
         
-        return jsonify([acc.dict() for acc in accounts]), 200
+        return jsonify([account_to_response(acc) for acc in accounts]), 200
         
     except Exception as e:
+        current_app.logger.exception("Failed to fetch all accounts")
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/<account_id>', methods=['PUT'])
 @require_admin
@@ -120,12 +172,17 @@ def update_account(account_id):
         if not account:
             return jsonify({'error': 'Account not found'}), 404
         
-        return jsonify(account.dict()), 200
+        session.commit()
+        return jsonify(account_to_response(account)), 200
         
     except ValidationError as e:
         return jsonify({'error': 'Validation error', 'details': e.errors()}), 400
     except Exception as e:
+        current_app.logger.exception("Failed to update account")
+        session.rollback()
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
 
 @accounts_bp.route('/<account_id>', methods=['DELETE'])
 @require_admin
@@ -140,7 +197,12 @@ def delete_account(account_id):
         if not success:
             return jsonify({'error': 'Account not found'}), 404
         
+        session.commit()
         return '', 204
         
     except Exception as e:
+        current_app.logger.exception("Failed to delete account")
+        session.rollback()
         return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
