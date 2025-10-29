@@ -12,7 +12,7 @@ from typing import Optional
 
 app = Flask(__name__)
 app.secret_key = AuthConfig.SECRET_KEY
-CORS(app, origins=['http://localhost:3000'], supports_credentials=True)
+CORS(app, origins=['https://crm.itsag1t3.com'], supports_credentials=True)
 
 oauth = OAuth(app)
 oauth.register(**AuthConfig.get_oauth_config())
@@ -23,7 +23,6 @@ COOKIE_SECURE = os.getenv('AUTH_COOKIE_SECURE', 'false').lower() == 'true'
 COOKIE_DOMAIN: Optional[str] = os.getenv('AUTH_COOKIE_DOMAIN')
 COOKIE_SAMESITE = os.getenv('AUTH_COOKIE_SAMESITE', 'Lax')
 REFRESH_TOKEN_MAX_AGE = int(os.getenv('AUTH_REFRESH_TOKEN_MAX_AGE', 60 * 60 * 24 * 30))
-
 
 def set_cookie(response, name: str, value: str, max_age: Optional[int], http_only: bool = True):
     cookie_kwargs = {
@@ -144,16 +143,16 @@ def authorize():
         logger.info(f"User authenticated successfully: {user.email}")
         
         if user.role == 'admin':
-            redirect_url = 'http://localhost:3000/admin/dashboard'
+            redirect_url = 'https://crm.itsag1t3.com/'
         elif user.role == 'agent':
-            redirect_url = 'http://localhost:3000/agent/dashboard'
+            redirect_url = 'https://crm.itsag1t3.com/'
         else:
-            redirect_url = 'http://localhost:3000/'
+            redirect_url = 'https://crm.itsag1t3.com/'
 
         response = redirect(redirect_url)
         set_auth_cookies(response, token)
         return response
-        
+
     except Exception as e:
         logger.error(f"Error in authorize route: {str(e)}")
         import traceback

@@ -37,11 +37,10 @@ import {
 import {
   fetchAccountsForAgent as fetchAccountsForAgentApi,
   createAccount as createAccountApi,
-  updateAccount as updateAccountApi,
   deleteAccountById,
   type AccountModel,
 } from "@/lib/accounts-service"
-import { PlusCircle, Pencil, Trash2, Search as SearchIcon } from "lucide-react"
+import { PlusCircle, Trash2, Search as SearchIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface AccountManagementShellProps {
@@ -130,17 +129,11 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
-  const [editOpen, setEditOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null)
-  const [activeAccount, setActiveAccount] = useState<Account | null>(null)
   const [createForm, setCreateForm] = useState<AccountFormState>(initialFormState)
-  const [editForm, setEditForm] = useState<AccountFormState>(initialFormState)
   const [saving, setSaving] = useState(false)
   const agentKey = getAgentKey(user?.username, user?.email, user?.id)
-  const isBackendMode = Boolean(user)
   const fallbackNotifiedRef = useRef(false)
-  const canEditAccount = requiredRole === "admin" || !isBackendMode
-  const canDeleteAccount = requiredRole === "admin" || !isBackendMode
 // console.log(user)
   useEffect(() => {
     if (!agentKey) {
@@ -231,10 +224,6 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     setCreateForm((prev) => ({ ...prev, [field]: value }))
   }
 
-  const handleEditChange = (field: keyof AccountFormState, value: string) => {
-    setEditForm((prev) => ({ ...prev, [field]: value }))
-  }
-
   const handleCreateSubmit = async () => {
     if (!agentKey) return
     if (!createForm.clientId || !createForm.accountType || !createForm.initialDeposit || !createForm.branchId) {
@@ -290,80 +279,8 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     }
   }
 
-  const handleOpenEdit = (account: Account) => {
-    if (!canEditAccount) {
-      toast({
-        title: "Insufficient permissions",
-        description: "Only admins can edit accounts when using the live service.",
-        variant: "destructive",
-      })
-      return
-    }
-    setActiveAccount(account)
-    setEditForm({
-      clientId: account.clientId,
-      accountType: account.accountType,
-      accountStatus: account.accountStatus ?? "Pending",
-      openingDate: account.openingDate,
-      initialDeposit: account.initialDeposit.toString(),
-      currency: account.currency,
-      branchId: account.branchId,
-    })
-    setEditOpen(true)
-  }
-
-  const handleEditSubmit = async () => {
-    if (!activeAccount || !canEditAccount) return
-
-    const depositValue = Number(editForm.initialDeposit)
-    if (Number.isNaN(depositValue) || depositValue <= 0) {
-      toast({
-        title: "Invalid deposit",
-        description: "Initial deposit must be a positive amount.",
-        variant: "destructive",
-      })
-      return
-    }
-
-    setSaving(true)
-    try {
-      const updated = await updateAccountApi(activeAccount.accountId, {
-        accountType: editForm.accountType || undefined,
-        accountStatus: (editForm.accountStatus || "Pending") as AccountStatus,
-        branchId: editForm.branchId || undefined,
-      })
-
-      const updatedAccount = mapApiAccountToAccount(updated)
-
-      setAllAccounts((prev) => prev.map((item) => (item.accountId === updatedAccount.accountId ? updatedAccount : item)))
-      setEditOpen(false)
-      toast({
-        title: "Account updated",
-        description: `Account ${updatedAccount.accountId} was updated successfully.`,
-      })
-    } catch (error) {
-      console.error("Update account failed:", error)
-      toast({
-        title: "Failed to update account",
-        description: error instanceof Error ? error.message : "Unexpected error occurred.",
-        variant: "destructive",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return
-    if (!canDeleteAccount) {
-      toast({
-        title: "Insufficient permissions",
-        description: "Only admins can delete accounts when using the live service.",
-        variant: "destructive",
-      })
-      setDeleteTarget(null)
-      return
-    }
     setSaving(true)
     try {
       await deleteAccountById(deleteTarget.accountId)
@@ -471,19 +388,8 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
                                     <Button
                                       variant="ghost"
                                       size="sm"
-                                      className="cursor-pointer"
-                                      onClick={() => handleOpenEdit(account)}
-                                    //   disabled={!canEditAccount}
-                                    >
-                                      <Pencil className="h-4 w-4" />
-                                      <span className="sr-only">Edit account</span>
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
                                       className="cursor-pointer text-destructive hover:text-destructive"
                                       onClick={() => setDeleteTarget(account)}
-                                      disabled={!canDeleteAccount}
                                     >
                                       <Trash2 className="h-4 w-4" />
                                       <span className="sr-only">Delete account</span>
@@ -637,122 +543,6 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Edit Account</DialogTitle>
-            <DialogDescription>Update the account details below.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="editAccountType">Account Type *</Label>
-                <Select
-                  value={editForm.accountType}
-                  onValueChange={(value) => handleEditChange("accountType", value)}
-                >
-                  <SelectTrigger id="editAccountType">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ACCOUNT_TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {type}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="editAccountStatus">Status</Label>
-                <Select
-                  value={editForm.accountStatus}
-                  onValueChange={(value) => handleEditChange("accountStatus", value)}
-                >
-                  <SelectTrigger id="editAccountStatus">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ACCOUNT_STATUSES.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {status}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="editOpeningDate">Opening Date</Label>
-                <Input
-                  id="editOpeningDate"
-                  type="date"
-                  value={editForm.openingDate}
-                  onChange={(event) => handleEditChange("openingDate", event.target.value)}
-                  disabled={isBackendMode}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="editBranchId">Branch ID *</Label>
-                <Input
-                  id="editBranchId"
-                  value={editForm.branchId}
-                  onChange={(event) => handleEditChange("branchId", event.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="editInitialDeposit">Initial Deposit *</Label>
-                <Input
-                  id="editInitialDeposit"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={editForm.initialDeposit}
-                  onChange={(event) => handleEditChange("initialDeposit", event.target.value)}
-                  disabled={isBackendMode}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="editCurrency">Currency</Label>
-                <Select
-                  value={editForm.currency}
-                  onValueChange={(value) => handleEditChange("currency", value)}
-                  disabled={isBackendMode}
-                >
-                  <SelectTrigger id="editCurrency">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPORTED_CURRENCIES.map((currency) => (
-                      <SelectItem key={currency} value={currency}>
-                        {currency}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleEditSubmit}
-              disabled={saving}
-              className={cn("cursor-pointer", saving && "opacity-80")}
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -765,8 +555,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
             <AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              disabled={saving || !canDeleteAccount}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="text-bold text-black bg-red-500 hover:bg-red-600"
             >
               {saving ? "Deleting..." : "Delete"}
             </AlertDialogAction>

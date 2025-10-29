@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Trash2, Eye } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useAuth } from "@/components/auth/auth-provider"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,19 +25,12 @@ export function AccountList({ clientId }: { clientId: string }) {
   const [loading, setLoading] = useState(true)
   const [deleteAccountId, setDeleteAccountId] = useState<string | null>(null)
   const router = useRouter()
-  const { token } = useAuth()
 
   useEffect(() => {
     const fetchAccounts = async () => {
-      if (!token) {
-        setAccounts([])
-        setLoading(false)
-        return
-      }
-
       setLoading(true)
       try {
-        const data = await fetchAccountsForClient(clientId, token)
+        const data = await fetchAccountsForClient(clientId)
         setAccounts(data)
       } catch (error) {
         console.error("Failed to fetch accounts:", error)
@@ -52,15 +44,12 @@ export function AccountList({ clientId }: { clientId: string }) {
       console.error("Unexpected error fetching accounts:", error)
       setLoading(false)
     })
-  }, [clientId, token])
+  }, [clientId])
 
   const handleDelete = async (accountId: string) => {
     try {
-      if (!token) {
-        throw new Error("Missing authentication token")
-      }
-      await deleteAccountById(accountId, token)
-      const updated = await fetchAccountsForClient(clientId, token)
+      await deleteAccountById(accountId)
+      const updated = await fetchAccountsForClient(clientId)
       setAccounts(updated)
     } catch (error) {
       console.error("Failed to delete account:", error)
