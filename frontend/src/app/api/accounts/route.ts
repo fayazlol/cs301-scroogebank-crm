@@ -1,55 +1,54 @@
-import { type NextRequest, NextResponse } from "next/server"
-
-// Mock account storage
-const ACCOUNTS = [
-  {
-    id: "A001",
-    clientId: "C001",
-    accountType: "Savings",
-    accountStatus: "Active",
-    openingDate: "2024-01-15",
-    initialDeposit: 5000,
-    currency: "SGD",
-    branchId: "SG-001",
-  },
-  {
-    id: "A002",
-    clientId: "C001",
-    accountType: "Checking",
-    accountStatus: "Active",
-    openingDate: "2024-02-20",
-    initialDeposit: 2000,
-    currency: "SGD",
-    branchId: "SG-001",
-  },
-]
+import { NextRequest, NextResponse } from "next/server"
+import {
+  ACCOUNTS_API_BASE_URL,
+  extractAccessToken,
+  handleProxyError,
+  proxyResponse,
+  unauthorizedResponse,
+} from "./_utils"
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const clientId = searchParams.get("clientId")
+  const token = extractAccessToken(request)
+  if (!token) {
+    return unauthorizedResponse()
+  }
 
-  const filteredAccounts = clientId ? ACCOUNTS.filter((a) => a.clientId === clientId) : ACCOUNTS
+  try {
+    const backendUrl = `${ACCOUNTS_API_BASE_URL}/api/accounts${request.nextUrl.search}`
+    const backendResponse = await fetch(backendUrl, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    })
 
-  return NextResponse.json(filteredAccounts)
+    return await proxyResponse(backendResponse)
+  } catch (error) {
+    return handleProxyError(error)
+  }
 }
 
 export async function POST(request: NextRequest) {
+  const token = extractAccessToken(request)
+  if (!token) {
+    return unauthorizedResponse()
+  }
+
   try {
-    const data = await request.json()
+    const payload = await request.json()
+    const backendResponse = await fetch(`${ACCOUNTS_API_BASE_URL}/api/accounts/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    })
 
-    const accountId = `A${String(ACCOUNTS.length + 1).padStart(3, "0")}`
-
-    const newAccount = {
-      id: accountId,
-      ...data,
-      openingDate: new Date().toISOString().split("T")[0],
-    }
-
-    ACCOUNTS.push(newAccount)
-
-    return NextResponse.json(newAccount, { status: 201 })
+    return await proxyResponse(backendResponse)
   } catch (error) {
-    console.error("Create account error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return handleProxyError(error)
   }
 }

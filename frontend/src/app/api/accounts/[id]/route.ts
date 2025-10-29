@@ -1,42 +1,60 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
+import {
+  ACCOUNTS_API_BASE_URL,
+  extractAccessToken,
+  handleProxyError,
+  proxyResponse,
+  unauthorizedResponse,
+} from "../_utils"
 
-// Mock account storage
-let ACCOUNTS = [
-  {
-    id: "A001",
-    clientId: "C001",
-    accountType: "Savings",
-    accountStatus: "Active",
-    openingDate: "2024-01-15",
-    initialDeposit: 5000,
-    currency: "SGD",
-    branchId: "SG-001",
-  },
-  {
-    id: "A002",
-    clientId: "C001",
-    accountType: "Checking",
-    accountStatus: "Active",
-    openingDate: "2024-02-20",
-    initialDeposit: 2000,
-    currency: "SGD",
-    branchId: "SG-001",
-  },
-]
+async function forwardToBackend(
+  request: NextRequest,
+  id: string,
+  init: RequestInit,
+): Promise<NextResponse> {
+  const token = extractAccessToken(request)
+  if (!token) {
+    return unauthorizedResponse()
+  }
+
+  try {
+    const backendResponse = await fetch(`${ACCOUNTS_API_BASE_URL}/api/accounts/${id}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(init.headers ?? {}),
+      },
+      cache: "no-store",
+    })
+
+    return await proxyResponse(backendResponse)
+  } catch (error) {
+    return handleProxyError(error)
+  }
+}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const account = ACCOUNTS.find((a) => a.id === id)
+  return forwardToBackend(request, id, { method: "GET" })
+}
 
-  if (!account) {
-    return NextResponse.json({ error: "Account not found" }, { status: 404 })
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  try {
+    const payload = await request.json()
+    return forwardToBackend(request, id, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    })
+  } catch (error) {
+    return handleProxyError(error)
   }
-
-  return NextResponse.json(account)
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  ACCOUNTS = ACCOUNTS.filter((a) => a.id !== id)
-  return NextResponse.json({ success: true })
+  return forwardToBackend(request, id, { method: "DELETE" })
 }

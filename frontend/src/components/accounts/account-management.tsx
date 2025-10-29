@@ -26,12 +26,9 @@ import {
   ACCOUNT_STATUSES,
   ACCOUNT_TYPES,
   SUPPORTED_CURRENCIES,
-  createAccount as createMockAccount,
-  deleteAccount as deleteMockAccount,
   getAccountsForAgent as getMockAccountsForAgent,
   getClientDisplayName,
   getClientsForAgent,
-  updateAccount as updateMockAccount,
   type Account,
   type AccountStatus,
   type AccountType,
@@ -126,7 +123,7 @@ function mapApiAccountToAccount(account: AccountModel): Account {
 }
 
 export function AccountManagementShell({ requiredRole, title, description }: AccountManagementShellProps) {
-  const { user, token } = useAuth()
+  const { user } = useAuth()
   const { toast } = useToast()
   const [allAccounts, setAllAccounts] = useState<Account[]>([])
   const [clients, setClients] = useState<Client[]>([])
@@ -140,7 +137,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   const [editForm, setEditForm] = useState<AccountFormState>(initialFormState)
   const [saving, setSaving] = useState(false)
   const agentKey = getAgentKey(user?.username, user?.email, user?.id)
-  const isBackendMode = Boolean(token)
+  const isBackendMode = Boolean(user)
   const fallbackNotifiedRef = useRef(false)
   const canEditAccount = requiredRole === "admin" || !isBackendMode
   const canDeleteAccount = requiredRole === "admin" || !isBackendMode
@@ -158,25 +155,20 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
       try {
         let accountResults: Account[] = []
 
-        if (token) {
-          try {
-            const apiAccounts = await fetchAccountsForAgentApi(token)
-            accountResults = apiAccounts.map(mapApiAccountToAccount)
-            fallbackNotifiedRef.current = false
-          } catch (apiError) {
-            console.error("Failed to load accounts from service:", apiError)
-            if (!fallbackNotifiedRef.current) {
-              toast({
-                title: "Unable to reach accounts service",
-                description: "Showing mock data instead.",
-                variant: "destructive",
-              })
-              fallbackNotifiedRef.current = true
-            }
-            accountResults = await getMockAccountsForAgent(agentKey)
-          }
-        } else {
+        try {
+          const apiAccounts = await fetchAccountsForAgentApi()
+          accountResults = apiAccounts.map(mapApiAccountToAccount)
           fallbackNotifiedRef.current = false
+        } catch (apiError) {
+          console.error("Failed to load accounts from service:", apiError)
+          if (!fallbackNotifiedRef.current) {
+            toast({
+              title: "Unable to reach accounts service",
+              description: "Showing mock data instead.",
+              variant: "destructive",
+            })
+            fallbackNotifiedRef.current = true
+          }
           accountResults = await getMockAccountsForAgent(agentKey)
         }
 
@@ -197,7 +189,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     }
 
     loadData()
-  }, [agentKey, token, toast])
+  }, [agentKey, toast])
 
   const clientNameMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -266,38 +258,19 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
 
     setSaving(true)
     try {
-      let createdAccountId: string | undefined
-      if (token) {
-        const created = await createAccountApi(
-          {
-            clientId: createForm.clientId,
-            accountType: createForm.accountType as AccountType,
-            accountStatus: (createForm.accountStatus || "Pending") as AccountStatus,
-            openingDate: createForm.openingDate || undefined,
-            initialDeposit: depositValue,
-            currency: createForm.currency,
-            branchId: createForm.branchId,
-          },
-          token,
-        )
+      const created = await createAccountApi({
+        clientId: createForm.clientId,
+        accountType: createForm.accountType as AccountType,
+        accountStatus: (createForm.accountStatus || "Pending") as AccountStatus,
+        openingDate: createForm.openingDate || undefined,
+        initialDeposit: depositValue,
+        currency: createForm.currency,
+        branchId: createForm.branchId,
+      })
 
-        setAllAccounts((prev) => [...prev, mapApiAccountToAccount(created)])
-        createdAccountId = created.accountId
-      } else {
-        const created = await createMockAccount({
-          agentUsername: agentKey,
-          clientId: createForm.clientId,
-          accountType: createForm.accountType as AccountType,
-          accountStatus: (createForm.accountStatus || "Pending") as AccountStatus,
-          openingDate: createForm.openingDate || undefined,
-          initialDeposit: depositValue,
-          currency: createForm.currency,
-          branchId: createForm.branchId,
-        })
-
-        setAllAccounts((prev) => [...prev, created])
-        createdAccountId = created.accountId
-      }
+      const createdAccount = mapApiAccountToAccount(created)
+      setAllAccounts((prev) => [...prev, createdAccount])
+      const createdAccountId = createdAccount.accountId
       setCreateOpen(false)
       toast({
         title: "Account created",
@@ -354,32 +327,13 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
 
     setSaving(true)
     try {
-      let updatedAccount: Account
+      const updated = await updateAccountApi(activeAccount.accountId, {
+        accountType: editForm.accountType || undefined,
+        accountStatus: (editForm.accountStatus || "Pending") as AccountStatus,
+        branchId: editForm.branchId || undefined,
+      })
 
-      if (token) {
-        const updated = await updateAccountApi(
-          activeAccount.accountId,
-          {
-            accountType: editForm.accountType || undefined,
-            accountStatus: (editForm.accountStatus || "Pending") as AccountStatus,
-            branchId: editForm.branchId || undefined,
-          },
-          token,
-        )
-
-        updatedAccount = mapApiAccountToAccount(updated)
-      } else {
-        const updated = await updateMockAccount(activeAccount.accountId, {
-          accountType: editForm.accountType as AccountType,
-          accountStatus: (editForm.accountStatus || "Pending") as AccountStatus,
-          openingDate: editForm.openingDate || undefined,
-          initialDeposit: depositValue,
-          currency: editForm.currency,
-          branchId: editForm.branchId,
-        })
-
-        updatedAccount = updated
-      }
+      const updatedAccount = mapApiAccountToAccount(updated)
 
       setAllAccounts((prev) => prev.map((item) => (item.accountId === updatedAccount.accountId ? updatedAccount : item)))
       setEditOpen(false)
@@ -412,11 +366,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     }
     setSaving(true)
     try {
-      if (token) {
-        await deleteAccountById(deleteTarget.accountId, token)
-      } else {
-        await deleteMockAccount(deleteTarget.accountId)
-      }
+      await deleteAccountById(deleteTarget.accountId)
       setAllAccounts((prev) => prev.filter((item) => item.accountId !== deleteTarget.accountId))
       toast({
         title: "Account deleted",
@@ -523,7 +473,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
                                       size="sm"
                                       className="cursor-pointer"
                                       onClick={() => handleOpenEdit(account)}
-                                      disabled={!canEditAccount}
+                                    //   disabled={!canEditAccount}
                                     >
                                       <Pencil className="h-4 w-4" />
                                       <span className="sr-only">Edit account</span>

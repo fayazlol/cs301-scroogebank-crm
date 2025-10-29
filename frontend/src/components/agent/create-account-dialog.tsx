@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
-import { useAuth } from "@/components/auth/auth-provider"
 import { createAccount as createAccountApi } from "@/lib/accounts-service"
 
 interface CreateAccountDialogProps {
@@ -30,7 +29,6 @@ export function CreateAccountDialog({ open, onOpenChange, clientId, onSuccess }:
   })
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const { token } = useAuth()
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -42,10 +40,6 @@ export function CreateAccountDialog({ open, onOpenChange, clientId, onSuccess }:
     setLoading(true)
 
     try {
-      if (!token) {
-        throw new Error("You must be signed in to create accounts.")
-      }
-
       if (!formData.accountType) {
         throw new Error("Please select an account type.")
       }
@@ -68,7 +62,6 @@ export function CreateAccountDialog({ open, onOpenChange, clientId, onSuccess }:
           currency: formData.currency,
           branchId: formData.branchId,
         },
-        token,
       )
 
       // Reset form

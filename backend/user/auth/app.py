@@ -48,7 +48,7 @@ def set_auth_cookies(response, token: dict):
 
     if access_token:
         set_cookie(response, 'cognito_access_token', access_token, expires_in)
-        set_cookie(response, 'cognito_access_token_client', access_token, expires_in, http_only=False)
+        set_cookie(response, 'cognito_access_token_client', access_token, expires_in, http_only=True)
 
     if id_token:
         set_cookie(response, 'cognito_id_token', id_token, expires_in)

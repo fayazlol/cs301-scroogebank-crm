@@ -1,6 +1,4 @@
-import type { FrontendUser } from './auth'
-
-const ACCOUNTS_API_BASE_URL = process.env.NEXT_PUBLIC_ACCOUNTS_API_URL ?? 'http://localhost:8000'
+const ACCOUNTS_API_BASE_URL = '/api/accounts'
 
 export interface AccountApiModel {
   account_id: string
@@ -45,12 +43,6 @@ export interface UpdateAccountRequest {
   branchId?: string
 }
 
-function requireToken(token: string | null | undefined): asserts token is string {
-  if (!token) {
-    throw new Error('Missing authentication token for account service call')
-  }
-}
-
 function normalizeAccount(apiModel: AccountApiModel): AccountModel {
   return {
     accountId: apiModel.account_id,
@@ -67,14 +59,14 @@ function normalizeAccount(apiModel: AccountApiModel): AccountModel {
   }
 }
 
-async function request<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${ACCOUNTS_API_BASE_URL}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
       ...(init?.headers ?? {}),
     },
+    cache: 'no-store',
   })
 
   if (!response.ok) {
@@ -90,27 +82,23 @@ async function request<T>(path: string, token: string, init?: RequestInit): Prom
   return response.json() as Promise<T>
 }
 
-export async function fetchAccountsForAgent(token: string): Promise<AccountModel[]> {
-  requireToken(token)
-  const data = await request<AccountApiModel[]>('/api/accounts/agent/my-accounts', token)
+export async function fetchAccountsForAgent(): Promise<AccountModel[]> {
+  const data = await request<AccountApiModel[]>('/agent/my-accounts')
   return data.map(normalizeAccount)
 }
 
-export async function fetchAccountsForClient(clientId: string, token: string): Promise<AccountModel[]> {
-  requireToken(token)
+export async function fetchAccountsForClient(clientId: string): Promise<AccountModel[]> {
   // Currently the backend exposes a "get by client" endpoint that returns a single record.
   // Until the API supports returning a list, fetch all agent accounts and filter client side.
-  const accounts = await fetchAccountsForAgent(token)
+  const accounts = await fetchAccountsForAgent()
   return accounts.filter((account) => account.clientId === clientId)
 }
 
-export async function deleteAccountById(accountId: string, token: string): Promise<void> {
-  requireToken(token)
-  await request<void>(`/api/accounts/${accountId}`, token, { method: 'DELETE' })
+export async function deleteAccountById(accountId: string): Promise<void> {
+  await request<void>(`/${accountId}`, { method: 'DELETE' })
 }
 
-export async function createAccount(payload: CreateAccountRequest, token: string): Promise<AccountModel> {
-  requireToken(token)
+export async function createAccount(payload: CreateAccountRequest): Promise<AccountModel> {
   const initialDepositRounded = Math.round(payload.initialDeposit * 100) / 100
   const body = {
     client_id: payload.clientId,
@@ -122,7 +110,7 @@ export async function createAccount(payload: CreateAccountRequest, token: string
     branch_id: payload.branchId,
   }
 
-  const data = await request<AccountApiModel>('/api/accounts/', token, {
+  const data = await request<AccountApiModel>('/', {
     method: 'POST',
     body: JSON.stringify(body),
   })
@@ -130,8 +118,7 @@ export async function createAccount(payload: CreateAccountRequest, token: string
   return normalizeAccount(data)
 }
 
-export async function updateAccount(accountId: string, payload: UpdateAccountRequest, token: string): Promise<AccountModel> {
-  requireToken(token)
+export async function updateAccount(accountId: string, payload: UpdateAccountRequest): Promise<AccountModel> {
   const body: Record<string, unknown> = {}
 
   if (payload.accountType) {
@@ -144,7 +131,7 @@ export async function updateAccount(accountId: string, payload: UpdateAccountReq
     body.branch_id = payload.branchId
   }
 
-  const data = await request<AccountApiModel>(`/api/accounts/${accountId}`, token, {
+  const data = await request<AccountApiModel>(`/${accountId}`, {
     method: 'PUT',
     body: JSON.stringify(body),
   })
