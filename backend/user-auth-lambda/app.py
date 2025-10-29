@@ -44,6 +44,8 @@ def set_auth_cookies(response, token: dict):
     refresh_token = token.get('refresh_token')
     expires_in = token.get('expires_in')
     expires_at = token.get('expires_at')
+    # userinfo may be present inside the token payload
+    userinfo = token.get('userinfo') or {}
 
     if access_token:
         set_cookie(response, 'cognito_access_token', access_token, expires_in)
@@ -58,6 +60,27 @@ def set_auth_cookies(response, token: dict):
     if expires_at:
         set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
 
+    # set convenient user info cookies for username, role(s) and email
+    # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
+    # username
+    username = userinfo.get('cognito:username') or userinfo.get('username')
+    if username:
+        set_cookie(response, 'username', username, expires_in, http_only=False)
+
+    # roles/groups - store as a comma-separated string if present
+    groups = userinfo.get('cognito:groups') or userinfo.get('cognito:roles')
+    if groups:
+        if isinstance(groups, (list, tuple)):
+            role_value = ','.join(groups)
+        else:
+            role_value = str(groups)
+        set_cookie(response, 'role', role_value, expires_in, http_only=False)
+
+    # email
+    email = userinfo.get('email')
+    if email:
+        set_cookie(response, 'email', email, expires_in, http_only=False)
+
 
 def clear_auth_cookies(response):
     cookie_kwargs = {'path': '/'}
@@ -70,9 +93,15 @@ def clear_auth_cookies(response):
         'cognito_id_token',
         'cognito_refresh_token',
         'cognito_access_expires_at',
+        # also clear the user info cookies we set
+        'username',
+        'role',
+        'email',
     ]:
         response.delete_cookie(name, **cookie_kwargs)
 
+
+        
 @app.route('/')
 ##Not in use anymore, used for initial testing before frontend integration
 def index():
