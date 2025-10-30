@@ -1,4 +1,30 @@
 # -----------------------------------------------------------------------------
+# CLOUDFRONT FUNCTION FOR SPA ROUTING
+# Appends /index.html to directory paths for proper SPA routing
+# -----------------------------------------------------------------------------
+resource "aws_cloudfront_function" "spa_rewrite" {
+  name    = "${var.project_name}-spa-rewrite-${var.environment}"
+  runtime = "cloudfront-js-1.0"
+  comment = "Rewrite requests to support SPA routing with trailing slashes"
+  publish = true
+  code    = <<-EOT
+function handler(event) {
+    var request = event.request;
+    var uri = request.uri;
+    
+    if (uri.endsWith('/')) {
+        request.uri += 'index.html';
+    }
+    else if (!uri.includes('.')) {
+        request.uri += '/index.html';
+    }
+    
+    return request;
+}
+EOT
+}
+
+# -----------------------------------------------------------------------------
 # ORIGIN ACCESS CONTROL (OAC)
 # Allows CloudFront to securely access private S3 bucket
 # -----------------------------------------------------------------------------
@@ -43,6 +69,12 @@ resource "aws_cloudfront_distribution" "main" {
 
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
+    
+    # Attach CloudFront Function for SPA routing
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa_rewrite.arn
+    }
     
     forwarded_values {
       query_string = false
@@ -167,4 +199,5 @@ resource "aws_cloudfront_distribution" "main" {
       restriction_type = "none"
     }
   }
+
 }
