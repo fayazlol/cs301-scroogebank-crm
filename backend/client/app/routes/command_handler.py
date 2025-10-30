@@ -1,0 +1,185 @@
+"""
+Command Pattern for Route Handlers.
+Eliminates repetitive session management and error handling code.
+
+Follows Command Pattern and Template Method Pattern:
+- Each route becomes a command
+- Common transaction handling in base class
+- Routes focus on business logic only
+"""
+from abc import ABC, abstractmethod
+from typing import Any, Optional, Dict
+from flask import request, jsonify
+from sqlalchemy.orm import Session
+from app.database.connection import get_db_session
+from app.services import ClientService
+from app.exceptions.client_exceptions import ClientNotFoundError
+
+
+class RouteCommand(ABC):
+    """
+    Abstract base command for route handlers.
+    
+    Template Method Pattern:
+    - Defines algorithm structure (session management, error handling)
+    - Subclasses implement business logic
+    """
+    
+    def __init__(self):
+        self.session: Optional[Session] = None
+        self.service: Optional[ClientService] = None
+    
+    def execute(self) -> tuple[Any, int]:
+        """
+        Template method that handles common concerns.
+        
+        Returns:
+            tuple: (response_data, status_code)
+        """
+        self.session = get_db_session()
+        self.service = ClientService(self.session)
+        
+        try:
+            # Execute business logic (implemented by subclasses)
+            result = self._execute_business_logic()
+            self.session.commit()
+            return result
+        except Exception as e:
+            self.session.rollback()
+            return self._handle_error(e)
+        finally:
+            self.session.close()
+    
+    @abstractmethod
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        """
+        Execute the specific business logic for this route.
+        
+        Returns:
+            tuple: (response_data, status_code)
+        """
+        pass
+    
+    def _handle_error(self, error: Exception) -> tuple[Dict[str, str], int]:
+        """
+        Handle errors with appropriate HTTP status codes.
+        
+        Args:
+            error: Exception that occurred
+            
+        Returns:
+            tuple: (error_response, status_code)
+        """
+        if isinstance(error, ClientNotFoundError):
+            return {'error': str(error)}, 404
+        elif isinstance(error, ValueError):
+            return {'error': str(error)}, 400
+        else:
+            return {'error': 'Internal server error'}, 500
+
+
+class CreateClientCommand(RouteCommand):
+    """Command for creating a client"""
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        from app.models.client import ClientCreate
+        from pydantic import ValidationError
+        
+        try:
+            payload = request.get_json() or {}
+            client_data = ClientCreate(
+                agent_id=request.claims['sub'],
+                first_name=payload.get('first_name'),
+                last_name=payload.get('last_name'),
+                date_of_birth=payload.get('date_of_birth'),
+                gender=payload.get('gender'),
+                email=payload.get('email'),
+                phone=payload.get('phone'),
+                address=payload.get('address'),
+                city=payload.get('city'),
+                state=payload.get('state'),
+                country=payload.get('country'),
+                postal_code=payload.get('postal_code')
+            )
+            
+            client = self.service.create_client(client_data)
+            return client.model_dump(), 201
+            
+        except ValidationError as e:
+            return {'error': 'Validation error', 'details': e.errors()}, 400
+
+
+class GetClientCommand(RouteCommand):
+    """Command for getting a client by ID"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        client = self.service.get_client_by_id(self.client_id)
+        if not client:
+            return {'error': 'Client not found'}, 404
+        return client.model_dump(), 200
+
+
+class GetAgentClientsCommand(RouteCommand):
+    """Command for getting all clients by agent"""
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        clients = self.service.get_clients_by_agent(request.claims['sub'])
+        return [c.model_dump() for c in clients], 200
+
+
+class UpdateClientCommand(RouteCommand):
+    """Command for updating a client"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        from app.models.client import ClientUpdate
+        from pydantic import ValidationError
+        
+        try:
+            payload = request.get_json() or {}
+            update_data = ClientUpdate(**payload)
+            client = self.service.update_client(self.client_id, update_data)
+            
+            if not client:
+                return {'error': 'Client not found'}, 404
+            return client.model_dump(), 200
+            
+        except ValidationError as e:
+            return {'error': 'Validation error', 'details': e.errors()}, 400
+
+
+class VerifyClientCommand(RouteCommand):
+    """Command for verifying client identity"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        verification_data = request.get_json() or {}
+        client = self.service.verify_client_identity(self.client_id, verification_data)
+        
+        if not client:
+            return {'error': 'Client not found'}, 404
+        return client.model_dump(), 200
+
+
+class DeleteClientCommand(RouteCommand):
+    """Command for deleting a client"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        success = self.service.delete_client(self.client_id)
+        if not success:
+            return {'error': 'Client not found'}, 404
+        return '', 204
