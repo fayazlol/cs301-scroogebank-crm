@@ -14,13 +14,16 @@ def create_app():
     app.config['DEBUG'] = settings.DEBUG
     
     # Enable CORS
+    # For local development, allow requests from the frontend dev server and
+    # support credentials so cookies can be used for authentication.
+    # In production, replace the origin with your deployed frontend domain.
     CORS(app, resources={
         r"/*": {
-            "origins": "*",  # Configure appropriately for production
+            "origins": ["http://localhost:3000"],  # update for prod
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization"]
         }
-    })
+    }, supports_credentials=True)
     
     # Initialize database
     db_connection.initialize()

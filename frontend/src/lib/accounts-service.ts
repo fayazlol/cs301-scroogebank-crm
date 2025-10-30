@@ -58,7 +58,9 @@ function normalizeAccount(apiModel: AccountApiModel): AccountModel {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${ACCOUNTS_API_BASE_URL}${path}`, {
-    ...init,
+      ...init,
+      // Ensure cookies (HttpOnly auth cookies) are sent with requests
+      credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),
