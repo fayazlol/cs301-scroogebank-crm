@@ -110,6 +110,18 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
   })
 }
 
+# Attach additional IAM policies (e.g., SES, SQS)
+resource "aws_iam_role_policy_attachment" "additional_policies" {
+  for_each   = toset(var.additional_task_policy_arns)
+  role       = aws_iam_role.ecs_task_role.name
+  policy_arn = each.value
+}
+
+# # Use the LabRole for simplified permissions (if available)
+# data "aws_iam_role" "lab_role" {
+#   name = "LabRole"
+# }
+
 # # Use the LabRole for simplified permissions (if available)
 # data "aws_iam_role" "lab_role" {
 #   name = "LabRole"

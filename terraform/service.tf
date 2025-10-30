@@ -5,10 +5,10 @@
 # ------------------------------------------------------------------------------
 
 
-# A single, shared ECS cluster to host all our microservices.
-resource "aws_ecs_cluster" "main" {
-  name = "${var.project_name}-cluster-${var.environment}"
-}
+# # A single, shared ECS cluster to host all our microservices.
+# resource "aws_ecs_cluster" "main" {
+#   name = "${var.project_name}-cluster-${var.environment}"
+# }
 
 # module "ecs_services" {
 #   source   = "./modules/ecs"
@@ -51,19 +51,19 @@ resource "aws_ecs_cluster" "main" {
 # ------------------------------------------------------------------------------
 # SFTP SERVER FOR TRANSACTION FILES
 # ------------------------------------------------------------------------------
-module "sftp_server" {
-  source = "./modules/sftp"
+# module "sftp_server" {
+#   source = "./modules/sftp"
 
-  project_name         = var.project_name
-  environment          = var.environment
-  vpc_id               = module.network.vpc_id
-  private_subnet_ids   = module.network.private_subnet_ids
-  instance_type        = "t3.micro"
-  sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
+#   project_name         = var.project_name
+#   environment          = var.environment
+#   vpc_id               = module.network.vpc_id
+#   private_subnet_ids   = module.network.private_subnet_ids
+#   instance_type        = "t2.micro"
+#   sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
   
-  # Allow access from VPC and Lambda security group
-  allowed_cidr_blocks  = [module.network.vpc_cidr]
-}
+#   # Allow access from VPC and Lambda security group
+#   allowed_cidr_blocks  = [module.network.vpc_cidr]
+# }
 
 # # ------------------------------------------------------------------------------
 # # SECRETS MANAGER SECRET FOR SFTP CREDENTIALS

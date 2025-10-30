@@ -157,6 +157,56 @@ module "cognito" {
 }
 
 # ------------------------------------------------------------------------------
+# EMAIL SERVICE (SES)
+# Amazon Simple Email Service for sending verification emails
+# ------------------------------------------------------------------------------
+module "ses" {
+  source = "./modules/ses"
+
+  project_name          = var.project_name
+  environment           = var.environment
+  domain_name           = var.domain_name
+  from_email            = "noreply@${var.domain_name}"
+  route53_zone_id       = aws_route53_zone.main.zone_id
+  create_configuration_set = true
+
+  tags = {
+    Service = "Email"
+  }
+}
+
+# ------------------------------------------------------------------------------
+# EMAIL QUEUE (SQS)
+# Queue for decoupled email sending pattern
+# ------------------------------------------------------------------------------
+module "email_queue" {
+  source = "./modules/sqs"
+
+  project_name = var.project_name
+  environment  = var.environment
+  queue_name   = "${var.project_name}-email-queue-${var.environment}"
+
+  # Queue configuration for email sending
+  visibility_timeout_seconds = 300   # 5 minutes (Lambda timeout + buffer)
+  message_retention_seconds  = 345600 # 4 days
+  receive_wait_time_seconds  = 10    # Long polling enabled
+  max_message_size           = 262144 # 256 KB
+
+  # Dead letter queue for failed email sends
+  enable_dlq                    = true
+  max_receive_count             = 3
+  dlq_message_retention_seconds = 1209600 # 14 days
+
+  enable_encryption = true
+
+  create_queue_policy = true
+  allowed_sender_arns = [
+    # module.ecs_services["client"].task_role_arn,
+    # module.ecs_services["account"].task_role_arn,
+  ]
+}
+
+# ------------------------------------------------------------------------------
 # SHARED S3 BUCKETS (for Application Content)
 # ------------------------------------------------------------------------------
 module "s3" {

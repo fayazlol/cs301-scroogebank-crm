@@ -154,3 +154,10 @@ variable "dynamodb_table_arns" {
   type        = list(string)
   default     = []
 }
+
+# Additional IAM policies
+variable "additional_iam_policy_arns" {
+  description = "List of additional IAM policy ARNs to attach to the Lambda execution role"
+  type        = list(string)
+  default     = []
+}

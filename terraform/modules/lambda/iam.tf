@@ -122,3 +122,13 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
     )
   })
 }
+
+# -----------------------------------------------------------------------------
+# ATTACH ADDITIONAL IAM POLICIES
+# Allows attaching pre-created policies like SES, S3, etc.
+# -----------------------------------------------------------------------------
+resource "aws_iam_role_policy_attachment" "additional_policies" {
+  count      = length(var.additional_iam_policy_arns)
+  role       = aws_iam_role.lambda_execution_role.name
+  policy_arn = var.additional_iam_policy_arns[count.index]
+}
