@@ -1,4 +1,7 @@
-const ACCOUNTS_API_BASE_URL = '/api/accounts'
+// Use a client-visible env var when available so the frontend can talk directly
+// to the backend in development (when Next API routes are disabled). Fall
+// back to the Next API proxy path for default behavior.
+const ACCOUNTS_API_BASE_URL = (process.env.NEXT_PUBLIC_ACCOUNTS_API_URL as string) ?? '/api/accounts'
 
 export interface AccountApiModel {
   account_id: string
@@ -64,6 +67,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
+    const contentType = (response.headers.get('content-type') || '').toLowerCase()
+    // If the server returned HTML (Next dev 404 page, etc.) give a clearer error
+    if (contentType.includes('text/html')) {
+      const html = await response.text()
+      // Keep message short but helpful — include first chunk of HTML for debugging
+      throw new Error(
+        `Unexpected HTML response from accounts API (status ${response.status}). ` +
+          `This often means the API route is missing or ACCOUNTS_API_BASE_URL is wrong. ` +
+          `Preview: ${html.slice(0, 240)}`,
+      )
+    }
+
     const message = await response.text()
     throw new Error(message || `Accounts service request failed with status ${response.status}`)
   }
