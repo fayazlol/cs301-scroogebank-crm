@@ -18,11 +18,11 @@ class AccountService:
         )
     
     def get_account_by_id(self, account_id: str) -> Optional[AccountDB]:
-        """Get account by ID"""
+        """Get account by ID NOT IN USE"""
         return self.repository.get_by_id(account_id)
     
     def get_account_by_client_id(self, client_id: str) -> Optional[AccountDB]:
-        """Get account by client ID"""
+        """Get account by client ID NOT IN USE"""
         return self.repository.get_by_client_id(client_id)
     
     def get_accounts_by_agent(self, preferred_username: str) -> List[AccountDB]:
@@ -30,7 +30,7 @@ class AccountService:
         return self.repository.get_by_agent(preferred_username)
     
     def get_all_accounts(self, skip: int = 0, limit: int = 100) -> List[AccountDB]:
-        """Get all accounts (admin only)"""
+        """Get all accounts (admin only) NOT IN USE"""
         return self.repository.get_all(skip=skip, limit=limit)
     
     def delete_account(self, account_id: str) -> bool:

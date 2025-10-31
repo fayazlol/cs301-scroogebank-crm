@@ -13,27 +13,14 @@ def health_check():
     }), 200
 
 @health_bp.route('/auth/validate-jwt', methods=['POST'])
+@require_auth
 def validate_jwt():
-    """Validate JWT token"""
-    auth_header = request.headers.get('Authorization')
-    
-    if not auth_header or not auth_header.startswith('Bearer '):
-        return jsonify({
-            'valid': False,
-            'message': 'Missing or invalid Authorization header'
-        }), 400
-    
-    token = auth_header[7:]
-    
-    auth_service = get_auth_service()
-    token_payload = auth_service.validate_jwt(token)
-    
-    if not token_payload:
-        return jsonify({
-            'valid': False,
-            'message': 'Invalid or expired token'
-        }), 200
-    
+    """Validate JWT token using the standard auth decorator.
+    """
+    from flask import g
+
+    token_payload = g.current_user
+
     return jsonify({
         'valid': True,
         'user': {

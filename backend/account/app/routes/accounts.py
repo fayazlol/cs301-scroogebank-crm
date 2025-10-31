@@ -68,7 +68,7 @@ def create_account():
 @accounts_bp.route('/<account_id>', methods=['GET'])
 @require_agent_or_admin
 def get_account_by_id(account_id):
-    """Get account by ID (Agent or Admin)"""
+    """Get account by ID (Agent or Admin) NOT IN USE"""
     try:
         session = get_db_session()
         account_service = AccountService(session)
@@ -89,7 +89,7 @@ def get_account_by_id(account_id):
 @accounts_bp.route('/client/<client_id>', methods=['GET'])
 @require_agent_or_admin
 def get_account_by_client_id(client_id):
-    """Get account by client ID (Agent or Admin)"""
+    """Get account by client ID (Agent or Admin) NOT IN USE"""
     try:
         session = get_db_session()
         account_service = AccountService(session)
@@ -132,7 +132,7 @@ def get_my_accounts():
 @accounts_bp.route('/', methods=['GET'])
 @require_admin
 def get_all_accounts():
-    """Get all accounts with pagination (Admin only)"""
+    """Get all accounts with pagination NOT IN USE"""
     try:
         skip = request.args.get('skip', 0, type=int)
         limit = request.args.get('limit', 100, type=int)
@@ -159,7 +159,7 @@ def get_all_accounts():
 @accounts_bp.route('/<account_id>', methods=['DELETE'])
 @require_agent_or_admin
 def delete_account(account_id):
-    """Delete account - soft delete (Admin only)"""
+    """Delete account - soft delete"""
     try:
         session = get_db_session()
         account_service = AccountService(session)
