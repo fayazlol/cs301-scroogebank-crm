@@ -10,12 +10,13 @@ def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dic
 
     Returns: (token, role, error_dict_or_None, status_code_or_None)
     """
-    # Prefer cookies for both token and role (cookie-based auth is primary)
+    # Prefer cookie token if present (cookie set by auth flow). We do NOT
+    # rely on a client-provided role cookie — roles will be derived from the
+    # validated token payload (token-first).
     cookie_token = request.cookies.get('cognito_access_token') or request.cookies.get('cognito_access_token_client')
-    cookie_role = request.cookies.get('cognito_user_role') or request.cookies.get('role')
 
     if cookie_token:
-        return cookie_token, cookie_role, None, None
+        return cookie_token, None, None, None
 
     # Fallback to Authorization header
     auth_header = request.headers.get('Authorization')
@@ -25,7 +26,7 @@ def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dic
     if not auth_header.startswith('Bearer '):
         return None, None, {'error': 'Invalid Authorization header format'}, 401
 
-    return auth_header[7:], None, None  # token from header, no role available
+    return auth_header[7:], None, None, None  # token from header, role will be derived later
 
 def require_auth(f):
     """Decorator to require valid JWT authentication"""
@@ -43,10 +44,19 @@ def require_auth(f):
         if not token_payload:
             return jsonify({'error': 'Invalid or expired token'}), 401
 
-        # Store in Flask's g object for use in view
+        # Store validated token payload on the request context so handlers
+        # can access user information without re-validating the token.
         g.current_user = token_payload
-        # Expose role from cookie if present (may be None)
-        g.current_role = role
+
+        # Derive role from token claims (token-first). We pick the first
+        # matching UserRole found in the token's groups. If none match,
+        # g.current_role will be None.
+        derived_role = None
+        for r in UserRole:
+            if token_payload.has_role(r):
+                derived_role = r.value
+                break
+        g.current_role = derived_role
 
         return f(*args, **kwargs)
     
@@ -65,38 +75,24 @@ def require_roles(required_roles: List[UserRole]):
 
             auth_service = get_auth_service()
 
-            # If role is provided via cookie, use it as the primary role check
-            if role:
-                # Normalize comparison
-                role_lower = role.lower()
-                allowed_values = [r.value.lower() for r in required_roles]
-                if role_lower not in allowed_values:
-                    return jsonify({
-                        'error': f'Requires one of these roles: {[r.value for r in required_roles]}'
-                    }), 403
-
-                # Role from cookie passed; still validate token to ensure authenticity
-                token_payload = auth_service.validate_jwt(token)
-                if not token_payload:
-                    return jsonify({'error': 'Invalid or expired token'}), 401
-
-                g.current_user = token_payload
-                g.current_role = role
-                return f(*args, **kwargs)
-
-            # No role cookie: fall back to token-based role validation
+            # Token-first: validate token and derive role(s) from token claims.
             token_payload = auth_service.validate_jwt(token)
             if not token_payload:
                 return jsonify({'error': 'Invalid or expired token'}), 401
 
-            if not auth_service.validate_role(token_payload, required_roles):
+            if not token_payload.has_any_role(required_roles):
                 return jsonify({
                     'error': f'Requires one of these roles: {[r.value for r in required_roles]}'
                 }), 403
 
-            # Store in Flask's g object
+            # Store validated token payload and derived role on the request context
             g.current_user = token_payload
-            g.current_role = None
+            derived_role = None
+            for r in UserRole:
+                if token_payload.has_role(r):
+                    derived_role = r.value
+                    break
+            g.current_role = derived_role
             return f(*args, **kwargs)
         
         return decorated_function

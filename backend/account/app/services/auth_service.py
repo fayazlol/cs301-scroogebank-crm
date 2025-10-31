@@ -117,13 +117,7 @@ class AuthService:
         except Exception as e:
             print(f"Token validation error: {e}")
             return None
-    
-    def validate_role(self, token_payload: TokenPayload, required_roles: List[UserRole]) -> bool:
-        """
-        Validate if user has required role
-        Returns True if user has any of the required roles
-        """
-        return token_payload.has_any_role(required_roles)
+
 
 @lru_cache()
 def get_auth_service() -> AuthService:

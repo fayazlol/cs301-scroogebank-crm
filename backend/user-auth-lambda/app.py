@@ -45,7 +45,7 @@ def set_auth_cookies(response, token: dict):
     expires_in = token.get('expires_in')
     expires_at = token.get('expires_at')
     # userinfo may be present inside the token payload
-    userinfo = token.get('userinfo') or {}
+    # userinfo = token.get('userinfo') or {}
 
     if access_token:
         set_cookie(response, 'cognito_access_token', access_token, expires_in)
@@ -63,23 +63,23 @@ def set_auth_cookies(response, token: dict):
     # set convenient user info cookies for username, role(s) and email
     # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
     # username
-    username = userinfo.get('cognito:username') or userinfo.get('username')
-    if username:
-        set_cookie(response, 'username', username, expires_in, http_only=False)
+    # username = userinfo.get('cognito:username') or userinfo.get('username')
+    # if username:
+    #     set_cookie(response, 'username', username, expires_in, http_only=False)
 
-    # roles/groups - store as a comma-separated string if present
-    groups = userinfo.get('cognito:groups') or userinfo.get('cognito:roles')
-    if groups:
-        if isinstance(groups, (list, tuple)):
-            role_value = ','.join(groups)
-        else:
-            role_value = str(groups)
-        set_cookie(response, 'role', role_value, expires_in, http_only=False)
+    # # roles/groups - store as a comma-separated string if present
+    # groups = userinfo.get('cognito:groups') or userinfo.get('cognito:roles')
+    # if groups:
+    #     if isinstance(groups, (list, tuple)):
+    #         role_value = ','.join(groups)
+    #     else:
+    #         role_value = str(groups)
+    #     set_cookie(response, 'role', role_value, expires_in, http_only=False)
 
-    # email
-    email = userinfo.get('email')
-    if email:
-        set_cookie(response, 'email', email, expires_in, http_only=False)
+    # # email
+    # email = userinfo.get('email')
+    # if email:
+    #     set_cookie(response, 'email', email, expires_in, http_only=False)
 
 
 def clear_auth_cookies(response):
@@ -94,53 +94,11 @@ def clear_auth_cookies(response):
         'cognito_refresh_token',
         'cognito_access_expires_at',
         # also clear the user info cookies we set
-        'username',
-        'role',
-        'email',
+        # 'username',
+        # 'role',
+        # 'email',
     ]:
         response.delete_cookie(name, **cookie_kwargs)
-
-
-
-@app.route('/')
-##Not in use anymore, used for initial testing before frontend integration
-def index():
-    """Home page with login/logout links"""
-    try:
-        user_data = session.get('user')
-        user = User.from_session(user_data) if user_data else None
-        
-        html = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>User Authentication</title>
-            <style>
-                body {{ font-family: Arial, sans-serif; margin: 40px; }}
-                .container {{ max-width: 600px; margin: 0 auto; }}
-                .user-info {{ background: #f0f0f0; padding: 20px; border-radius: 5px; margin: 20px 0; }}
-                .btn {{ display: inline-block; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; }}
-                .btn:hover {{ background: #0056b3; }}
-                .logout-btn {{ background: #dc3545; }}
-                .logout-btn:hover {{ background: #c82333; }}
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <h1>User Authentication Service</h1>
-                {"<div class='user-info'><h2>Welcome, " + (user.given_name or user.email) + "!</h2><p><strong>Email:</strong> " + user.email + "</p><p><strong>Full Name:</strong> " + (user.given_name or '') + " " + (user.family_name or '') + "</p><p><strong>Preferred Username:</strong> " + (user.preferred_username or 'Not set') + "</p><p><strong>Group:</strong> " + (user.group or 'Not assigned') + "</p><p><strong>User ID:</strong> " + user.sub + "</p><a href='/logout' class='btn logout-btn'>Logout</a></div>" if user
-                else "<div class='user-info'><h2>Welcome!</h2><p>Please log in to access your account.</p><a href='/login' class='btn'>Login with Cognito</a></div>"}
-            </div>
-        </body>
-        </html>
-        """
-        return html
-    except Exception as e:
-        logger.error(f"Error in index route: {str(e)}")
-        return f"Error: {str(e)}", 500
-
-
-
 
 
 ##routes

@@ -68,8 +68,8 @@ def validate_role():
             'message': f'Invalid role: {required_role}'
         }), 400
     
-    auth_service = get_auth_service()
-    has_role = auth_service.validate_role(g.current_user, [role])
+    # Use TokenPayload helper directly (AuthService.validate_role removed)
+    has_role = g.current_user.has_any_role([role])
     
     return jsonify({
         'valid': has_role,
