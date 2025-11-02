@@ -14,6 +14,7 @@ from app import app
 def _extract_set_cookie_multi(response: dict) -> None:
     """Promote repeated Set-Cookie headers into multiValueHeaders."""
     headers = response.setdefault("headers", {})
+    multi = response.setdefault("multiValueHeaders", {})
     set_cookie_values = []
 
     # awsgi flattens duplicate header names, so pull them out explicitly
@@ -26,9 +27,10 @@ def _extract_set_cookie_multi(response: dict) -> None:
                 set_cookie_values.append(value)
 
     if set_cookie_values:
-        multi = response.setdefault("multiValueHeaders", {})
         # Existing multi-value entries should be preserved/merged
         existing = multi.get("Set-Cookie", [])
+        if not isinstance(existing, list):
+            existing = [existing]
         multi["Set-Cookie"] = existing + set_cookie_values
 
 
