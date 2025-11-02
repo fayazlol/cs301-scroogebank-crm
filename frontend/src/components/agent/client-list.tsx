@@ -37,62 +37,44 @@ export function ClientList() {
   const [deleteClientId, setDeleteClientId] = useState<string | null>(null)
   const router = useRouter()
 
+  // Helper function to map backend response to frontend interface
+  const mapBackendClientToFrontend = (backendClient: any): Client => {
+    return {
+      id: backendClient.client_id,
+      agentId: backendClient.agent_id,
+      firstName: backendClient.first_name,
+      lastName: backendClient.last_name,
+      email: backendClient.email,
+      phoneNumber: backendClient.phone,
+      verificationStatus: backendClient.verification_status,
+      accountCount: backendClient.account_count || 0,
+    }
+  }
+
   useEffect(() => {
-    // Dummy data - replace with fetchClients() when API is ready
-    const user = getUser()
-    const currentAgentId = "agent-001" //user?.id || "agent-001" // Default for testing
-
-    // All dummy clients (simulating database)
-    const ALL_DUMMY_CLIENTS = [
-      {
-        id: "C001",
-        agentId: "agent-001",
-        firstName: "Alice",
-        lastName: "Johnson",
-        email: "alice.johnson@email.com",
-        phoneNumber: "+6591234567",
-        verificationStatus: "Verified" as const,
-        accountCount: 2,
-      },
-      {
-        id: "C002",
-        agentId: "agent-001",
-        firstName: "Bob",
-        lastName: "James",
-        email: "bob.james@email.com",
-        phoneNumber: "+6591234567",
-        verificationStatus: "Pending" as const,
-        accountCount: 2,
-      },
-      {
-        id: "C003",
-        agentId: "agent-002",
-        firstName: "Charlie",
-        lastName: "Brown",
-        email: "charlie.brown@email.com",
-        phoneNumber: "+6591234568",
-        verificationStatus: "Verified" as const,
-        accountCount: 1,
-      },
-    ]
-
-    // Filter clients for current agent only
-    const agentClients = ALL_DUMMY_CLIENTS.filter(client => client.agentId === currentAgentId)
-    setClients(agentClients)
-    setLoading(false)
-
-    // fetchClients() // Uncomment when API is ready
+    fetchClients()
   }, [])
 
   const fetchClients = async () => {
     try {
-      const user = getUser()
-      const response = await apiClient.get<Client[]>(`/api/clients?agentId=${user?.id}`)
+      setLoading(true)
+      // Backend endpoint /api/clients/agent returns clients for the current authenticated agent
+      const response = await apiClient.get<any[]>(`/api/clients/agent`)
+      
+      if (response.error) {
+        console.error("Failed to fetch clients:", response.error)
+        setClients([])
+        return
+      }
+
       if (response.data) {
-        setClients(response.data)
+        // Map backend response to frontend interface
+        const mappedClients = response.data.map(mapBackendClientToFrontend)
+        setClients(mappedClients)
       }
     } catch (error) {
       console.error("Failed to fetch clients:", error)
+      setClients([])
     } finally {
       setLoading(false)
     }

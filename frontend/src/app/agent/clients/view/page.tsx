@@ -33,60 +33,7 @@ interface Client {
     accountCount?: number
 }
 
-// Dummy client data for testing
-const DUMMY_CLIENTS: Client[] = [
-    {
-        id: "C001",
-        agentId: "agent-001",
-        firstName: "Alice",
-        lastName: "Johnson",
-        dateOfBirth: "1990-05-15",
-        gender: "Female",
-        email: "alice.johnson@email.com",
-        phone: "+6591234567",
-        address: "123 Orchard Road",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "238858",
-        verificationStatus: "Verified",
-        accountCount: 2,
-    },
-    {
-        id: "C002",
-        agentId: "agent-001",
-        firstName: "Bob",
-        lastName: "James",
-        dateOfBirth: "1998-02-16",
-        gender: "Male",
-        email: "bob.james@email.com",
-        phone: "+6591234567",
-        address: "123 Orchard Road",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "238858",
-        verificationStatus: "Pending",
-        accountCount: 2,
-    },
-    {
-        id: "C003",
-        agentId: "agent-002",
-        firstName: "Charlie",
-        lastName: "Brown",
-        dateOfBirth: "1985-08-20",
-        gender: "Male",
-        email: "charlie.brown@email.com",
-        phone: "+6591234568",
-        address: "456 Marina Boulevard",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "018980",
-        verificationStatus: "Verified",
-        accountCount: 1,
-    },
-]
+// Dummy client data removed - now using real backend API
 
 function ClientDetailContent() {
     const searchParams = useSearchParams()
@@ -114,57 +61,59 @@ function ClientDetailContent() {
         fetchClient()
     }, [id, refreshKey])
 
+    // Helper function to map backend response to frontend interface
+    const mapBackendClientToFrontend = (backendClient: any): Client => {
+        return {
+            id: backendClient.client_id,
+            agentId: backendClient.agent_id,
+            firstName: backendClient.first_name,
+            lastName: backendClient.last_name,
+            dateOfBirth: backendClient.date_of_birth,
+            gender: backendClient.gender,
+            email: backendClient.email,
+            phone: backendClient.phone,
+            address: backendClient.address,
+            city: backendClient.city,
+            state: backendClient.state,
+            country: backendClient.country,
+            postalCode: backendClient.postal_code,
+            verificationStatus: backendClient.verification_status,
+            accountCount: backendClient.account_count || 0,
+        }
+    }
+
     const fetchClient = async () => {
         if (!id) return
 
         try {
             setLoading(true)
-            const user = getUser()
-            const currentAgentId = "agent-001" //user?.id || "agent-001" // Default for testing
-
-            // Use dummy data for now (remove this when API is ready)
-            const dummyClient = DUMMY_CLIENTS.find(c => c.id === id)
-
-            if (dummyClient) {
-                // Authorization check: Agent can only view their own clients
-                if (dummyClient.agentId !== currentAgentId) {
-                    toast({
-                        title: "Unauthorized",
-                        description: "You are not authorized to view this client.",
-                        variant: "destructive",
-                    })
-                    setTimeout(() => {
-                        router.push("/agent/clients")
-                    }, 2000)
-                    return
+            const response = await apiClient.get(`/api/clients/${id}`)
+            
+            if (response.error) {
+                if (response.error.includes('404') || response.error.includes('not found')) {
+                    throw new Error("Client not found")
+                } else if (response.error.includes('403') || response.error.includes('unauthorized')) {
+                    throw new Error("You are not authorized to view this client")
                 }
-
-                setClient(dummyClient)
-            } else {
-                // When using dummy data, throw error if client not found
-                // (Remove this block when API is ready)
-                throw new Error("Client not found in dummy data")
-
-                // Uncomment this when API is ready:
-                // const clientServiceUrl = process.env.NEXT_PUBLIC_CLIENT_SERVICE_URL
-                // const response = await fetch(`${clientServiceUrl}/clients/${id}`, {
-                //   credentials: 'include',
-                // })
-                // if (!response.ok) {
-                //   throw new Error("Client not found")
-                // }
-                // const data = await response.json()
-                // setClient(data)
+                throw new Error(response.error)
             }
+
+            if (!response.data) {
+                throw new Error("Client not found")
+            }
+
+            // Map backend response to frontend interface
+            const mappedClient = mapBackendClientToFrontend(response.data)
+            setClient(mappedClient)
         } catch (error: any) {
             let errorMessage = "Failed to load client details. Please try again."
 
-            if (error?.response?.status === 403) {
-                errorMessage = "You are not authorized to view this client."
-            } else if (error?.response?.status === 404) {
+            if (error?.message?.includes("not found")) {
                 errorMessage = "Client not found."
-            } else if (error.message === "Client not found in dummy data") {
-                errorMessage = "Client not found. Please check the client ID."
+            } else if (error?.message?.includes("unauthorized") || error?.message?.includes("authorized")) {
+                errorMessage = "You are not authorized to view this client."
+            } else if (error?.message) {
+                errorMessage = error.message
             }
 
             toast({
@@ -185,28 +134,25 @@ function ClientDetailContent() {
         if (!id || !client) return
 
         try {
-            // Simulate API call with dummy data (remove this when API is ready)
-            await new Promise(resolve => setTimeout(resolve, 500))
-            console.log(`Updating client ${id} verification status to:`, status)
-
-            // Uncomment this when API is ready:
-            // const response = await apiClient.post(`/api/clients/${id}/verify`, { status })
-            // if (response.error) {
-            //     throw new Error(response.error)
-            // }
+            const response = await apiClient.post(`/api/clients/${id}/verify`, { status })
+            
+            if (response.error) {
+                throw new Error(response.error)
+            }
 
             toast({
                 title: "Success",
                 description: `Client ${status.toLowerCase()} successfully.`,
             })
 
-            // Update local state for dummy data
-            setClient({ ...client, verificationStatus: status })
-        } catch (error) {
+            // Refresh client data from backend
+            await fetchClient()
+        } catch (error: any) {
             console.error(`Failed to ${status.toLowerCase()} client:`, error)
+            const errorMessage = error?.message || `Failed to ${status.toLowerCase()} client. Please try again.`
             toast({
                 title: "Error",
-                description: `Failed to ${status.toLowerCase()} client. Please try again.`,
+                description: errorMessage,
                 variant: "destructive",
             })
         }

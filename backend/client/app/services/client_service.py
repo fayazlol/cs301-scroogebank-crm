@@ -142,6 +142,7 @@ class ClientService:
         """
         return self.repository.get_by_agent_id(agent_id)
     
+    # for internal purpose since agent can only view their own clients
     def get_all_clients(
         self,
         skip: int = 0,
