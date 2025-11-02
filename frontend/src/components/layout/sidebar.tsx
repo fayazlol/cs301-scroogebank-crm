@@ -1,10 +1,10 @@
 "use client"
 
-import { useAuth } from "@/components/auth/auth-provider"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { Activity, ArrowRightLeft, LayoutDashboard, Users } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { LayoutDashboard, Users, ArrowRightLeft, CreditCard } from "lucide-react"
+import { useAuth } from "@/components/auth/auth-provider"
 
 export function Sidebar() {
   const pathname = usePathname()
@@ -28,7 +28,7 @@ export function Sidebar() {
       label: "View Transactions",
       icon: ArrowRightLeft,
       href: "/admin/transactions",
-    }
+    },
   ]
 
   const agentRoutes = [
@@ -43,10 +43,10 @@ export function Sidebar() {
       href: "/agent/clients",
     },
     {
-      label: "Activity",
-      icon: Activity,
-      href: "/agent/activity",
-    }
+      label: "Accounts",
+      icon: CreditCard,
+      href: "/agent/accounts",
+    },
   ]
 
   const routes = user.role === "admin" ? adminRoutes : agentRoutes

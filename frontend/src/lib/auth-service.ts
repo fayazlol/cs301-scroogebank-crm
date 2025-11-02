@@ -4,8 +4,11 @@ export interface User {
   email: string
   family_name?: string
   given_name?: string
-  id: string
+  sub?: string
+  id?: string
   preferred_username?: string
+  username?: string
+  group?: string
   role?: string
 }
 
@@ -25,7 +28,7 @@ class AuthService {
     }
 
     this.authCheckPromise = this.performAuthCheck()
-
+    
     try {
       const result = await this.authCheckPromise
       return result
@@ -38,16 +41,16 @@ class AuthService {
     try {
       const response = await fetch(`${this.backendUrl}/api/auth/status`, {
         method: 'GET',
-        credentials: 'include',
+        credentials: 'include', 
         headers: {
           'Content-Type': 'application/json',
         },
       })
-
+  
       if (!response.ok) {
         return { user: null, isAuthenticated: false }
       }
-
+  
       const data = await response.json()
       return {
         user: data.user,
@@ -57,34 +60,6 @@ class AuthService {
       console.error('Auth check failed:', error)
       return { user: null, isAuthenticated: false }
     }
-  }
-
-  /**
-   * Returns the current user's role as a lowercase string (e.g., "admin" | "agent").
-   */
-  async getUserRole(): Promise<string | undefined> {
-    const { user } = await this.checkAuth()
-    return user?.role?.toLowerCase()
-  }
-
-  /**
-   * Wrapper around fetch that automatically adds the X-User-Role header.
-   * Note: For security, backend services should still derive authorization from JWTs;
-   * this header is a convenience hint.
-   */
-  async fetchWithUserRole(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    const role = await this.getUserRole()
-
-    const mergedHeaders = new Headers(init?.headers || {})
-    if (role) {
-      mergedHeaders.set('X-User-Role', role)
-    }
-
-    return fetch(input, {
-      ...init,
-      credentials: init?.credentials ?? 'include',
-      headers: mergedHeaders,
-    })
   }
 
   /*login user by calling cognito login url*/
@@ -98,15 +73,15 @@ class AuthService {
       // Set the logout flag and some metadata
       sessionStorage.setItem('logging_out', 'true')
       sessionStorage.setItem('logout_time', Date.now().toString())
-
+      
 
       localStorage.clear()
-
+      
       // Clear cookies on frontend domain
-      document.cookie.split(";").forEach(function (c) {
+      document.cookie.split(";").forEach(function(c) { 
         document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
       })
-
+      
       window.location.href = `${this.backendUrl}/logout`
     } catch (error) {
       console.error('Logout failed:', error)
@@ -119,15 +94,15 @@ class AuthService {
   //       method: 'GET',
   //       credentials: 'include',
   //     })
-
+      
   //     if (response.ok) {
   //       const data = await response.json()
   //       console.log('Logout successful:', data.message)
-
+        
   //       // Clear local storage first
   //       localStorage.removeItem('user')
   //       localStorage.removeItem('token')
-
+        
   //       // If backend provides a Cognito logout URL, redirect to it
   //       if (data.logout_url) {
   //         window.location.href = data.logout_url
@@ -145,11 +120,11 @@ class AuthService {
   //   }
   // }
 
-  /*Get user dashboard URL based on user role*/
-  getDashboardUrl(role?: string): string {
-    if (role === 'admin') {
+  /*Get user dashboard URL based on user group*/
+  getDashboardUrl(group?: string): string {
+    if (group === 'admin') {
       return '/admin/dashboard'
-    } else if (role === 'agent') {
+    } else if (group === 'agent') {
       return '/agent/dashboard'
     }
     return '/login'
@@ -159,8 +134,10 @@ class AuthService {
    * Check if user has required role
    */
   hasRole(user: User | null, requiredRole: 'admin' | 'agent'): boolean {
-    if (!user || !user.role) return false
-    return user.role.toLowerCase() === requiredRole.toLowerCase()
+    if (!user) return false
+    const role = user.group || user.role
+    if (!role) return false
+    return role.toLowerCase() === requiredRole.toLowerCase()
   }
 }
 

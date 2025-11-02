@@ -1,0 +1,80 @@
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { formatCurrency, formatDate, getStatusVariant } from "@/components/accounts/account-utils"
+import { getClientDisplayName, type Account } from "@/lib/mock-data/accounts"
+import { Trash2 } from "lucide-react"
+
+interface AccountsTableProps {
+  accounts: Account[]
+  loading: boolean
+  clientNameMap: Map<string, string>
+  onRequestDelete: (account: Account) => void
+}
+
+export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelete }: AccountsTableProps) {
+  if (loading) {
+    return <div className="py-8 text-center text-muted-foreground">Loading accounts...</div>
+  }
+
+  if (accounts.length === 0) {
+    return (
+      <div className="py-8 text-center text-muted-foreground">
+        No accounts yet. Start by creating a new account for one of your clients.
+      </div>
+    )
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Account ID</TableHead>
+            <TableHead>Client</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Opening Date</TableHead>
+            <TableHead>Initial Deposit</TableHead>
+            <TableHead>Branch</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {accounts.map((account) => {
+            const clientName = clientNameMap.get(account.clientId) || getClientDisplayName(account.clientId)
+            const statusLabel = account.accountStatus ?? "Pending"
+            const statusVariant = getStatusVariant(account.accountStatus)
+
+            return (
+              <TableRow key={account.accountId}>
+                <TableCell className="font-mono text-sm">{account.accountId}</TableCell>
+                <TableCell className="font-medium">{clientName}</TableCell>
+                <TableCell>{account.accountType}</TableCell>
+                <TableCell>
+                  <Badge variant={statusVariant}>{statusLabel}</Badge>
+                </TableCell>
+                <TableCell>{formatDate(account.openingDate)}</TableCell>
+                <TableCell>{formatCurrency(account.initialDeposit, account.currency)}</TableCell>
+                <TableCell>{account.branchId}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="cursor-pointer text-destructive hover:text-destructive"
+                      onClick={() => onRequestDelete(account)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span className="sr-only">Delete account</span>
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
