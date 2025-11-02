@@ -19,16 +19,15 @@ oauth.register(**AuthConfig.get_oauth_config())
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-COOKIE_SECURE = os.getenv('AUTH_COOKIE_SECURE', 'false').lower() == 'true'
-COOKIE_DOMAIN: Optional[str] = os.getenv('AUTH_COOKIE_DOMAIN')
-COOKIE_SAMESITE = os.getenv('AUTH_COOKIE_SAMESITE', 'Lax')
-REFRESH_TOKEN_MAX_AGE = int(os.getenv('AUTH_REFRESH_TOKEN_MAX_AGE', 60 * 60 * 24 * 30))
+# Set cookie attributes directly in the code
+COOKIE_SECURE = True  # Ensure HTTPS is used
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Match your domain
+COOKIE_SAMESITE = 'None'  # Allow cross-site requests
+REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
-# This controls the `session` cookie that Flask sets when you use `session[...]`.
 app.config['SESSION_COOKIE_SECURE'] = COOKIE_SECURE
-if COOKIE_DOMAIN:
-    app.config['SESSION_COOKIE_DOMAIN'] = COOKIE_DOMAIN
+app.config['SESSION_COOKIE_DOMAIN'] = COOKIE_DOMAIN
 app.config['SESSION_COOKIE_SAMESITE'] = COOKIE_SAMESITE
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 
