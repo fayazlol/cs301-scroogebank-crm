@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiClient } from "@/lib/api-client"
 import { getUser } from "@/lib/auth"
-import { Camera, CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
+import { ShieldCheck, CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
@@ -168,7 +168,7 @@ export function ClientList() {
                       <div className="flex justify-end gap-2">
                         {client.verificationStatus === "Pending" && (
                           <Button variant="ghost" size="sm">
-                            <Camera className="h-4 w-4" />
+                            <ShieldCheck className="h-4 w-4" />
                           </Button>
                         )}
                         <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}>
