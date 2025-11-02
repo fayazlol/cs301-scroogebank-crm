@@ -1,7 +1,7 @@
 from enum import Enum
 
 
-class UserGroup(str, Enum):
+class UserRole(str, Enum):
 	"""Canonical Cognito user groups used for authorization."""
 	ADMIN = "Admin"
 	AGENT = "Agent"
