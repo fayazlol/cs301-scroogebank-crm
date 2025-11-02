@@ -164,6 +164,38 @@ def authorize():
 
         response = redirect(redirect_url)
         set_auth_cookies(response, token)
+
+        # Diagnostic: print masked Set-Cookie headers that will be sent to the client.
+        # We redact cookie values but show cookie names, value lengths and attributes
+        # so we can confirm which cookies were attached to the response without
+        # exposing the full token strings in logs.
+        try:
+            sc_list = []
+            for k, v in response.headers:
+                if k.lower() == 'set-cookie':
+                    sc_list.append(v)
+        except Exception:
+            sc_list = []
+
+        masked = []
+        for hdr in sc_list:
+            parts = hdr.split(';', 1)
+            nv = parts[0] if parts else hdr
+            if '=' in nv:
+                name, val = nv.split('=', 1)
+                masked_val = f"<REDACTED len={len(val)}>"
+                attrs = (';' + parts[1]) if len(parts) > 1 else ''
+                masked.append(f"{name}={masked_val}{attrs}")
+            else:
+                masked.append(hdr)
+
+        print("Set-Cookie headers (masked):")
+        if masked:
+            for m in masked:
+                print(m)
+        else:
+            print("(no Set-Cookie headers found on response)")
+
         return response
 
     except Exception as e:
