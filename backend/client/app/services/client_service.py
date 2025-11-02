@@ -206,71 +206,54 @@ class ClientService:
         
         return updated_client
     
-    def verify_client_identity(
+    def update_verification_status(
         self,
         client_id: str,
-        verification_data: Optional[dict] = None
+        status: VerificationStatus
     ) -> Optional[ClientResponse]:
         """
-        Verify client identity using Template Method Pattern.
+        Update client verification status (simplified).
         
-        Steps (Template Method - fixed algorithm, variable implementation):
-        a. System sends verification request to client
-        b. Client provides necessary identification documents (NRIC)
-        c. System validates documents against provided information
-        d. Verification status updated in client's profile
-        e. Log entry created
-        
-        Follows Template Method Pattern:
-        - Algorithm structure is fixed
-        - Each step delegated to strategy (can vary)
+        Steps:
+        a. System receives request to update verification status
+        b. System validates client exists
+        c. System updates verification status in client's profile
+        d. Log entry created
         
         Args:
             client_id: Unique client identifier
-            verification_data: Optional verification data (documents, etc.)
+            status: New verification status (Verified or Rejected)
             
         Returns:
             ClientResponse: Updated client with verification status, None if not found
             
         Raises:
             ClientNotFoundError: If client is not found
+            ValueError: If status is invalid (must be Verified or Rejected)
         """
+        # Validate status
+        if status not in [VerificationStatus.VERIFIED, VerificationStatus.REJECTED]:
+            raise ValueError(f"Status must be either Verified or Rejected, got {status}")
+        
         # Verify client exists
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
             raise ClientNotFoundError(f"Client {client_id} not found")
         
-        # Template Method Pattern: Fixed algorithm with variable steps
-        # Step a: Send verification request (Strategy Pattern)
-        self.verification_strategy.send_verification_request(client_id)
-        
-        # Step b: Process documents (Strategy Pattern)
-        documents = verification_data.get('documents') if verification_data else None
-        if documents:
-            self.verification_strategy.process_documents(client_id, documents)
-        
-        # Step c: Validate documents (Strategy Pattern)
-        verification_status = self.verification_strategy.validate_documents(
-            client_id=client_id,
-            client_info=existing_client,
-            documents=documents
-        )
-        
-        # Step d: Update verification status
+        # Update verification status
         updated_client = self.repository.update_verification_status(
             client_id,
-            verification_status
+            status
         )
         
-        # Step e: Log action
+        # Log action
         if updated_client:
             self.logger.log_client_action(
-                action="VERIFY_CLIENT",
+                action="UPDATE_VERIFICATION_STATUS",
                 client_id=client_id,
                 agent_id=updated_client.agent_id,
                 details={
-                    "verification_status": verification_status.value,
-                    "verification_data": verification_data
+                    "verification_status": status.value
                 }
             )
         

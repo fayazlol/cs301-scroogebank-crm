@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { getUser } from "@/lib/auth"
-import { ArrowLeft, Building2, CheckCircle, Loader2, Mail, MapPin, Pencil, Phone, Plus, User } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
+import { ArrowLeft, Building2, CheckCircle, Loader2, Mail, MapPin, Pencil, Phone, Plus, User, XCircle } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 
@@ -180,43 +181,32 @@ function ClientDetailContent() {
         }
     }
 
-    const handleVerify = async () => {
-        if (!id) return
+    const handleUpdateVerificationStatus = async (status: "Verified" | "Rejected") => {
+        if (!id || !client) return
 
         try {
-            // Simulate verification (remove this when API is ready)
-            await new Promise(resolve => setTimeout(resolve, 1000))
-            console.log('Verified client:', id)
+            // Simulate API call with dummy data (remove this when API is ready)
+            await new Promise(resolve => setTimeout(resolve, 500))
+            console.log(`Updating client ${id} verification status to:`, status)
 
             // Uncomment this when API is ready:
-            // const verificationServiceUrl = process.env.NEXT_PUBLIC_VERIFICATION_SERVICE_URL
-            // const response = await fetch(`${verificationServiceUrl}/verify`, {
-            //   method: "POST",
-            //   headers: { "Content-Type": "application/json" },
-            //   credentials: 'include',
-            //   body: JSON.stringify({ 
-            //     clientId: id,
-            //     status: "Verified" 
-            //   }),
-            // })
-            // if (!response.ok) {
-            //   throw new Error("Failed to verify client")
+            // const response = await apiClient.post(`/api/clients/${id}/verify`, { status })
+            // if (response.error) {
+            //     throw new Error(response.error)
             // }
 
             toast({
                 title: "Success",
-                description: "Client verified successfully.",
+                description: `Client ${status.toLowerCase()} successfully.`,
             })
 
             // Update local state for dummy data
-            if (client) {
-                setClient({ ...client, verificationStatus: "Verified" })
-            }
+            setClient({ ...client, verificationStatus: status })
         } catch (error) {
-            console.error("Failed to verify client:", error)
+            console.error(`Failed to ${status.toLowerCase()} client:`, error)
             toast({
                 title: "Error",
-                description: "Failed to verify client. Please try again.",
+                description: `Failed to ${status.toLowerCase()} client. Please try again.`,
                 variant: "destructive",
             })
         }
@@ -308,11 +298,26 @@ function ClientDetailContent() {
                                     <Pencil className="h-4 w-4 mr-2" />
                                     Edit Profile
                                 </Button>
-                                {client.verificationStatus === "Pending" && (
-                                    <Button onClick={handleVerify} className="cursor-pointer">
-                                        <CheckCircle className="h-4 w-4 mr-2" />
-                                        Verify Client
-                                    </Button>
+                                {client.verificationStatus !== "Verified" && (
+                                    <>
+                                        <Button 
+                                            onClick={() => handleUpdateVerificationStatus("Verified")} 
+                                            className="cursor-pointer"
+                                        >
+                                            <CheckCircle className="h-4 w-4 mr-2" />
+                                            Verify Client
+                                        </Button>
+                                        {client.verificationStatus === "Pending" && (
+                                            <Button 
+                                                variant="destructive"
+                                                onClick={() => handleUpdateVerificationStatus("Rejected")} 
+                                                className="cursor-pointer"
+                                            >
+                                                <XCircle className="h-4 w-4 mr-2" />
+                                                Reject Client
+                                            </Button>
+                                        )}
+                                    </>
                                 )}
                                 <Button variant="outline" className="cursor-pointer" onClick={() => setShowAccountDialog(true)}>
                                     <Plus className="h-4 w-4 mr-2" />

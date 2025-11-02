@@ -156,19 +156,37 @@ class UpdateClientCommand(RouteCommand):
 
 
 class VerifyClientCommand(RouteCommand):
-    """Command for verifying client identity"""
+    """Command for updating client verification status"""
     
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        verification_data = request.get_json() or {}
-        client = self.service.verify_client_identity(self.client_id, verification_data)
+        from app.models.enums import VerificationStatus
+        from pydantic import ValidationError
         
-        if not client:
-            return {'error': 'Client not found'}, 404
-        return client.model_dump(), 200
+        try:
+            payload = request.get_json() or {}
+            status_str = payload.get('status')
+            
+            if not status_str:
+                return {'error': 'Status is required. Must be "Verified" or "Rejected"'}, 400
+            
+            # Convert string to enum
+            try:
+                status = VerificationStatus(status_str)
+            except ValueError:
+                return {'error': f'Invalid status: {status_str}. Must be "Verified" or "Rejected"'}, 400
+            
+            client = self.service.update_verification_status(self.client_id, status)
+            
+            if not client:
+                return {'error': 'Client not found'}, 404
+            return client.model_dump(), 200
+            
+        except ValueError as e:
+            return {'error': str(e)}, 400
 
 
 class DeleteClientCommand(RouteCommand):
