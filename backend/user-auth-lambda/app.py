@@ -132,12 +132,13 @@ def authorize():
             token_keys = list(token.keys()) if token else None
         except Exception:
             token_keys = None
-        logger.info("authorize: token keys=%s", token_keys)
-        logger.info(
-            "authorize: has_access_token=%s has_id_token=%s has_refresh_token=%s",
-            bool(token.get('access_token')) if token else False,
-            bool(token.get('id_token')) if token else False,
-            bool(token.get('refresh_token')) if token else False,
+        # Print diagnostics so they appear immediately in stdout / CloudWatch for
+        # quick debugging during deployment tests. These are temporary.
+        print(f"authorize: token keys={token_keys}")
+        print(
+            f"authorize: has_access_token={bool(token.get('access_token')) if token else False} "
+            f"has_id_token={bool(token.get('id_token')) if token else False} "
+            f"has_refresh_token={bool(token.get('refresh_token')) if token else False}"
         )
         print(f"Token received: {token}")   
         userinfo = token.get('userinfo', {})
