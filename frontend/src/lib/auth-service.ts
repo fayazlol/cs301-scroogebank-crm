@@ -38,7 +38,7 @@ class AuthService {
 
   private async performAuthCheck(): Promise<AuthResponse> {
     try {
-      const response = await fetch('http://localhost:5234/api/auth/status', {
+      const response = await fetch('https://crm.itsag1t3.com/api/auth/status', {
         method: 'GET',
         credentials: 'include', 
         headers: {
