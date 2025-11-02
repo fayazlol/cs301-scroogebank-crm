@@ -26,11 +26,12 @@ from io import StringIO
 from models import Transaction
 from service import TransactionService
 from exceptions import SFTPConnectionError
+from sqs_logger import initialize_sqs_logger
+from failure_tracker import failure_tracker
 
 # Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
-logger.info("TransactionProcessor initialized - Paramiko configured for Lambda (pure Python, no system dependencies)")
 
 
 class TransactionProcessor:
@@ -38,6 +39,8 @@ class TransactionProcessor:
     
     def __init__(self, service: TransactionService):
         self.service = service
+        # Track already processed files so no duplicates
+        self.processed_files = set()
     
     def process_sftp_file(
         self,
@@ -61,6 +64,17 @@ class TransactionProcessor:
             Dict with 'processed', 'failed', and 'filename' counts
         """
         filename = remote_path.split('/')[-1]
+        
+        if filename in self.processed_files:
+            logger.info(f"ℹ️ File {filename} has already been processed - skipping")
+            return {
+                'filename': filename,
+                'processed': 0,
+                'failed': 0,
+                'total': 0,
+                'skipped': True
+            }
+        
         logger.info(f"Processing SFTP file: {filename}")
         
         sftp_client = None
@@ -87,27 +101,72 @@ class TransactionProcessor:
             with sftp_client.open(remote_path, 'r') as remote_file:
                 file_content = remote_file.read().decode('utf-8')
             
-            logger.info(f"File content ({len(file_content)} bytes):\n{file_content[:500]}...")
+            # log event into sqs
+            sqs_logger = initialize_sqs_logger()
+            sqs_logger.log_file_processing_event(
+                event_type="file_content_retrieved",
+                filename=filename,
+                message=f"Retrieved file content from SFTP: {filename}",
+                metadata={
+                    "remote_path": remote_path,
+                    "host": host,
+                    "content_preview": file_content[:200] if len(file_content) > 200 else file_content
+                }
+            )
+            # logger.info(f"File content ({len(file_content)} bytes):\n{file_content[:500]}...")
             
             # Parse and save transactions
             transactions = self._parse_file_content(file_content)
-            saved = self._save_transactions(transactions)
+            save_result = self._save_transactions(transactions)
+            
+            # mark as provessed
+            self.processed_files.add(filename)
             
             result = {
                 'filename': filename,
-                'processed': len(saved),
-                'failed': len(transactions) - len(saved),
-                'total': len(transactions)
+                'processed': len(save_result['saved']),
+                'skipped': len(save_result['skipped']),
+                'failed': len(save_result['failed']),
+                'total': save_result['total'],
+                'skipped': False
             }
-            
+            # Log file processing completion to SQS
+            sqs_logger = initialize_sqs_logger()
+            sqs_logger.log_file_processing_event(
+                event_type="file_processing_completed",
+                filename=filename,
+                records_processed=result['processed'],
+                records_failed=result['failed'],
+                message=f"Completed processing {filename}: {result['processed']} saved, {result['skipped']} skipped, {result['failed']} failed",
+                metadata={
+                    "total_transactions": result['total'],
+                    "transactions_skipped": result['skipped'],
+                    "success_rate": result['processed'] / result['total'] if result['total'] > 0 else 0
+                },
+                level="INFO" if result['failed'] == 0 else "WARNING"
+            )
             logger.info(
-                f"Completed {filename}: {result['processed']}/{result['total']} transactions saved"
+                f"Completed {filename}: {result['processed']} saved, {result['skipped']} skipped, {result['failed']} failed out of {result['total']} total"
             )
             
             return result
             
         except Exception as e:
-            logger.error(f"Failed to process SFTP file {remote_path}: {str(e)}", exc_info=True)
+            error_msg = f"Failed to process SFTP file {remote_path}: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            
+            failure_tracker.track_failure(
+                failure_key=f"sftp_file_{filename}",
+                failure_type="sftp_file_processing",
+                error_message=error_msg,
+                context={
+                    "remote_path": remote_path,
+                    "host": host,
+                    "username": username,
+                    "port": port
+                }
+            )
+            
             raise SFTPConnectionError(f"SFTP processing failed: {str(e)}")
         
         finally:
@@ -151,31 +210,23 @@ class TransactionProcessor:
         transport = None
         
         try:
-            logger.info(f"Listing SFTP directory: {username}@{host}:{port}{remote_dir}")
-            
-            # Connect to SFTP using pure Python paramiko (no system SSH dependency)
             transport = paramiko.Transport((host, port))
             
-            # Use RSA key from string (no file system dependency)
             try:
                 pkey = paramiko.RSAKey.from_private_key(StringIO(private_key))
             except Exception as key_error:
                 logger.error(f"Failed to load RSA private key: {str(key_error)}")
                 raise ValueError(f"Invalid RSA private key format: {str(key_error)}")
             
-            # Connect with key-based authentication
             transport.connect(username=username, pkey=pkey)
             
             sftp_client = paramiko.SFTPClient.from_transport(transport)
             logger.info(f"Successfully connected to SFTP for listing: {username}@{host}:{port}")
             
             # List files in directory
-            logger.debug(f"Changing to directory: {remote_dir}")
             sftp_client.chdir(remote_dir)
             
-            logger.debug(f"Listing directory contents...")
             all_files = sftp_client.listdir_attr()
-            logger.info(f"Found {len(all_files)} total items in directory")
             
             # Filter by pattern if provided
             files = []
@@ -204,7 +255,22 @@ class TransactionProcessor:
             return files
             
         except Exception as e:
-            logger.error(f"Failed to list SFTP directory {remote_dir}: {str(e)}", exc_info=True)
+            error_msg = f"Failed to list SFTP directory {remote_dir}: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            
+            failure_tracker.track_failure(
+                failure_key=f"sftp_list_{host}_{remote_dir}",
+                failure_type="sftp_directory_listing",
+                error_message=error_msg,
+                context={
+                    "host": host,
+                    "remote_dir": remote_dir,
+                    "username": username,
+                    "port": port,
+                    "pattern": pattern
+                }
+            )
+            
             raise SFTPConnectionError(f"SFTP listing failed: {str(e)}")
         
         finally:
@@ -230,8 +296,6 @@ class TransactionProcessor:
                 logger.error(f"Expected JSON array, got {type(data).__name__}")
                 return transactions
             
-            logger.info(f"Parsing {len(data)} transaction records from JSON")
-            
             for idx, record in enumerate(data, start=1):
                 try:
                     # Add auto-generated ID if not present
@@ -254,13 +318,54 @@ class TransactionProcessor:
         
         return transactions
     
-    def _save_transactions(self, transactions: List[Transaction]) -> List[Transaction]:
-        """Save transactions via TransactionService."""
+    def _save_transactions(self, transactions: List[Transaction]) -> Dict[str, Any]:
+        """Save transactions via TransactionService to RDS."""
         saved = []
-        
-        logger.info(f"Saving {len(transactions)} transactions to DynamoDB...")
-        sys.stdout.flush()  
-        
-        logger.info(f"Successfully saved {len(saved)}/{len(transactions)} transactions")
+        skipped = []
+        failed = []
+    
         sys.stdout.flush()
-        return saved
+        
+        for idx, transaction in enumerate(transactions, 1):
+            try:
+                saved_tx = self.service.create_transaction(transaction)
+                saved.append(saved_tx)
+                logger.debug(f"✓ Saved transaction {transaction.id}")
+                
+                failure_tracker.clear_success(f"transaction_{transaction.id}")
+                
+            except Exception as e:
+                error_msg = f"Failed to save transaction {transaction.id}: {str(e)}"
+                
+                if "already exists" in str(e).lower() or "duplicate" in str(e).lower():
+                    logger.info(f"ℹ️ Transaction {transaction.id} already exists in database - skipping")
+                    skipped.append(transaction)
+                    # skip if not real failure
+                    continue
+                
+                logger.error(f"✗ {error_msg}", exc_info=True)
+                failed.append(transaction)
+                
+                failure_tracker.track_failure(
+                    failure_key=f"transaction_{transaction.id}",
+                    failure_type="transaction_save",
+                    error_message=error_msg,
+                    context={
+                        "transaction_id": transaction.id,
+                        "client_id": transaction.client_id,
+                        "transaction_type": transaction.transaction,
+                        "amount": float(transaction.amount),
+                        "date": transaction.date,
+                        "status": transaction.status
+                    }
+                )
+                # Continue processing other transactions even if one fails
+        
+        logger.info(f"✅ Processing complete: {len(saved)} saved, {len(skipped)} skipped, {len(failed)} failed out of {len(transactions)} total")
+        sys.stdout.flush()
+        return {
+            'saved': saved,
+            'skipped': skipped,
+            'failed': failed,
+            'total': len(transactions)
+        }

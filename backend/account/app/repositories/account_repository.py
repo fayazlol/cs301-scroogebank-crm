@@ -1,9 +1,9 @@
 from typing import List, Optional
-from sqlalchemy import select, update, and_
+from sqlalchemy import and_
 from sqlalchemy.orm import Session
 from uuid import uuid4
 from app.database.models import AccountORM
-from app.models.account import AccountCreate, AccountUpdate, AccountDB
+from app.models.account import AccountCreate, AccountDB
 
 class AccountRepository:
     """Repository for account data access"""
@@ -73,21 +73,6 @@ class AccountRepository:
         ).offset(skip).limit(limit).all()
         
         return [self._to_model(acc) for acc in accounts]
-    
-    def update(self, account_id: str, account_data: AccountUpdate) -> Optional[AccountDB]:
-        """Update account"""
-        update_data = account_data.dict(exclude_unset=True)
-        
-        if not update_data:
-            return self.get_by_id(account_id)
-        
-        self.session.query(AccountORM).filter(
-            AccountORM.account_id == account_id
-        ).update(update_data)
-        
-        self.session.flush()
-        
-        return self.get_by_id(account_id)
     
     def delete(self, account_id: str) -> bool:
         """Soft delete account"""

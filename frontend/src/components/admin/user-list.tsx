@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { apiClient } from "@/lib/api-client"
 
 interface User {
   id: string
@@ -36,9 +37,10 @@ export function UserList({ onUpdate }: { onUpdate?: () => void }) {
 
   const fetchUsers = async () => {
     try {
-      const response = await fetch("/api/users")
-      const data = await response.json()
-      setUsers(data)
+      const response = await apiClient.get<User[]>("/api/users")
+      if (response.data) {
+        setUsers(response.data)
+      }
     } catch (error) {
       console.error("Failed to fetch users:", error)
     } finally {
@@ -48,7 +50,7 @@ export function UserList({ onUpdate }: { onUpdate?: () => void }) {
 
   const handleDelete = async (userId: string) => {
     try {
-      await fetch(`/api/users/${userId}`, { method: "DELETE" })
+      await apiClient.delete(`/api/users/${userId}`)
       await fetchUsers()
       if (onUpdate) onUpdate()
     } catch (error) {
@@ -59,11 +61,7 @@ export function UserList({ onUpdate }: { onUpdate?: () => void }) {
 
   const handleToggleDisable = async (userId: string, disabled: boolean) => {
     try {
-      await fetch(`/api/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ disabled: !disabled }),
-      })
+      await apiClient.put(`/api/users/${userId}`, { disabled: !disabled })
       await fetchUsers()
       if (onUpdate) onUpdate()
     } catch (error) {

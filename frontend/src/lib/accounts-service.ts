@@ -37,12 +37,6 @@ export interface CreateAccountRequest {
   branchId: string
 }
 
-export interface UpdateAccountRequest {
-  accountType?: string
-  accountStatus?: string
-  branchId?: string
-}
-
 function normalizeAccount(apiModel: AccountApiModel): AccountModel {
   return {
     accountId: apiModel.account_id,
@@ -112,27 +106,6 @@ export async function createAccount(payload: CreateAccountRequest): Promise<Acco
 
   const data = await request<AccountApiModel>('/', {
     method: 'POST',
-    body: JSON.stringify(body),
-  })
-
-  return normalizeAccount(data)
-}
-
-export async function updateAccount(accountId: string, payload: UpdateAccountRequest): Promise<AccountModel> {
-  const body: Record<string, unknown> = {}
-
-  if (payload.accountType) {
-    body.account_type = payload.accountType
-  }
-  if (payload.accountStatus) {
-    body.account_status = payload.accountStatus
-  }
-  if (payload.branchId) {
-    body.branch_id = payload.branchId
-  }
-
-  const data = await request<AccountApiModel>(`/${accountId}`, {
-    method: 'PUT',
     body: JSON.stringify(body),
   })
 

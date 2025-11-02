@@ -1,7 +1,7 @@
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from app.repositories.account_repository import AccountRepository
-from app.models.account import AccountCreate, AccountUpdate, AccountDB
+from app.models.account import AccountCreate, AccountDB
 from app.services.auth_service import TokenPayload
 
 class AccountService:
@@ -32,10 +32,6 @@ class AccountService:
     def get_all_accounts(self, skip: int = 0, limit: int = 100) -> List[AccountDB]:
         """Get all accounts (admin only)"""
         return self.repository.get_all(skip=skip, limit=limit)
-    
-    def update_account(self, account_id: str, account_data: AccountUpdate) -> Optional[AccountDB]:
-        """Update account"""
-        return self.repository.update(account_id, account_data)
     
     def delete_account(self, account_id: str) -> bool:
         """Delete account (soft delete)"""

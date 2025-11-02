@@ -28,3 +28,14 @@ variable "acm_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "lambda_integrations" {
+  description = "Map of Lambda functions to integrate with ALB. Key is the Lambda name, value contains ARN, function name, path patterns, and priority."
+  type = map(object({
+    lambda_arn          = string
+    lambda_function_name = string
+    path_patterns       = list(string)
+    priority            = number
+  }))
+  default = {}
+}

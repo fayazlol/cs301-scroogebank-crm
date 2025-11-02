@@ -1,12 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Eye, Edit, Trash2, CheckCircle, XCircle, Camera } from "lucide-react"
-import { getUser } from "@/lib/auth"
-import { useRouter } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,10 +10,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { apiClient } from "@/lib/api-client"
+import { getUser } from "@/lib/auth"
+import { Camera, CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 
 interface Client {
   id: string
+  agentId: string
   firstName: string
   lastName: string
   email: string
@@ -36,15 +38,59 @@ export function ClientList() {
   const router = useRouter()
 
   useEffect(() => {
-    fetchClients()
+    // Dummy data - replace with fetchClients() when API is ready
+    const user = getUser()
+    const currentAgentId = "agent-001" //user?.id || "agent-001" // Default for testing
+
+    // All dummy clients (simulating database)
+    const ALL_DUMMY_CLIENTS = [
+      {
+        id: "C001",
+        agentId: "agent-001",
+        firstName: "Alice",
+        lastName: "Johnson",
+        email: "alice.johnson@email.com",
+        phoneNumber: "+6591234567",
+        verificationStatus: "Verified" as const,
+        accountCount: 2,
+      },
+      {
+        id: "C002",
+        agentId: "agent-001",
+        firstName: "Bob",
+        lastName: "James",
+        email: "bob.james@email.com",
+        phoneNumber: "+6591234567",
+        verificationStatus: "Pending" as const,
+        accountCount: 2,
+      },
+      {
+        id: "C003",
+        agentId: "agent-002",
+        firstName: "Charlie",
+        lastName: "Brown",
+        email: "charlie.brown@email.com",
+        phoneNumber: "+6591234568",
+        verificationStatus: "Verified" as const,
+        accountCount: 1,
+      },
+    ]
+
+    // Filter clients for current agent only
+    const agentClients = ALL_DUMMY_CLIENTS.filter(client => client.agentId === currentAgentId)
+    setClients(agentClients)
+    setLoading(false)
+
+    // fetchClients() // Uncomment when API is ready
   }, [])
 
   const fetchClients = async () => {
     try {
       const user = getUser()
-      const response = await fetch(`/api/clients?agentId=${user?.id}`)
-      const data = await response.json()
-      setClients(data)
+      const response = await apiClient.get<Client[]>(`/api/clients?agentId=${user?.id}`)
+      if (response.data) {
+        setClients(response.data)
+      }
     } catch (error) {
       console.error("Failed to fetch clients:", error)
     } finally {
@@ -54,7 +100,7 @@ export function ClientList() {
 
   const handleDelete = async (clientId: string) => {
     try {
-      await fetch(`/api/clients/${clientId}`, { method: "DELETE" })
+      await apiClient.delete(`/api/clients/${clientId}`)
       await fetchClients()
     } catch (error) {
       console.error("Failed to delete client:", error)
@@ -125,13 +171,13 @@ export function ClientList() {
                             <Camera className="h-4 w-4" />
                           </Button>
                         )}
-                        <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/${client.id}`)}>
+                        <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}>
                           <Eye className="h-4 w-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => router.push(`/agent/clients/${client.id}/edit`)}
+                          onClick={() => router.push(`/agent/clients/edit?id=${client.id}`)}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -158,7 +204,12 @@ export function ClientList() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteClientId && handleDelete(deleteClientId)}>Delete</AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => deleteClientId && handleDelete(deleteClientId)}
+              className="font-semibold px-6 py-2.5 rounded-md shadow hover:shadow-lg transform hover:scale-[1.02] transition-all duration-150"
+            >
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

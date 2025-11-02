@@ -25,11 +25,6 @@ export function Sidebar() {
       href: "/admin/users",
     },
     {
-      label: "Accounts",
-      icon: CreditCard,
-      href: "/admin/accounts",
-    },
-    {
       label: "View Transactions",
       icon: ArrowRightLeft,
       href: "/admin/transactions",
