@@ -128,7 +128,7 @@ export function AccountList({ clientId }: { clientId: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancell</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteAccountId && handleDelete(deleteAccountId)}>
               Delete
             </AlertDialogAction>
