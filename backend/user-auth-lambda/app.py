@@ -19,9 +19,17 @@ oauth.register(**AuthConfig.get_oauth_config())
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-COOKIE_SECURE = os.getenv('AUTH_COOKIE_SECURE', 'false').lower() == 'true'
+# Cookie configuration
+# For production deployments we want cross-site auth flows to work:
+# - SameSite=None and Secure=True are required for cookies used across different origins
+# - In development (FLASK_ENV != 'production') we preserve the previous defaults for easier local testing
+FLASK_ENV_VAL = os.getenv('FLASK_ENV', os.getenv('ENV', 'development'))
+_default_secure = 'true' if FLASK_ENV_VAL == 'production' else 'false'
+COOKIE_SECURE = os.getenv('AUTH_COOKIE_SECURE', _default_secure).lower() == 'true'
 COOKIE_DOMAIN: Optional[str] = os.getenv('AUTH_COOKIE_DOMAIN')
-COOKIE_SAMESITE = os.getenv('AUTH_COOKIE_SAMESITE', 'Lax')
+# default SameSite: None in production (required for cross-site), Lax for dev
+_default_samesite = 'None' if FLASK_ENV_VAL == 'production' else 'Lax'
+COOKIE_SAMESITE = os.getenv('AUTH_COOKIE_SAMESITE', _default_samesite)
 REFRESH_TOKEN_MAX_AGE = int(os.getenv('AUTH_REFRESH_TOKEN_MAX_AGE', 60 * 60 * 24 * 30))
 
 def set_cookie(response, name: str, value: str, max_age: Optional[int], http_only: bool = True):
