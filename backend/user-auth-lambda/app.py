@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 
 # Set cookie attributes directly in the code
 COOKIE_SECURE = True  # Ensure HTTPS is used
-COOKIE_DOMAIN = None  # No domain restriction for same domain
-COOKIE_SAMESITE = 'Lax'  # Use Lax for same-site requests
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Must match CloudFront domain
+COOKIE_SAMESITE = 'None'  # Required for cross-site cookies through CloudFront
 REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
