@@ -70,6 +70,7 @@ class VerificationStrategy(ABC):
             VerificationStatus: Verification result (VERIFIED, REJECTED, PENDING)
         """
         pass
+    
 
 
 class DefaultVerificationStrategy(VerificationStrategy):
