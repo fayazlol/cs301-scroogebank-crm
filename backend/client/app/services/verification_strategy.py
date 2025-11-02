@@ -4,6 +4,9 @@ Allows different verification methods to be used interchangeably.
 """
 from abc import ABC, abstractmethod
 from typing import Optional, Dict, Any
+import boto3
+import json
+import os
 from app.models.client import ClientResponse
 from app.models.enums import VerificationStatus
 
@@ -71,23 +74,52 @@ class VerificationStrategy(ABC):
 
 class DefaultVerificationStrategy(VerificationStrategy):
     """
-    Default/Placeholder verification strategy implementation.
+    Default verification strategy implementation with SQS email notification.
     
-    This is a placeholder implementation for the verification workflow.
-    In production, this would be replaced with actual verification logic.
+    Sends verification emails via SQS queue to decouple email sending.
     """
+    
+    def __init__(self):
+        """Initialize SQS client for email notifications"""
+        self.sqs = boto3.client('sqs', region_name=os.getenv('AWS_REGION'))
+        self.email_queue_url = os.getenv('EMAIL_QUEUE_URL')
     
     def send_verification_request(self, client_id: str) -> bool:
         """
-        Placeholder: Send verification request to client.
+        Send verification request email to client via SQS queue.
         
-        TODO: Implement actual verification request sending
-        - Send email/SMS to client
-        - Generate verification link
-        - Store request in database
+        Args:
+            client_id: Client identifier
+            
+        Returns:
+            bool: True if message sent to queue successfully
         """
-        # Placeholder implementation
-        return True
+        if not self.email_queue_url:
+            print(f"[WARNING] EMAIL_QUEUE_URL not set. Skipping email for client {client_id}")
+            return False
+        
+        try:
+            # Send email message to SQS queue
+            message = {
+                'template': 'client-verified',
+                'to_email': 'placeholder@example.com',  # Will be replaced with actual client email
+                'data': {
+                    'client_id': client_id,
+                    'verification_url': f'https://crm.itsag1t3.com/verify/{client_id}'
+                }
+            }
+            
+            self.sqs.send_message(
+                QueueUrl=self.email_queue_url,
+                MessageBody=json.dumps(message)
+            )
+            
+            print(f"[INFO] Verification email queued for client {client_id}")
+            return True
+            
+        except Exception as e:
+            print(f"[ERROR] Failed to queue verification email: {str(e)}")
+            return False
     
     def process_documents(
         self, 

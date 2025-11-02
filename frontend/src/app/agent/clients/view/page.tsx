@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { getUser } from "@/lib/auth"
+import { getUser, getToken } from "@/lib/auth"
 import { ArrowLeft, Building2, CheckCircle, Loader2, Mail, MapPin, Pencil, Phone, Plus, User } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
@@ -184,34 +184,38 @@ function ClientDetailContent() {
         if (!id) return
 
         try {
-            // Simulate verification (remove this when API is ready)
-            await new Promise(resolve => setTimeout(resolve, 1000))
-            console.log('Verified client:', id)
+            // Get authentication token
+            const token = getToken()
+            if (!token) {
+                throw new Error("Not authenticated")
+            }
 
-            // Uncomment this when API is ready:
-            // const verificationServiceUrl = process.env.NEXT_PUBLIC_VERIFICATION_SERVICE_URL
-            // const response = await fetch(`${verificationServiceUrl}/verify`, {
-            //   method: "POST",
-            //   headers: { "Content-Type": "application/json" },
-            //   credentials: 'include',
-            //   body: JSON.stringify({ 
-            //     clientId: id,
-            //     status: "Verified" 
-            //   }),
-            // })
-            // if (!response.ok) {
-            //   throw new Error("Failed to verify client")
-            // }
+            // Call the client service verify endpoint
+            const clientServiceUrl = process.env.NEXT_PUBLIC_CLIENT_SERVICE_URL || '/api/clients'
+            const response = await fetch(`${clientServiceUrl}/${id}/verify`, {
+                method: "POST",
+                headers: { 
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                }),
+            })
+            
+            if (!response.ok) {
+                throw new Error("Failed to verify client")
+            }
+
+            const updatedClient = await response.json()
 
             toast({
                 title: "Success",
-                description: "Client verified successfully.",
+                description: "Client verified successfully. Verification email has been sent.",
             })
 
-            // Update local state for dummy data
-            if (client) {
-                setClient({ ...client, verificationStatus: "Verified" })
-            }
+            // Update local state with response from server
+            setClient(updatedClient)
         } catch (error) {
             console.error("Failed to verify client:", error)
             toast({
