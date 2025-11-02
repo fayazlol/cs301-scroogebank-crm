@@ -4,6 +4,7 @@ on:
     push:
         branches:
             - main
+            - zy-lambda-staging
         paths:
             - "backend/account/**"
             - "backend/client/**"
