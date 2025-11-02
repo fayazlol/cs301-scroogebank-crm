@@ -10,6 +10,7 @@ on:
             - "backend/transaction/**"
             - "backend/user/**"
             - "backend/verification/**"
+            - "backend/user-auth-lambda/**"
 
 jobs:
     deploy:
@@ -25,6 +26,8 @@ jobs:
                       lambda_function: scrooge-crm-dev-user-processor
                     - folder: verification
                       lambda_function: scrooge-crm-dev-verification-processor
+                    - folder: user-auth-lambda
+                      lambda_function: scrooge-crm-dev-user-auth
             fail-fast: false # Allow other matrix jobs to continue if one fails
 
         steps:

@@ -1,52 +1,57 @@
-from flask import Flask, request, jsonify
+from flask import Flask, g
 from flask_cors import CORS
-import os
-import boto3
+from app.config.settings import get_settings
+from app.database.connection import db_connection
+from app.routes.accounts import accounts_bp
+from app.routes.health import health_bp
 
-app = Flask(__name__)
-CORS(app)
+def create_app():
+    """Application factory pattern"""
+    app = Flask(__name__)
+    
+    # Load settings
+    settings = get_settings()
+    app.config['DEBUG'] = settings.DEBUG
+    
+    # Enable CORS
+    # For local development, allow requests from the frontend dev server and
+    # support credentials so cookies can be used for authentication.
+    # In production, replace the origin with your deployed frontend domain.
+    CORS(app, resources={
+        r"/*": {
+            "origins": ["http://localhost:3000"],  # update for prod
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"]
+        }
+    }, supports_credentials=True)
+    
+    # Initialize database
+    db_connection.initialize()
+    
+    # Register blueprints
+    app.register_blueprint(health_bp)
+    app.register_blueprint(accounts_bp)
+    
+    # Request teardown - cleanup database session
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        db_connection.remove_session()
+    
+    # Error handlers
+    @app.errorhandler(404)
+    def not_found(error):
+        return {'error': 'Not found'}, 404
+    
+    @app.errorhandler(500)
+    def internal_error(error):
+        db_connection.remove_session()
+        return {'error': 'Internal server error'}, 500
+    
+    return app
 
-dynamodb = boto3.resource(
-    'dynamodb', region_name=os.getenv('AWS_REGION', 'ap-southeast-1'))
-accounts_table = dynamodb.Table(
-    os.getenv('ACCOUNTS_TABLE', 'scrooge-crm-dev-accounts'))
-
-
-@app.route('/health', methods=['GET'])
-def health():
-    return jsonify({'status': 'healthy'}), 200
-
-
-@app.route('/accounts', methods=['GET'])
-def get_accounts():
-    client_id = request.args.get('clientId')
-
-    try:
-        if client_id:
-            response = accounts_table.query(
-                IndexName='ClientIdIndex',
-                KeyConditionExpression='clientId = :clientId',
-                ExpressionAttributeValues={':clientId': client_id}
-            )
-        else:
-            response = accounts_table.scan()
-
-        return jsonify(response['Items']), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/accounts/<account_id>', methods=['GET'])
-def get_account(account_id):
-    try:
-        response = accounts_table.get_item(Key={'id': account_id})
-        if 'Item' not in response:
-            return jsonify({'error': 'Account not found'}), 404
-        return jsonify(response['Item']), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
+# Create app instance
+app = create_app()
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5002, debug=os.getenv(
-        'FLASK_DEBUG', 'False') == 'True')
+    settings = get_settings()
+    app.run(host='0.0.0.0', port=8000, debug=settings.DEBUG)

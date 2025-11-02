@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  accounts-service:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - COGNITO_REGION=ap-southeast-1
+      - COGNITO_USER_POOL_ID=${COGNITO_USER_POOL_ID}
+      - COGNITO_CLIENT_ID=${COGNITO_CLIENT_ID}
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=3306
+      - DB_NAME=banking
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DEBUG=True
+    volumes:
+      - ./app:/app/app
+    depends_on:
+      - mysql
+    networks:
+      - app-network
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpassword
+      - MYSQL_DATABASE=banking
+      - MYSQL_USER=bankuser
+      - MYSQL_PASSWORD=bankpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - app-network
+
+volumes:
+  mysql-data:
+
+networks:
+  app-network:
+    driver: bridge

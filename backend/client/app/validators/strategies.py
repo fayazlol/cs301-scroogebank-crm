@@ -1,0 +1,203 @@
+"""
+Client validators using Strategy pattern.
+Each validator follows Single Responsibility Principle.
+"""
+from abc import ABC, abstractmethod
+from datetime import date
+from typing import Any, Dict, Optional
+import re
+from app.exceptions.client_exceptions import (
+    InvalidNameError,
+    InvalidDateOfBirthError,
+    InvalidPhoneFormatError,
+    InvalidPostalCodeError,
+    InvalidCountryError,
+    InvalidGenderError
+)
+
+
+class ValidatorStrategy(ABC):
+    """Abstract base class for validation strategies (Strategy Pattern)"""
+    
+    @abstractmethod
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> Any:
+        """
+        Validate a value and return the cleaned/normalized value.
+        
+        Args:
+            value: The value to validate
+            context: Optional context (e.g., other field values)
+            
+        Returns:
+            The cleaned/normalized value
+            
+        Raises:
+            Validation exception if validation fails
+        """
+        pass
+
+
+class NameValidator(ValidatorStrategy):
+    """Validator for name fields (alphabetic and spaces only)"""
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
+        """Validate name contains only alphabetic characters and spaces"""
+        if value is None:
+            raise InvalidNameError('Name cannot be None')
+            
+        if not isinstance(value, str):
+            raise InvalidNameError('Name must be a string')
+            
+        if not re.match(r'^[A-Za-z\s]+$', value):
+            raise InvalidNameError('Must contain only alphabetic characters and spaces')
+            
+        return value.strip()
+
+
+class DateOfBirthValidator(ValidatorStrategy):
+    """Validator for date of birth (age 18-100)"""
+    
+    MIN_AGE = 18
+    MAX_AGE = 100
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> date:
+        """Validate date of birth is in past and age is between 18-100"""
+        if value is None:
+            return value
+            
+        if not isinstance(value, date):
+            raise InvalidDateOfBirthError('Date of birth must be a valid date')
+            
+        if value >= date.today():
+            raise InvalidDateOfBirthError('Date of birth must be in the past')
+        
+        today = date.today()
+        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+        
+        if age < self.MIN_AGE:
+            raise InvalidDateOfBirthError(f'Age must be at least {self.MIN_AGE} years')
+        if age > self.MAX_AGE:
+            raise InvalidDateOfBirthError(f'Age must be at most {self.MAX_AGE} years')
+        
+        return value
+
+
+class PhoneValidator(ValidatorStrategy):
+    """Validator for phone number format"""
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
+        """Validate phone number format (+1234567890, 10-15 digits after +)"""
+        if value is None:
+            return value
+            
+        if not isinstance(value, str):
+            raise InvalidPhoneFormatError('Phone number must be a string')
+            
+        value = value.strip()
+        
+        # Must start with + and contain 10-14 digits after + (total length 11-15)
+        if not re.match(r'^\+\d{10,15}$', value):
+            raise InvalidPhoneFormatError(
+                'Phone number must be in format +1234567890 with 10-15 digits after +'
+            )
+        
+        return value
+
+
+class PostalCodeValidator(ValidatorStrategy):
+    """Validator for postal code format (country-specific)"""
+    
+    # Country-specific postal code patterns
+    POSTAL_CODE_PATTERNS = {
+        'singapore': r'^\d{6}$'
+    }
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
+        """Validate postal code matches country format"""
+        if value is None:
+            return value
+            
+        if not isinstance(value, str):
+            raise InvalidPostalCodeError('Postal code must be a string')
+        
+        # Get country from context
+        country = ''
+        if context:
+            country = context.get('country', '').lower()
+        
+        if country == 'singapore':
+            if not re.match(self.POSTAL_CODE_PATTERNS['singapore'], value):
+                raise InvalidPostalCodeError('Singapore postal code must be 6 digits')
+        
+        return value
+
+
+class CountryValidator(ValidatorStrategy):
+    """Validator for country field"""
+    
+    ALLOWED_COUNTRIES = {'singapore'}
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
+        """Validate country is allowed"""
+        if value is None:
+            return value
+            
+        if not isinstance(value, str):
+            raise InvalidCountryError('Country must be a string')
+        
+        country_lower = value.lower()
+        if country_lower not in self.ALLOWED_COUNTRIES:
+            raise InvalidCountryError(f'Country must be one of: {", ".join(self.ALLOWED_COUNTRIES)}')
+        
+        return value
+
+
+class GenderValidator(ValidatorStrategy):
+    """Validator for gender enum field"""
+    
+    def __init__(self, gender_enum):
+        """
+        Initialize validator with Gender enum.
+        
+        Args:
+            gender_enum: The Gender enum class
+        """
+        self.gender_enum = gender_enum
+        self.allowed_values = [member.value for member in gender_enum]
+    
+    def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> Any:
+        """
+        Validate gender value matches enum.
+        
+        Supports both enum members and string values.
+        """
+        if value is None:
+            return value
+        
+        # If already an enum member, return it
+        if isinstance(value, self.gender_enum):
+            return value
+        
+        # If string, try to match with enum values
+        if isinstance(value, str):
+            # Try exact match first
+            try:
+                return self.gender_enum(value)
+            except ValueError:
+                # Try case-insensitive match
+                value_lower = value.lower()
+                for member in self.gender_enum:
+                    if member.value.lower() == value_lower:
+                        return member
+                
+                # No match found
+                raise InvalidGenderError(
+                    f'Gender must be one of: {", ".join(self.allowed_values)}. '
+                    f'Received: "{value}"'
+                )
+        
+        # Invalid type
+        raise InvalidGenderError(
+            f'Gender must be a string or enum value. Allowed values: {", ".join(self.allowed_values)}'
+        )
+
