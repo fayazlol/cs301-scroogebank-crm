@@ -201,8 +201,8 @@ module "email_queue" {
 
   create_queue_policy = true
   allowed_sender_arns = [
-    # module.ecs_services["client"].task_role_arn,
-    # module.ecs_services["account"].task_role_arn,
+    module.ecs_services["client"].task_role_arn,
+    module.ecs_services["account"].task_role_arn,
   ]
 }
 
