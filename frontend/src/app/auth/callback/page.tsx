@@ -1,30 +1,34 @@
 "use client"
 
 import { useEffect, useMemo } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { authService } from "@/lib/auth-service"
 import type { User, AuthTokens } from "@/lib/auth-service"
 
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const paramMap = useMemo(() => Object.fromEntries(searchParams.entries()), [searchParams])
+  const paramMap = useMemo(() => ({} as Record<string, string>), [])
 
   useEffect(() => {
-    // Wait until query parameters are available after hydration
-    if (!('id_token' in paramMap)) {
+    // Wait until the window is available after hydration and parse search params
+    if (typeof window === "undefined") return
+    const searchParams = new URLSearchParams(window.location.search)
+    const entries = Object.fromEntries(searchParams.entries())
+
+    // guard: ensure expected param present
+    if (!('id_token' in entries)) {
       return
     }
 
-    const idToken = paramMap.id_token
-    const accessToken = paramMap.access_token
-    const expiresAt = paramMap.expires_at
-    const email = paramMap.email
-    const givenName = paramMap.given_name
-    const familyName = paramMap.family_name
-    const preferredUsername = paramMap.preferred_username
-    const role = paramMap.role
-    const sub = paramMap.sub
+    const idToken = entries.id_token
+    const accessToken = entries.access_token
+    const expiresAt = entries.expires_at
+    const email = entries.email
+    const givenName = entries.given_name
+    const familyName = entries.family_name
+    const preferredUsername = entries.preferred_username
+    const role = entries.role
+    const sub = entries.sub
 
     if (!idToken || !email || !role) {
       console.error("Missing required authentication parameters in callback", {
