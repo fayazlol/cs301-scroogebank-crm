@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.utils.auth import require_jwt
+from app.api.decorators import require_agent_or_admin
 from app.routes.command_handler import (
     CreateClientCommand,
     GetClientCommand,
@@ -14,7 +14,7 @@ client_bp = Blueprint('clients', __name__)
 
 
 @client_bp.route('/', methods=['POST'])
-@require_jwt
+@require_agent_or_admin
 def create_client():
     """Create client profile"""
     command = CreateClientCommand()
@@ -23,7 +23,7 @@ def create_client():
 
 
 @client_bp.route('/<client_id>', methods=['GET'])
-@require_jwt
+@require_agent_or_admin
 def get_client(client_id):
     """Get client by id"""
     command = GetClientCommand(client_id)
@@ -32,7 +32,7 @@ def get_client(client_id):
 
 
 @client_bp.route('/agent', methods=['GET'])
-@require_jwt
+@require_agent_or_admin
 def get_agent_clients():
     """Get all clients for current agent"""
     command = GetAgentClientsCommand()
@@ -41,7 +41,7 @@ def get_agent_clients():
 
 
 @client_bp.route('/<client_id>', methods=['PUT'])
-@require_jwt
+@require_agent_or_admin
 def update_client(client_id):
     """Update client profile"""
     command = UpdateClientCommand(client_id)
@@ -50,7 +50,7 @@ def update_client(client_id):
 
 
 @client_bp.route('/<client_id>/verify', methods=['POST'])
-@require_jwt
+@require_agent_or_admin
 def verify_client(client_id):
     """Verify client identity (placeholder workflow)"""
     command = VerifyClientCommand(client_id)
@@ -59,7 +59,7 @@ def verify_client(client_id):
 
 
 @client_bp.route('/<client_id>', methods=['DELETE'])
-@require_jwt
+@require_agent_or_admin
 def delete_client(client_id):
     """Soft delete client profile"""
     command = DeleteClientCommand(client_id)
