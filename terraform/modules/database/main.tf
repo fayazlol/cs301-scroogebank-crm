@@ -1,28 +1,28 @@
-# -----------------------------------------------------------------------------
-# DATABASE SUBNET GROUP
-# Defines which subnets the RDS and ElastiCache clusters can be placed in.
-# -----------------------------------------------------------------------------
+# # -----------------------------------------------------------------------------
+# # DATABASE SUBNET GROUP
+# # Defines which subnets the RDS and ElastiCache clusters can be placed in.
+# # -----------------------------------------------------------------------------
 resource "aws_db_subnet_group" "main" {
   name       = "${var.project_name}-${var.service_name}-db-sng-${var.environment}"
   subnet_ids = var.database_subnet_ids
 }
 
-# -----------------------------------------------------------------------------
-# ELASTICACHE SUBNET GROUP (conditional)
-# Defines which subnets the ElastiCache Redis cluster can be placed in.
-# Only created if Redis is enabled for this service.
-# -----------------------------------------------------------------------------
+# # -----------------------------------------------------------------------------
+# # ELASTICACHE SUBNET GROUP (conditional)
+# # Defines which subnets the ElastiCache Redis cluster can be placed in.
+# # Only created if Redis is enabled for this service.
+# # -----------------------------------------------------------------------------
 resource "aws_elasticache_subnet_group" "redis" {
   count      = var.enable_redis ? 1 : 0
   name       = "${var.project_name}-${var.service_name}-redis-sng-${var.environment}"
   subnet_ids = var.database_subnet_ids # Often share the same subnets as RDS
 }
 
-# -----------------------------------------------------------------------------
-# AWS SECRETS MANAGER
-# All database services share the same password secret
-# The secret is stored as JSON with multiple fields (username, password, host, etc.)
-# -----------------------------------------------------------------------------
+# # -----------------------------------------------------------------------------
+# # AWS SECRETS MANAGER
+# # All database services share the same password secret
+# # The secret is stored as JSON with multiple fields (username, password, host, etc.)
+# # -----------------------------------------------------------------------------
 data "aws_secretsmanager_secret" "db_password" {
   name = "${var.project_name}dbpassword-${var.environment}"
 }
@@ -35,15 +35,16 @@ locals {
   db_secret = jsondecode(data.aws_secretsmanager_secret_version.db_password.secret_string)
 }
 
-# -----------------------------------------------------------------------------
-# AURORA POSTGRESQL CLUSTER (MULTI-AZ)
-# This resource defines the overall Aurora cluster, managing the shared storage,
-# database name, credentials, and the single endpoint for your application to connect to.
-# -----------------------------------------------------------------------------
+# # -----------------------------------------------------------------------------
+# # AURORA POSTGRESQL CLUSTER (MULTI-AZ)
+# # This resource defines the overall Aurora cluster, managing the shared storage,
+# # database name, credentials, and the single endpoint for your application to connect to.
+# # -----------------------------------------------------------------------------
 resource "aws_rds_cluster" "main" {
   cluster_identifier      = "${var.project_name}-${var.service_name}-aurora-cluster-${var.environment}"
   engine                  = "aurora-postgresql"
-  engine_version          = "15.5"
+  engine_version          = "15.8"
+  engine_mode             = "provisioned"
   database_name           = "${var.db_name}db"
   master_username         = var.db_username
   master_password         = local.db_secret.password 
@@ -113,7 +114,7 @@ resource "aws_elasticache_cluster" "redis" {
   count                = var.enable_redis ? 1 : 0
   cluster_id           = "${var.project_name}-${var.service_name}-redis-${var.environment}"
   engine               = "redis"
-  node_type            = "cache.t3.small" 
+  node_type            = "cache.t2.micro" 
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
   engine_version       = "7.0"

@@ -24,7 +24,7 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_role_policy" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
-# Additional policy for Secrets Manager access
+# Additional policy for Secrets Manager access and CloudWatch Logs
 resource "aws_iam_role_policy" "ecs_task_execution_secrets" {
   name = "${var.project_name}-ecs-execution-secrets-${var.environment}"
   role = aws_iam_role.ecs_task_execution_role.id
@@ -40,6 +40,15 @@ resource "aws_iam_role_policy" "ecs_task_execution_secrets" {
         Resource = [
           var.db_password_secret_arn
         ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "*"
       }
     ]
   })
@@ -109,6 +118,18 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
     ]
   })
 }
+
+# Attach additional IAM policies (e.g., SES, SQS)
+resource "aws_iam_role_policy_attachment" "additional_policies" {
+  for_each   = toset(var.additional_task_policy_arns)
+  role       = aws_iam_role.ecs_task_role.name
+  policy_arn = each.value
+}
+
+# # Use the LabRole for simplified permissions (if available)
+# data "aws_iam_role" "lab_role" {
+#   name = "LabRole"
+# }
 
 # # Use the LabRole for simplified permissions (if available)
 # data "aws_iam_role" "lab_role" {

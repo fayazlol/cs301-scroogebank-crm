@@ -9,7 +9,7 @@ on:
             - "backend/log/**"
             - "backend/transaction/**"
             - "backend/user/**"
-            - "backend/verification/**"
+            - "backend/mailer/**"
             - "backend/user-auth-lambda/**"
 
 jobs:
@@ -24,8 +24,8 @@ jobs:
                       lambda_function: scrooge-crm-dev-transaction-processor
                     - folder: user
                       lambda_function: scrooge-crm-dev-user-processor
-                    - folder: verification
-                      lambda_function: scrooge-crm-dev-verification-processor
+                    - folder: mailer
+                      lambda_function: scrooge-crm-dev-mailer
                     - folder: user-auth-lambda
                       lambda_function: scrooge-crm-dev-user-auth
             fail-fast: false # Allow other matrix jobs to continue if one fails

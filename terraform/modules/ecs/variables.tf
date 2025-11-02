@@ -82,3 +82,10 @@ variable "memory_target_value" {
   type        = number
   default     = 80
 }
+
+# --- Additional IAM Permissions ---
+variable "additional_task_policy_arns" {
+  description = "List of additional IAM policy ARNs to attach to the task role (e.g., SES, SQS)"
+  type        = list(string)
+  default     = []
+}

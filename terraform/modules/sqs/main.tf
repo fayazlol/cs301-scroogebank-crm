@@ -43,3 +43,34 @@ resource "aws_sqs_queue" "dlq" {
     Purpose     = "Dead Letter Queue"
   }
 }
+# -----------------------------------------------------------------------------
+# QUEUE POLICY (Optional)
+# Controls access to the queue - only specified ARNs can send messages
+# -----------------------------------------------------------------------------
+resource "aws_sqs_queue_policy" "main" {
+  count     = var.create_queue_policy && length(var.allowed_sender_arns) > 0 ? 1 : 0
+  queue_url = aws_sqs_queue.main.id
+  policy    = data.aws_iam_policy_document.queue_policy[0].json
+}
+
+data "aws_iam_policy_document" "queue_policy" {
+  count = var.create_queue_policy && length(var.allowed_sender_arns) > 0 ? 1 : 0
+
+  statement {
+    sid    = "AllowSendMessage"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = var.allowed_sender_arns
+    }
+
+    actions = [
+      "sqs:SendMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:GetQueueUrl",
+    ]
+
+    resources = [aws_sqs_queue.main.arn]
+  }
+}

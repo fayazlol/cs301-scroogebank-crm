@@ -40,6 +40,33 @@ variable "db_password" {
   sensitive   = true
 }
 
+# Database configuration for each microservice
+variable "databases" {
+  description = "Map of databases to create, one per microservice"
+  type = map(object({
+    db_name             = string
+    enable_redis        = bool
+    enable_read_replica = bool
+  }))
+  default = {
+    user = {
+      db_name             = "userservice"
+      enable_redis        = true
+      enable_read_replica = true
+    }
+    client = {
+      db_name             = "clientservice"
+      enable_redis        = true
+      enable_read_replica = true
+    }
+    # transaction = {
+    #   db_name             = "transactionservice"
+    #   enable_redis        = false
+    #   enable_read_replica = true
+    # }
+  }
+}
+
 variable "domain_name" {
   description = "The custom domain name for the application (e.g., crm.yourdomain.com)."
   type        = string
