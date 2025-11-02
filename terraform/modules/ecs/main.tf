@@ -1,23 +1,8 @@
 # -----------------------------------------------------------------------------
 # ECR (Elastic Container Registry) REPOSITORY
-# A private Docker image registry to store your application's container images.
 # -----------------------------------------------------------------------------
-resource "aws_ecr_repository" "main" {
+data "aws_ecr_repository" "main" {
   name = "${var.project_name}-app-${var.environment}"
-
-  # can enable if we can afford, its like 0.09 per image scanned
-  # image_scanning_configuration {
-  #   scan_on_push = true
-  # }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-
-  tags = {
-    Name        = "${var.project_name}-app-${var.environment}"
-    Environment = var.environment
-  }
 }
 
 # -----------------------------------------------------------------------------
@@ -36,7 +21,7 @@ resource "aws_ecs_task_definition" "main" {
 
   container_definitions = jsonencode([{
     name      = "${var.project_name}-container"
-    image     = "${aws_ecr_repository.main.repository_url}:latest"
+    image     = "${data.aws_ecr_repository.main.repository_url}:latest"
     essential = true
     
     portMappings = [{
