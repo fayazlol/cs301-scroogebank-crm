@@ -121,6 +121,7 @@ module "user_auth_lambda" {
     OAUTH_LOGOUT_URI       = "https://${var.domain_name}/login"
     OAUTH_REDIRECT_URI     = "https://${var.domain_name}/authorize"
     OAUTH_SCOPES           = "openid profile"
+    FLASK_SECRET_KEY       = var.flask_secret_key
   }
 
   enable_schedule = false

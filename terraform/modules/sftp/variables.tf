@@ -26,7 +26,7 @@ variable "sftp_secret_id" {
 variable "instance_type" {
   description = "EC2 instance type for SFTP server"
   type        = string
-  default     = "t3.micro"
+  default     = "t2.micro"
 }
 
 variable "allowed_cidr_blocks" {

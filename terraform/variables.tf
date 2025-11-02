@@ -85,6 +85,12 @@ variable "cognito_logout_urls" {
   default     = []
 }
 
+variable "flask_secret_key" {
+  description = "Secret key for Flask session encryption in user-auth Lambda. Must be a secure random string."
+  type        = string
+  sensitive   = true
+}
+
 # SFTP Lambda configuration
 variable "sftp_secret_name" {
   description = "Name of the Secrets Manager secret that contains SFTP credentials (optional)."

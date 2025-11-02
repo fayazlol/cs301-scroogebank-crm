@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 
 # Set cookie attributes directly in the code
 COOKIE_SECURE = True  # Ensure HTTPS is used
-COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Match your domain
-COOKIE_SAMESITE = 'None'  # Allow cross-site requests
+COOKIE_DOMAIN = None  # No domain restriction for same domain
+COOKIE_SAMESITE = 'Lax'  # Use Lax for same-site requests
 REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
@@ -162,6 +162,7 @@ def authorize():
             redirect_url = 'https://crm.itsag1t3.com/'
 
         response = redirect(redirect_url)
+        print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
         set_auth_cookies(response, token)
 
         # Diagnostic: print masked Set-Cookie headers that will be sent to the client.

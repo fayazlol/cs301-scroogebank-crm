@@ -42,8 +42,6 @@ resource "aws_lb_target_group" "lambda" {
   for_each    = var.lambda_integrations
   name        = "${each.key}-tg-${var.environment}"
   target_type = "lambda"
-  
-  lambda_multi_value_headers_enabled = true
 
   tags = {
     Name        = "${each.key}-tg-${var.environment}"
