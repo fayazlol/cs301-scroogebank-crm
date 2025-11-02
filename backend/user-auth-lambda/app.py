@@ -66,6 +66,7 @@ def set_auth_cookies(response, token: dict):
 
     if expires_at:
         set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
+        
 
     # set convenient user info cookies for username, role(s) and email
     # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
