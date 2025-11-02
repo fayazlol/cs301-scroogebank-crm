@@ -127,6 +127,18 @@ def authorize():
         print(f"Request args: {request.args}")
         print(f"Request form: {request.form}")
         token = oauth.oidc.authorize_access_token()
+        # Do NOT log tokens themselves in production. Log safe diagnostics (keys/presence) to troubleshoot.
+        try:
+            token_keys = list(token.keys()) if token else None
+        except Exception:
+            token_keys = None
+        logger.info("authorize: token keys=%s", token_keys)
+        logger.info(
+            "authorize: has_access_token=%s has_id_token=%s has_refresh_token=%s",
+            bool(token.get('access_token')) if token else False,
+            bool(token.get('id_token')) if token else False,
+            bool(token.get('refresh_token')) if token else False,
+        )
         print(f"Token received: {token}")   
         userinfo = token.get('userinfo', {})
         print(f"Userinfo: {userinfo}")
