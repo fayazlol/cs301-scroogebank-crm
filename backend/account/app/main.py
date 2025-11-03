@@ -35,14 +35,14 @@ def create_app():
         try:
             import os
             from sqlalchemy import text
-            engine = db_connection.engine
             
             # Read the SQL script file
             sql_file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'init_postgres.sql')
             with open(sql_file_path, 'r') as f:
                 sql_script = f.read()
             
-            with engine.connect() as conn:
+            # Use the private _engine attribute
+            with db_connection._engine.connect() as conn:
                 conn.execute(text(sql_script))
                 conn.commit()
             
