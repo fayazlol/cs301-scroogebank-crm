@@ -36,8 +36,8 @@ def create_app():
             import os
             from sqlalchemy import text
             
-            # Read the SQL script file
-            sql_file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'init_postgres.sql')
+            # Read the SQL script file (in /app directory in container)
+            sql_file_path = '/app/init_postgres.sql'
             with open(sql_file_path, 'r') as f:
                 sql_script = f.read()
             
