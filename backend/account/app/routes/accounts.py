@@ -38,6 +38,19 @@ def account_to_response(account: AccountDB) -> dict:
 
 accounts_bp = Blueprint('accounts', __name__, url_prefix='/api/accounts')
 
+@accounts_bp.route('/debug/headers', methods=['GET'])
+def debug_headers():
+    """Debug endpoint to show all request headers (REMOVE IN PRODUCTION!)"""
+    headers = dict(request.headers)
+    alb_headers = {
+        k: v for k, v in headers.items() 
+        if k.lower().startswith('x-amzn-oidc') or k.lower() in ['authorization', 'cookie']
+    }
+    return jsonify({
+        'alb_auth_headers': alb_headers,
+        'all_headers': headers
+    }), 200
+
 @accounts_bp.route('/', methods=['POST'])
 @require_agent_or_admin
 def create_account():
