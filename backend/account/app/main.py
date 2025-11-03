@@ -29,7 +29,7 @@ def create_app():
     db_connection.initialize()
     
     # Temporary endpoint to initialize database schema (must be before blueprints)
-    @app.route('/api/init-db', methods=['POST'])
+    @app.route('/api/accounts/_internal/init-db', methods=['POST'])
     def init_database():
         """One-time endpoint to create database tables"""
         try:
