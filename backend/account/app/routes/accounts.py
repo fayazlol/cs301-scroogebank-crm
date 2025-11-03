@@ -134,7 +134,12 @@ def get_my_accounts():
 
         accounts = account_service.get_accounts_by_agent(preferred_username)
         
-        return jsonify([account_to_response(acc) for acc in accounts]), 200
+        response = jsonify([account_to_response(acc) for acc in accounts])
+        # Prevent CloudFront from caching user-specific data
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response, 200
         
     except Exception as e:
         current_app.logger.exception("Failed to fetch agent accounts")
