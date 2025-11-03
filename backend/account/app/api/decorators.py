@@ -1,32 +1,77 @@
 from functools import wraps
 from flask import request, jsonify, g
 from typing import List, Optional, Tuple
+import jwt
+import json
+import base64
 from app.services.auth_service import get_auth_service, TokenPayload
 from app.models.enums import UserRole
 
 
+def decode_alb_header(header_value: str) -> Optional[dict]:
+    """
+    Decode ALB-provided header value.
+    ALB can provide headers as JWT or base64-encoded JSON.
+    """
+    if not header_value:
+        return None
+    
+    # If it looks like a JWT (has two dots), try decoding as JWT
+    if header_value.count('.') == 2:
+        try:
+            # Decode without verification (ALB already verified)
+            # For production, you may want to verify signature using Cognito JWKS
+            decoded = jwt.decode(header_value, options={"verify_signature": False})
+            return decoded
+        except Exception:
+            pass
+    
+    # Try base64-url decoding
+    try:
+        # Add padding if needed
+        padding = '=' * (-len(header_value) % 4)
+        decoded_bytes = base64.urlsafe_b64decode(header_value + padding)
+        return json.loads(decoded_bytes)
+    except Exception:
+        return None
+
+
 def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dict], Optional[int]]:
-    """Extract token and role from cookie (preferred) or Authorization header.
+    """
+    Extract token and role from ALB headers (preferred), cookie, or Authorization header.
+    
+    Priority:
+    1. ALB-injected headers (x-amzn-oidc-data, x-amzn-oidc-accesstoken)
+    2. Cookie token (legacy)
+    3. Authorization header (API clients)
 
     Returns: (token, role, error_dict_or_None, status_code_or_None)
     """
-    # Prefer cookie token if present (cookie set by auth flow). We do NOT
-    # rely on a client-provided role cookie — roles will be derived from the
-    # validated token payload (token-first).
+    # Priority 1: ALB-injected headers (when using ALB Authenticate action)
+    alb_data = request.headers.get('x-amzn-oidc-data')
+    alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
+    alb_identity = request.headers.get('x-amzn-oidc-identity')
+    
+    if alb_data or alb_access_token:
+        # ALB provides identity - use access token if available, else use data header
+        token = alb_access_token or alb_data
+        if token:
+            return token, None, None, None
+    
+    # Priority 2: Cookie token (legacy - cookie set by auth flow)
     cookie_token = request.cookies.get('cognito_access_token') or request.cookies.get('cognito_access_token_client')
-
     if cookie_token:
         return cookie_token, None, None, None
 
-    # Fallback to Authorization header
+    # Priority 3: Authorization header (for API clients)
     auth_header = request.headers.get('Authorization')
     if not auth_header:
-        return None, None, {'error': 'Missing Authorization header'}, 401
+        return None, None, {'error': 'Missing authentication (no ALB headers, cookies, or Authorization header)'}, 401
 
     if not auth_header.startswith('Bearer '):
         return None, None, {'error': 'Invalid Authorization header format'}, 401
 
-    return auth_header[7:], None, None, None  # token from header, role will be derived later
+    return auth_header[7:], None, None, None
 
 def require_auth(f):
     """Decorator to require valid JWT authentication"""
