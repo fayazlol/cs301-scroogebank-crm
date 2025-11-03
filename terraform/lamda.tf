@@ -17,7 +17,7 @@
 #   lambda_security_group_id = module.network.lambda_security_group_id
 
 #   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
-#   db_password_secret_arn   = module.transaction_database.db_password_secret_arn
+#   db_password_secret_arn   = module.databases["transaction"].db_password_secret_arn
 
 #   # Grant permissions to send messages to both queue and DLQ 
 #   sqs_send_message_arns = [
@@ -29,13 +29,15 @@
 #   environment_variables = {
 #     SFTP_SECRET_NAME       = aws_secretsmanager_secret.sftp_credentials.name
 #     SFTP_PATH              = var.sftp_path
-#     DB_ENDPOINT            = module.transaction_database.db_cluster_endpoint
-#     DB_READER              = module.transaction_database.db_cluster_reader_endpoint
-#     DB_NAME                = module.transaction_database.db_name
+#     DB_ENDPOINT            = module.databases["transaction"].db_cluster_endpoint
+#     DB_READER              = module.databases["transaction"].db_cluster_reader_endpoint
+#     DB_NAME                = module.databases["transaction"].db_name
 #     DB_USERNAME            = var.db_username
-#     DB_PASSWORD_SECRET_ARN = module.transaction_database.db_password_secret_arn
+#     DB_PASSWORD_SECRET_ARN = module.databases["transaction"].db_password_secret_arn
 #     SQS_LOG_QUEUE_URL      = module.logging_queue.queue_url
 #     SQS_LOG_DLQ_URL        = module.logging_queue.dlq_url
+#     DEFAULT_LIST_LIMIT     = "100"
+#     CORS_ALLOW_ORIGIN      = "*"
 #   }
 
 #   # EventBridge schedule configuration
@@ -53,7 +55,7 @@
 #     Purpose = "Process transaction files from SFTP server"
 #   }
 
-#   depends_on = [module.transaction_database, module.sftp_server, module.logging_queue]
+#   depends_on = [module.databases, module.sftp_server, module.logging_queue]
 # }
 
 # User Management Lambda 
@@ -117,6 +119,7 @@ module "user_auth_lambda" {
   environment_variables = {
     COGNITO_BASE_URL       = module.cognito.cognito_domain_url
     COGNITO_CLIENT_ID      = module.cognito.user_pool_client_id
+    COGNITO_CLIENT_SECRET  = module.cognito.user_pool_client_secret
     COGNITO_USER_POOL_ID   = module.cognito.user_pool_id
     OAUTH_LOGOUT_URI       = "https://${var.domain_name}/login"
     OAUTH_REDIRECT_URI     = "https://${var.domain_name}/authorize"

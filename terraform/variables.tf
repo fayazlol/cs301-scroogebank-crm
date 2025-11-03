@@ -139,7 +139,7 @@ variable "microservices" {
       priority        = 100
     },
     "account" = {
-      path_pattern    = "/account/*"
+      path_pattern    = "/backend/account/*"
       container_port  = 8081
       container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
       task_cpu        = "256"

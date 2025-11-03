@@ -106,18 +106,46 @@ module "alb" {
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
   
+  # Default Cognito auth for HTTPS listener default action
+  default_cognito_auth = {
+    user_pool_arn              = module.cognito.user_pool_arn
+    user_pool_client_id        = module.cognito.user_pool_client_id
+    user_pool_domain           = module.cognito.user_pool_domain
+    on_unauthenticated_request = "authenticate"
+    scope                      = "openid profile"
+    session_cookie_name        = "AWSELBAuthSessionCookie"
+    session_timeout            = 604800
+  }
+  
   lambda_integrations = {
+    user-auth-status = {
+      lambda_arn           = module.user_auth_lambda.lambda_function_arn
+      lambda_function_name = module.user_auth_lambda.lambda_function_name
+      path_patterns        = ["/oauth2/idpresponse*", "/api/auth/status*"]
+      priority             = 89
+      cognito_auth         = null
+    }
+    user-auth = {
+      lambda_arn           = module.user_auth_lambda.lambda_function_arn
+      lambda_function_name = module.user_auth_lambda.lambda_function_name
+      path_patterns        = ["/authorize", "/auth/*", "/login*", "/logout*"]
+      priority             = 90
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 604800
+      }
+    }
     user-processor = {
       lambda_arn           = module.user_lambda.lambda_function_arn
       lambda_function_name = module.user_lambda.lambda_function_name
       path_patterns        = ["/api/users", "/api/users/*"]
       priority             = 100
-    }
-    user-auth = {
-      lambda_arn           = module.user_auth_lambda.lambda_function_arn
-      lambda_function_name = module.user_auth_lambda.lambda_function_name
-      path_patterns        = ["/authorize", "/api/auth/*"]
-      priority             = 90
+      cognito_auth         = null  # No auth required for user processor
     }
   }
   

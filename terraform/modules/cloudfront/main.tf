@@ -12,6 +12,14 @@ function handler(event) {
     var request = event.request;
     var uri = request.uri;
     
+    if (uri.startsWith('/api') || 
+        uri.startsWith('/login') || 
+        uri.startsWith('/logout') || 
+        uri.startsWith('/authorize') || 
+        uri.startsWith('/oauth2')) {
+        return request;
+    }
+    
     if (uri.endsWith('/')) {
         request.uri += 'index.html';
     }
@@ -90,7 +98,7 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- Auth Behavior: /login* ---
   ordered_cache_behavior {
-    path_pattern     = "/login*"
+    path_pattern     = "login*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD", "OPTIONS"]
     target_origin_id = "ALB-${var.project_name}-backend"
@@ -107,7 +115,7 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- Auth Behavior: /logout* ---
   ordered_cache_behavior {
-    path_pattern     = "/logout*"
+    path_pattern     = "logout*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD", "OPTIONS"]
     target_origin_id = "ALB-${var.project_name}-backend"
@@ -125,7 +133,7 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- Auth Behavior: /authorize* ---
   ordered_cache_behavior {
-    path_pattern     = "/authorize*"
+    path_pattern     = "authorize*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD", "OPTIONS"]
     target_origin_id = "ALB-${var.project_name}-backend"
@@ -141,9 +149,27 @@ resource "aws_cloudfront_distribution" "main" {
     max_ttl     = 0
   }
 
+  # --- Auth Behavior: /oauth2/* ---
+  ordered_cache_behavior {
+    path_pattern     = "oauth2/*"
+    allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods   = ["GET", "HEAD", "OPTIONS"]
+    target_origin_id = "ALB-${var.project_name}-backend"
+
+    viewer_protocol_policy = "redirect-to-https"
+    compress               = true
+
+    origin_request_policy_id = "33f36d7e-f396-46d9-90e0-52428a34d9dc"  # AllViewerAndCloudFrontHeaders-2022-06
+    cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"  # CachingDisabled
+
+    min_ttl     = 0
+    default_ttl = 0
+    max_ttl     = 0
+  }
+
   # --- Auth Behavior: /api/auth/status* ---
   ordered_cache_behavior {
-    path_pattern     = "/api/auth/status*"
+    path_pattern     = "api/auth/status*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD", "OPTIONS"]
     target_origin_id = "ALB-${var.project_name}-backend"
@@ -162,7 +188,7 @@ resource "aws_cloudfront_distribution" "main" {
 
   # --- API Behavior (forwards /api/* requests to the ALB) ---
   ordered_cache_behavior {
-    path_pattern     = "/api/*" # Any request to /api/* will go to the ALB
+    path_pattern     = "api/*" # Any request to /api/* will go to the ALB
     allowed_methods  = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods   = ["GET", "HEAD", "OPTIONS"]
     target_origin_id = "ALB-${var.project_name}-backend"
@@ -170,14 +196,9 @@ resource "aws_cloudfront_distribution" "main" {
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
     
-    # Forward all headers, cookies, and query strings for API calls
-    forwarded_values {
-      query_string = true
-      cookies {
-        forward = "all"
-      }
-      headers = ["*"]
-    }
+    # Use managed origin request policy to forward all viewer headers and CloudFront headers
+    origin_request_policy_id = "33f36d7e-f396-46d9-90e0-52428a34d9dc"  # AllViewerAndCloudFrontHeaders-2022-06
+    cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"  # CachingDisabled
 
     min_ttl     = 0
     default_ttl = 0
