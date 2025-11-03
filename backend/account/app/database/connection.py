@@ -57,9 +57,15 @@ class DatabaseConnection:
             # Get password from appropriate source
             db_password = _get_db_password(settings)
             
+            # Choose driver based on engine
+            if settings.DB_ENGINE == 'postgresql':
+                driver = 'postgresql+psycopg2'
+            else:
+                driver = 'mysql+pymysql'
+            
             # Construct database URL with fetched password
             if db_password:
-                database_url = f"mysql+pymysql://{settings.DB_USER}:{db_password}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+                database_url = f"{driver}://{settings.DB_USER}:{db_password}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
             else:
                 raise ValueError("Unable to obtain database password from any configured source")
             

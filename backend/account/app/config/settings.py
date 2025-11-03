@@ -11,10 +11,11 @@ class Settings:
     
     # Database Configuration
     DB_HOST: str = os.getenv('DB_HOST')
-    DB_PORT: int = int(os.getenv('DB_PORT', 3306))
+    DB_PORT: int = int(os.getenv('DB_PORT', 5432))  # Default to PostgreSQL port
     DB_NAME: str = os.getenv('DB_NAME', 'banking')
     DB_USER: str = os.getenv('DB_USER')
     DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')
+    DB_ENGINE: str = os.getenv('DB_ENGINE', 'postgresql')  # 'postgresql' or 'mysql'
     
     # AWS Aurora RDS Configuration
     AWS_REGION: str = os.getenv('AWS_REGION', os.getenv('COGNITO_REGION', 'ap-southeast-1'))
@@ -34,11 +35,17 @@ class Settings:
         Construct database URL. Password will be fetched dynamically for IAM auth.
         For Secrets Manager, password is fetched at connection time.
         """
+        # Choose driver based on engine
+        if self.DB_ENGINE == 'postgresql':
+            driver = 'postgresql+psycopg2'
+        else:
+            driver = 'mysql+pymysql'
+        
         if self.DB_PASSWORD:
-            return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+            return f"{driver}://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         else:
             # IAM auth - password injected at connection time
-            return f"mysql+pymysql://{self.DB_USER}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+            return f"{driver}://{self.DB_USER}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     @property
     def jwks_url(self) -> str:
