@@ -54,4 +54,4 @@ app = create_app()
 
 if __name__ == '__main__':
     settings = get_settings()
-    app.run(host='0.0.0.0', port=8000, debug=settings.DEBUG)
+    app.run(host='0.0.0.0', port=8081, debug=settings.DEBUG)
