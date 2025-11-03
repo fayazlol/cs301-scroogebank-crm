@@ -183,7 +183,7 @@ class TransactionRepository:
         """Create transactions table and indexes if they don't exist."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             logger.info("Creating transactions table if not exists...")
@@ -259,7 +259,7 @@ class TransactionRepository:
         """Save transaction to RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
         
             # Check if transaction already exists
@@ -333,7 +333,7 @@ class TransactionRepository:
         """Check if a transaction exists in the database."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute(
@@ -354,7 +354,7 @@ class TransactionRepository:
         """Find transaction by ID in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             try:
@@ -401,7 +401,7 @@ class TransactionRepository:
         """Get all transactions from RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
@@ -422,7 +422,7 @@ class TransactionRepository:
         """Find transactions by client ID in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
@@ -440,12 +440,18 @@ class TransactionRepository:
             if conn:
                 self.pool.putconn(conn)
 
-    def find_by_account_id(self, account_id: str) -> List[Transaction]:
+    def find_by_account_id(self, account_id: str, limit: int, offset: int) -> List[Transaction]:
         """Find transactions by account ID in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+            cursor.execute(
+                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC LIMIT %s OFFSET %s",
+                (account_id, limit, offset)
+            )
+
             
             cursor.execute(
                 "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC",
@@ -466,7 +472,7 @@ class TransactionRepository:
         """Delete transaction from RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute(
@@ -495,7 +501,7 @@ class TransactionRepository:
         """Count transactions in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute("SELECT COUNT(*) FROM transactions")
@@ -510,6 +516,32 @@ class TransactionRepository:
             if conn:
                 self.pool.putconn(conn)
     
+    def _ensure_connection(self, conn):
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT 1")
+            cur.close()
+            return conn
+        except Exception:
+            # Close and discard bad connection
+            try:
+                self.pool.putconn(conn, close=True)
+            except Exception:
+                pass
+
+            # Get a new one
+            conn = self.pool.getconn()
+
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT 1")
+                cur.close()
+                return conn
+            except Exception:
+                # If even the new one is bad, something is wrong upstream (e.g., DB down)
+                self.pool.putconn(conn, close=True)
+                raise DatabaseError("Database connection is not available")
+
     def close(self):
         """Close RDS database connections."""
         if self.pool:

@@ -31,7 +31,7 @@ class TransactionService:
         """Get all transactions for a specific client."""
         return self.repository.find_by_client_id(client_id)
     
-    def get_transactions_by_account(self, account_id: str) -> List[Transaction]:
+    def get_transactions_by_account(self, account_id: str, limit: int, offset: int) -> List[Transaction]:
         """Get all transactions for a specific account."""
         return self.repository.find_by_account_id(account_id)
     
