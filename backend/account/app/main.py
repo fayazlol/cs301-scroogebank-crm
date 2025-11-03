@@ -1,4 +1,4 @@
-from flask import Flask, g
+from flask import Flask, g, jsonify
 from flask_cors import CORS
 from app.config.settings import get_settings
 from app.database.connection import db_connection
@@ -31,6 +31,28 @@ def create_app():
     # Register blueprints
     app.register_blueprint(health_bp)
     app.register_blueprint(accounts_bp)
+    
+    # Temporary endpoint to initialize database schema
+    @app.route('/api/init-db', methods=['POST'])
+    def init_database():
+        """One-time endpoint to create database tables"""
+        try:
+            import os
+            from sqlalchemy import text
+            engine = db_connection.engine
+            
+            # Read the SQL script file
+            sql_file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'init_postgres.sql')
+            with open(sql_file_path, 'r') as f:
+                sql_script = f.read()
+            
+            with engine.connect() as conn:
+                conn.execute(text(sql_script))
+                conn.commit()
+            
+            return jsonify({'message': 'Database initialized successfully!'}), 200
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
     
     # Request teardown - cleanup database session
     @app.teardown_appcontext
