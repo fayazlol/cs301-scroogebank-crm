@@ -31,6 +31,10 @@ class TransactionService:
         """Get all transactions for a specific client."""
         return self.repository.find_by_client_id(client_id)
     
+    def get_transactions_by_account(self, account_id: str) -> List[Transaction]:
+        """Get all transactions for a specific account."""
+        return self.repository.find_by_account_id(account_id)
+    
     def get_transactions_by_date_range(self, start_date: str, end_date: str) -> List[Transaction]:
         """Get transactions within a date range."""
         all_transactions = self.repository.find_all()
