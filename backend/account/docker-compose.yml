@@ -4,7 +4,7 @@ services:
   accounts-service:
     build: .
     ports:
-      - "8000:8000"
+      - "8081:8081"
     environment:
       - COGNITO_REGION=ap-southeast-1
       - COGNITO_USER_POOL_ID=${COGNITO_USER_POOL_ID}
@@ -14,6 +14,7 @@ services:
       - DB_NAME=banking
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
+      - CORS_ORIGINS=https://crm.itsag1t3.com
       - DEBUG=True
     volumes:
       - ./app:/app/app

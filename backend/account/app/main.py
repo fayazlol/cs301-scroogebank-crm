@@ -1,4 +1,4 @@
-from flask import Flask, g
+from flask import Flask, g, jsonify
 from flask_cors import CORS
 from app.config.settings import get_settings
 from app.database.connection import db_connection
@@ -19,14 +19,36 @@ def create_app():
     # In production, replace the origin with your deployed frontend domain.
     CORS(app, resources={
         r"/*": {
-            "origins": ["http://localhost:3000"],  # update for prod
+            "origins": "https://crm.itsag1t3.com",
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization"]
+            "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
         }
     }, supports_credentials=True)
     
     # Initialize database
     db_connection.initialize()
+    
+    # Temporary endpoint to initialize database schema (must be before blueprints)
+    @app.route('/api/accounts/_internal/init-db', methods=['POST'])
+    def init_database():
+        """One-time endpoint to create database tables"""
+        try:
+            import os
+            from sqlalchemy import text
+            
+            # Read the SQL script file (in /app directory in container)
+            sql_file_path = '/app/init_postgres.sql'
+            with open(sql_file_path, 'r') as f:
+                sql_script = f.read()
+            
+            # Use the private _engine attribute
+            with db_connection._engine.connect() as conn:
+                conn.execute(text(sql_script))
+                conn.commit()
+            
+            return jsonify({'message': 'Database initialized successfully!'}), 200
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
     
     # Register blueprints
     app.register_blueprint(health_bp)
@@ -54,4 +76,4 @@ app = create_app()
 
 if __name__ == '__main__':
     settings = get_settings()
-    app.run(host='0.0.0.0', port=8000, debug=settings.DEBUG)
+    app.run(host='0.0.0.0', port=8081, debug=settings.DEBUG)
