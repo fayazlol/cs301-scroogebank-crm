@@ -5,22 +5,28 @@ from typing import Optional
 
 class Settings:
     
-    COGNITO_REGION: str = os.getenv('COGNITO_REGION')
-    COGNITO_USER_POOL_ID: str = os.getenv('COGNITO_USER_POOL_ID')
-    COGNITO_CLIENT_ID: str = os.getenv('COGNITO_CLIENT_ID')
+    # Cognito Configuration - Not used by account service (ALB handles auth)
+    # Kept for compatibility with auth_service.py if needed
+    COGNITO_REGION: str = os.getenv('COGNITO_REGION', 'ap-southeast-1')
+    COGNITO_USER_POOL_ID: str = os.getenv('COGNITO_USER_POOL_ID', '')
+    COGNITO_CLIENT_ID: str = os.getenv('COGNITO_CLIENT_ID', '')
     
-    # Database Configuration
-    DB_HOST: str = os.getenv('DB_HOST')
-    DB_PORT: int = int(os.getenv('DB_PORT', 5432))  # Default to PostgreSQL port
-    DB_NAME: str = os.getenv('DB_NAME', 'banking')
-    DB_USER: str = os.getenv('DB_USER')
-    DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')
-    DB_ENGINE: str = os.getenv('DB_ENGINE', 'postgresql')  # 'postgresql' or 'mysql'
+    # Database Configuration - Values from ECS environment
+    DB_HOST: str = os.getenv('DB_HOST')  # From ECS env
+    DB_PORT: int = int(os.getenv('DB_PORT', 5432))  # From ECS env
+    DB_NAME: str = os.getenv('DB_NAME', 'userservicedb')  # From ECS env
+    DB_USER: str = os.getenv('DB_USER', 'postgres')  # From ECS env
+    DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')  # ECS fetches from Secrets Manager via valueFrom
+    DB_ENGINE: str = os.getenv('DB_ENGINE', 'postgresql')
     
-    # AWS Aurora RDS Configuration
-    AWS_REGION: str = os.getenv('AWS_REGION', os.getenv('COGNITO_REGION', 'ap-southeast-1'))
+    # AWS Configuration
+    AWS_REGION: str = os.getenv('AWS_REGION', 'ap-southeast-1')
     USE_IAM_AUTH: bool = os.getenv('USE_IAM_AUTH', 'False').lower() == 'true'
-    DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')  # AWS Secrets Manager ARN
+    DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')  # Not used - ECS handles secret fetch
+    
+    # Redis Configuration - From ECS environment
+    REDIS_HOST: str = os.getenv('REDIS_HOST', '')
+    REDIS_PORT: int = int(os.getenv('REDIS_PORT', 6379))
     
     # CORS Configuration
     CORS_ORIGINS: str = os.getenv('CORS_ORIGINS', 'https://crm.itsag1t3.com')
