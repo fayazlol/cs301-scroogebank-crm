@@ -295,3 +295,134 @@ This is an automated message. Please do not reply to this email.
 © {{year}} ${var.project_name}. All rights reserved.
 EOT
 }
+
+resource "aws_ses_template" "client_updated" {
+  name    = "${var.project_name}-client-updated-${var.environment}"
+  subject = "Your Account Information Has Been Updated"
+  html    = <<-EOT
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background-color: #FF9800; color: white; padding: 20px; text-align: center; }
+    .content { background-color: #f9f9f9; padding: 30px; }
+    .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }
+    .button { background-color: #FF9800; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; margin: 20px 0; }
+    .warning { background-color: #fff3cd; border-left: 4px solid #ff9800; padding: 12px; margin: 15px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Account Updated</h1>
+    </div>
+    <div class="content">
+      <h2>Hello {{clientName}},</h2>
+      <p>Your account information has been updated by your agent.</p>
+      <div class="warning">
+        <strong>⚠️ Important:</strong> If you did not request this change, please contact your agent immediately.
+      </div>
+      <p><strong>Update Details:</strong></p>
+      <ul>
+        <li>Update Date: {{updateDate}}</li>
+        <li>Updated By: Agent {{agentId}}</li>
+      </ul>
+      <p>You can log in to review your updated information.</p>
+      <a href="{{loginUrl}}" class="button">View Your Account</a>
+    </div>
+    <div class="footer">
+      <p>This is an automated message. Please do not reply to this email.</p>
+      <p>&copy; {{year}} ${var.project_name}. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+EOT
+  text    = <<-EOT
+Hello {{clientName}},
+
+Your account information has been updated by your agent.
+
+⚠️ Important: If you did not request this change, please contact your agent immediately.
+
+Update Details:
+- Update Date: {{updateDate}}
+- Updated By: Agent {{agentId}}
+
+You can log in to review your updated information.
+
+View your account: {{loginUrl}}
+
+This is an automated message. Please do not reply to this email.
+
+© {{year}} ${var.project_name}. All rights reserved.
+EOT
+}
+
+resource "aws_ses_template" "client_deleted" {
+  name    = "${var.project_name}-client-deleted-${var.environment}"
+  subject = "Your Account Has Been Deactivated"
+  html    = <<-EOT
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background-color: #f44336; color: white; padding: 20px; text-align: center; }
+    .content { background-color: #f9f9f9; padding: 30px; }
+    .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }
+    .alert { background-color: #ffebee; border-left: 4px solid #f44336; padding: 12px; margin: 15px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Account Deactivated</h1>
+    </div>
+    <div class="content">
+      <h2>Hello {{clientName}},</h2>
+      <p>Your account has been deactivated.</p>
+      <div class="alert">
+        <strong>Notice:</strong> This account is no longer active in our system.
+      </div>
+      <p><strong>Deactivation Details:</strong></p>
+      <ul>
+        <li>Account Number: {{accountNumber}}</li>
+        <li>Deactivation Date: {{deleteDate}}</li>
+      </ul>
+      <p>If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.</p>
+      <p>Thank you for being a valued client.</p>
+    </div>
+    <div class="footer">
+      <p>This is an automated message. Please do not reply to this email.</p>
+      <p>&copy; {{year}} ${var.project_name}. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+EOT
+  text    = <<-EOT
+Hello {{clientName}},
+
+Your account has been deactivated.
+
+Notice: This account is no longer active in our system.
+
+Deactivation Details:
+- Account Number: {{accountNumber}}
+- Deactivation Date: {{deleteDate}}
+
+If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.
+
+Thank you for being a valued client.
+
+This is an automated message. Please do not reply to this email.
+
+© {{year}} ${var.project_name}. All rights reserved.
+EOT
+}
