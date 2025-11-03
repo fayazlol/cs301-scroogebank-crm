@@ -129,7 +129,7 @@ def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any
     
     SFTP credentials are fetched from AWS Secrets Manager (sftp/transaction-ingest-key)
     """
-    repo, service, processor, sqs_logger = get_transaction_components()
+    _, _, _, sqs_logger = get_transaction_components()
     
     summary = {
         "status": "FAILED",
