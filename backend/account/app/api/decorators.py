@@ -82,12 +82,28 @@ def require_auth(f):
         if error:
             return jsonify(error), status_code
 
-        # Validate token
-        auth_service = get_auth_service()
-        token_payload = auth_service.validate_jwt(token)
+        # Check if this is an ALB-authenticated request
+        alb_data = request.headers.get('x-amzn-oidc-data')
+        alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
+        
+        if alb_data or alb_access_token:
+            # ALB has already authenticated - decode without verification
+            # Prefer access token (has cognito:groups), fall back to data header
+            token_to_decode = alb_access_token or alb_data
+            decoded = decode_alb_header(token_to_decode)
+            
+            if not decoded:
+                return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
+            
+            # Create TokenPayload from decoded ALB headers
+            token_payload = TokenPayload(decoded)
+        else:
+            # Traditional flow - validate token with JWKS
+            auth_service = get_auth_service()
+            token_payload = auth_service.validate_jwt(token)
 
-        if not token_payload:
-            return jsonify({'error': 'Invalid or expired token'}), 401
+            if not token_payload:
+                return jsonify({'error': 'Invalid or expired token'}), 401
 
         # Store validated token payload on the request context so handlers
         # can access user information without re-validating the token.
@@ -118,12 +134,25 @@ def require_roles(required_roles: List[UserRole]):
             if error:
                 return jsonify(error), status_code
 
-            auth_service = get_auth_service()
-
-            # Token-first: validate token and derive role(s) from token claims.
-            token_payload = auth_service.validate_jwt(token)
-            if not token_payload:
-                return jsonify({'error': 'Invalid or expired token'}), 401
+            # Check if this is an ALB-authenticated request
+            alb_data = request.headers.get('x-amzn-oidc-data')
+            alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
+            
+            if alb_data or alb_access_token:
+                # ALB has already authenticated - decode without verification
+                token_to_decode = alb_access_token or alb_data
+                decoded = decode_alb_header(token_to_decode)
+                
+                if not decoded:
+                    return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
+                
+                token_payload = TokenPayload(decoded)
+            else:
+                # Traditional flow - validate token with JWKS
+                auth_service = get_auth_service()
+                token_payload = auth_service.validate_jwt(token)
+                if not token_payload:
+                    return jsonify({'error': 'Invalid or expired token'}), 401
 
             if not token_payload.has_any_role(required_roles):
                 return jsonify({
