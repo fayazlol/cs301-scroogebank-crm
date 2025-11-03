@@ -9,7 +9,6 @@ import logging
 import os
 from typing import Optional
 
-
 app = Flask(__name__)
 app.secret_key = AuthConfig.SECRET_KEY
 CORS(app, origins=['https://crm.itsag1t3.com'], supports_credentials=True)
