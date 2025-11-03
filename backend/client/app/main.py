@@ -2,6 +2,7 @@
 Client Service Flask Application
 Following the application factory pattern for better testability and configuration.
 """
+import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 from pydantic import ValidationError
@@ -25,14 +26,28 @@ def create_app():
     settings = get_settings()
     app.config['DEBUG'] = settings.DEBUG
     
-    # Enable CORS
-    CORS(app, resources={
-        r"/*": {
-            "origins": "*",  # Configure appropriately for production
-            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization"]
-        }
-    })
+    # Enable CORS - configure allowed origins from environment
+    allowed_origins = os.getenv('CORS_ALLOWED_ORIGINS', '*').split(',')
+    if allowed_origins == ['*']:
+        # Allow all origins (useful for development)
+        CORS(app, resources={
+            r"/*": {
+                "origins": "*",
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
+                "supports_credentials": True
+            }
+        })
+    else:
+        # Restrict to specific origins (production)
+        CORS(app, resources={
+            r"/*": {
+                "origins": allowed_origins,
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
+                "supports_credentials": True
+            }
+        })
     
     # Initialize database connection
     db_connection.initialize()

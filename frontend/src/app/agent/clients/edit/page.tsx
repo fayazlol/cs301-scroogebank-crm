@@ -36,54 +36,7 @@ const clientSchema = z.object({
 
 type ClientFormData = z.infer<typeof clientSchema>
 
-// Dummy client data for testing
-const DUMMY_CLIENTS: ClientFormData[] = [
-    {
-        id: "C001",
-        agentId: "agent-001",
-        firstName: "Alice",
-        lastName: "Johnson",
-        dateOfBirth: "1990-05-15",
-        gender: "Female",
-        email: "alice.johnson@email.com",
-        phone: "+6591234567",
-        address: "123 Orchard Road",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "238858",
-    },
-    {
-        id: "C002",
-        agentId: "agent-001",
-        firstName: "Bob",
-        lastName: "James",
-        dateOfBirth: "1998-02-16",
-        gender: "Male",
-        email: "bob.james@email.com",
-        phone: "+6591234567",
-        address: "123 Orchard Road",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "238858",
-    },
-    {
-        id: "C003",
-        agentId: "agent-002",
-        firstName: "Charlie",
-        lastName: "Brown",
-        dateOfBirth: "1985-08-20",
-        gender: "Male",
-        email: "charlie.brown@email.com",
-        phone: "+6591234568",
-        address: "456 Marina Boulevard",
-        city: "Singapore",
-        state: "Central",
-        country: "Singapore",
-        postalCode: "018980",
-    },
-]
+// Dummy client data removed - now using real backend API
 
 function EditClientForm() {
     const router = useRouter()
@@ -117,56 +70,63 @@ function EditClientForm() {
             return
         }
 
+        // Helper function to map backend response to frontend interface
+        const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
+            return {
+                id: backendClient.client_id,
+                agentId: backendClient.agent_id,
+                firstName: backendClient.first_name,
+                lastName: backendClient.last_name,
+                dateOfBirth: backendClient.date_of_birth,
+                gender: backendClient.gender,
+                email: backendClient.email,
+                phone: backendClient.phone,
+                address: backendClient.address,
+                city: backendClient.city,
+                state: backendClient.state,
+                country: backendClient.country,
+                postalCode: backendClient.postal_code,
+            }
+        }
+
         const fetchClient = async () => {
             try {
                 setIsLoading(true)
-                const user = getUser()
-                const currentAgentId = "agent-001" //user?.id || "agent-001" // Default for testing
+                const response = await apiClient.get(`/api/clients/${clientId}`)
 
-                // Use dummy data for now (remove this when API is ready)
-                const dummyClient = DUMMY_CLIENTS.find(c => c.id === clientId)
-
-                if (dummyClient) {
-                    // Authorization check: Agent can only edit their own clients
-                    if (dummyClient.agentId !== currentAgentId) {
-                        toast({
-                            title: "Unauthorized",
-                            description: "You are not authorized to edit this client.",
-                            variant: "destructive",
-                        })
-                        setTimeout(() => {
-                            router.push("/agent/clients")
-                        }, 2000)
-                        return
-                    }
-
-                    setClient(dummyClient)
-                    Object.keys(dummyClient).forEach((key) => {
-                        setValue(key as keyof ClientFormData, dummyClient[key as keyof ClientFormData])
-                    })
-                } else {
-                    // Fallback to API call when dummy data doesn't have the client
-                    const response = await apiClient.get<ClientFormData>(`/clients/${clientId}`)
-
-                    if (!response.data) {
+                if (response.error) {
+                    if (response.error.includes('404') || response.error.includes('not found')) {
                         throw new Error("Client not found")
+                    } else if (response.error.includes('403') || response.error.includes('unauthorized')) {
+                        throw new Error("You are not authorized to edit this client")
                     }
-
-                    const data = response.data
-                    setClient(data)
-
-                    Object.keys(data).forEach((key) => {
-                        setValue(key as keyof ClientFormData, data[key as keyof ClientFormData])
-                    })
+                    throw new Error(response.error)
                 }
+
+                if (!response.data) {
+                    throw new Error("Client not found")
+                }
+
+                // Map backend response to frontend interface
+                const mappedClient = mapBackendClientToFrontend(response.data)
+                setClient(mappedClient)
+
+                // Set form values
+                Object.keys(mappedClient).forEach((key) => {
+                    const value = mappedClient[key as keyof ClientFormData]
+                    if (value !== undefined) {
+                        setValue(key as keyof ClientFormData, value)
+                    }
+                })
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
-                // Handle 403 Unauthorized error
-                if (error?.response?.status === 403) {
-                    errorMessage = "You are not authorized to edit this client."
-                } else if (error?.response?.status === 404) {
+                if (error?.message?.includes("not found")) {
                     errorMessage = "Client not found."
+                } else if (error?.message?.includes("unauthorized") || error?.message?.includes("authorized")) {
+                    errorMessage = "You are not authorized to edit this client."
+                } else if (error?.message) {
+                    errorMessage = error.message
                 }
 
                 toast({
@@ -187,23 +147,42 @@ function EditClientForm() {
         fetchClient()
     }, [clientId, setValue, toast, router])
 
+    // Helper function to map frontend data to backend request format
+    const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
+        return {
+            first_name: frontendData.firstName,
+            last_name: frontendData.lastName,
+            date_of_birth: frontendData.dateOfBirth,
+            gender: frontendData.gender,
+            email: frontendData.email,
+            phone: frontendData.phone,
+            address: frontendData.address,
+            city: frontendData.city,
+            state: frontendData.state,
+            country: frontendData.country,
+            postal_code: frontendData.postalCode,
+        }
+    }
+
     const onSubmit = async (data: ClientFormData) => {
         if (!clientId) return
 
         try {
             setIsSaving(true)
 
-            // Simulate API call with dummy data (remove this when API is ready)
-            await new Promise(resolve => setTimeout(resolve, 1000))
+            // Map frontend data to backend format
+            const backendData = mapFrontendClientToBackend(data)
+            
+            const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
-            // Update dummy data in console for testing
-            console.log('Updated client data:', data)
-
-            // Uncomment this when API is ready:
-            // const response = await apiClient.put(`/clients/${clientId}`, data)
-            // if (!response.data) {
-            //     throw new Error("Failed to update client")
-            // }
+            if (response.error) {
+                if (response.error.includes('403') || response.error.includes('unauthorized')) {
+                    throw new Error("You are not authorized to edit this client")
+                } else if (response.error.includes('404') || response.error.includes('not found')) {
+                    throw new Error("Client not found")
+                }
+                throw new Error(response.error)
+            }
 
             toast({
                 title: "Success",
@@ -214,11 +193,12 @@ function EditClientForm() {
         } catch (error: any) {
             let errorMessage = "Failed to update client profile. Please try again."
 
-            // Handle 403 Unauthorized error
-            if (error?.response?.status === 403) {
-                errorMessage = "You are not authorized to edit this client."
-            } else if (error?.response?.status === 404) {
+            if (error?.message?.includes("not found")) {
                 errorMessage = "Client not found."
+            } else if (error?.message?.includes("unauthorized") || error?.message?.includes("authorized")) {
+                errorMessage = "You are not authorized to edit this client."
+            } else if (error?.message) {
+                errorMessage = error.message
             }
 
             toast({
