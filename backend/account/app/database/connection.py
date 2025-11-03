@@ -72,9 +72,14 @@ class DatabaseConnection:
             # SSL/TLS configuration for Aurora
             connect_args = {}
             if settings.USE_IAM_AUTH or settings.DB_SECRET_ARN:
-                # Aurora RDS requires SSL for IAM auth
-                connect_args['ssl'] = {'ssl_mode': 'REQUIRED'}
-                logger.info("SSL enabled for Aurora RDS connection")
+                # Aurora RDS requires SSL
+                if settings.DB_ENGINE == 'postgresql':
+                    # PostgreSQL uses sslmode parameter
+                    connect_args['sslmode'] = 'require'
+                else:
+                    # MySQL uses ssl dict
+                    connect_args['ssl'] = {'ssl_mode': 'REQUIRED'}
+                logger.info(f"SSL enabled for Aurora RDS connection (engine: {settings.DB_ENGINE})")
             
             # Create engine with Aurora-optimized settings
             self._engine = create_engine(
