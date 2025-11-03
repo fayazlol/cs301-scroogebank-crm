@@ -23,6 +23,7 @@ class Transaction(BaseModel):
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_id: str
+    account_id: str
     transaction: str
     amount: float
     date: str
@@ -33,6 +34,13 @@ class Transaction(BaseModel):
     def validate_client_id(cls, v: str) -> str:
         if not v.startswith('C'):
             raise ValueError('client_id must start with "C"')
+        return v
+
+    @field_validator('account_id')
+    @classmethod
+    def validate_account_id(cls, v: str) -> str:
+        if not v.startswith('A'):
+            raise ValueError('account_id must start with "A"')
         return v
     
     @field_validator('transaction')

@@ -193,6 +193,7 @@ class TransactionRepository:
                     CREATE TABLE IF NOT EXISTS transactions (
                         id VARCHAR(255) PRIMARY KEY,
                         client_id VARCHAR(255) NOT NULL,
+                        account_id VARCHAR(255) NOT NULL,
                         transaction VARCHAR(50) NOT NULL,
                         amount DECIMAL(15, 2) NOT NULL,
                         date VARCHAR(50) NOT NULL,
@@ -214,7 +215,16 @@ class TransactionRepository:
             except Exception as idx_error:
                 logger.error(f"❌ Failed to create idx_client_id index: {str(idx_error)}")
                 raise DatabaseError(f"Failed to create idx_client_id index: {str(idx_error)}")
-            
+
+            try:
+                cursor.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_account_id ON transactions(account_id);
+                """)
+                logger.info("✓ Index idx_account_id created/verified")
+            except Exception as idx_error:
+                logger.error(f"❌ Failed to create idx_account_id index: {str(idx_error)}")
+                raise DatabaseError(f"Failed to create idx_account_id index: {str(idx_error)}")
+
             try:
                 cursor.execute("""
                     CREATE INDEX IF NOT EXISTS idx_date ON transactions(date);
@@ -261,11 +271,12 @@ class TransactionRepository:
             
             try:
                 cursor.execute("""
-                    INSERT INTO transactions (id, client_id, transaction, amount, date, status)
+                    INSERT INTO transactions (id, client_id, account_id, transaction, amount, date, status)
                     VALUES (%s, %s, %s, %s, %s, %s)
                 """, (
                     transaction.id,
                     transaction.client_id,
+                    transaction.account_id,
                     transaction.transaction,
                     transaction.amount,
                     transaction.date,
@@ -306,6 +317,7 @@ class TransactionRepository:
                 context={
                     "transaction_id": transaction.id,
                     "client_id": transaction.client_id,
+                    "account_id": transaction.account_id,
                     "database_host": self.db_host,
                     "database_name": self.db_name,
                     "operation": "save_transaction"
@@ -347,7 +359,7 @@ class TransactionRepository:
             
             try:
                 cursor.execute(
-                    "SELECT id, client_id, transaction, amount, date, status FROM transactions WHERE id = %s",
+                    "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE id = %s",
                     (transaction_id,)
                 )
             except Exception as query_error:
@@ -393,7 +405,7 @@ class TransactionRepository:
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
-                "SELECT id, client_id, transaction, amount, date, status FROM transactions ORDER BY date DESC"
+                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions ORDER BY date DESC"
             )
             
             rows = cursor.fetchall()
@@ -414,7 +426,7 @@ class TransactionRepository:
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
-                "SELECT id, client_id, transaction, amount, date, status FROM transactions WHERE client_id = %s ORDER BY date DESC",
+                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE client_id = %s ORDER BY date DESC",
                 (client_id,)
             )
             
@@ -427,7 +439,29 @@ class TransactionRepository:
         finally:
             if conn:
                 self.pool.putconn(conn)
-    
+
+    def find_by_account_id(self, account_id: str) -> List[Transaction]:
+        """Find transactions by account ID in RDS."""
+        conn = None
+        try:
+            conn = self.pool.getconn()
+            cursor = conn.cursor(cursor_factory=RealDictCursor)
+            
+            cursor.execute(
+                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC",
+                (account_id,)
+            )
+            
+            rows = cursor.fetchall()
+            return [Transaction(**dict(row)) for row in rows]
+            
+        except Exception as e:
+            logger.error(f"Failed to find transactions for account {account_id}: {str(e)}")
+            raise DatabaseError(f"Find by account failed: {str(e)}")
+        finally:
+            if conn:
+                self.pool.putconn(conn)
+
     def delete(self, transaction_id: str) -> bool:
         """Delete transaction from RDS."""
         conn = None
