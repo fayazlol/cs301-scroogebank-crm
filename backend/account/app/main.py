@@ -28,12 +28,8 @@ def create_app():
     # Initialize database
     db_connection.initialize()
     
-    # Register blueprints
-    app.register_blueprint(health_bp)
-    app.register_blueprint(accounts_bp)
-    
-    # Temporary endpoint to initialize database schema
-    @app.route('/api/accounts/init-db', methods=['POST'])
+    # Temporary endpoint to initialize database schema (must be before blueprints)
+    @app.route('/api/init-db', methods=['POST'])
     def init_database():
         """One-time endpoint to create database tables"""
         try:
@@ -53,6 +49,10 @@ def create_app():
             return jsonify({'message': 'Database initialized successfully!'}), 200
         except Exception as e:
             return jsonify({'error': str(e)}), 500
+    
+    # Register blueprints
+    app.register_blueprint(health_bp)
+    app.register_blueprint(accounts_bp)
     
     # Request teardown - cleanup database session
     @app.teardown_appcontext
