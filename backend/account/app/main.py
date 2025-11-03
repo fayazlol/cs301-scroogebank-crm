@@ -19,9 +19,9 @@ def create_app():
     # In production, replace the origin with your deployed frontend domain.
     CORS(app, resources={
         r"/*": {
-            "origins": ["http://localhost:3000"],  # update for prod
+            "origins": "https://crm.itsag1t3.com",
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization"]
+            "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
         }
     }, supports_credentials=True)
     

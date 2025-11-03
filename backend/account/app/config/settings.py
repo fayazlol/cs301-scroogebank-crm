@@ -1,6 +1,7 @@
 # app/config/settings.py
 import os
 from functools import lru_cache
+from typing import Optional
 
 class Settings:
     
@@ -8,11 +9,20 @@ class Settings:
     COGNITO_USER_POOL_ID: str = os.getenv('COGNITO_USER_POOL_ID')
     COGNITO_CLIENT_ID: str = os.getenv('COGNITO_CLIENT_ID')
     
+    # Database Configuration
     DB_HOST: str = os.getenv('DB_HOST')
     DB_PORT: int = int(os.getenv('DB_PORT', 3306))
     DB_NAME: str = os.getenv('DB_NAME', 'banking')
     DB_USER: str = os.getenv('DB_USER')
-    DB_PASSWORD: str = os.getenv('DB_PASSWORD')
+    DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')
+    
+    # AWS Aurora RDS Configuration
+    AWS_REGION: str = os.getenv('AWS_REGION', os.getenv('COGNITO_REGION', 'ap-southeast-1'))
+    USE_IAM_AUTH: bool = os.getenv('USE_IAM_AUTH', 'False').lower() == 'true'
+    DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')  # AWS Secrets Manager ARN
+    
+    # CORS Configuration
+    CORS_ORIGINS: str = os.getenv('CORS_ORIGINS', 'https://crm.itsag1t3.com')
     
     APP_NAME: str = "Accounts Service"
     APP_VERSION: str = "1.0.0"
@@ -20,7 +30,15 @@ class Settings:
     
     @property
     def database_url(self) -> str:
-        return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        """
+        Construct database URL. Password will be fetched dynamically for IAM auth.
+        For Secrets Manager, password is fetched at connection time.
+        """
+        if self.DB_PASSWORD:
+            return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        else:
+            # IAM auth - password injected at connection time
+            return f"mysql+pymysql://{self.DB_USER}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     @property
     def jwks_url(self) -> str:
