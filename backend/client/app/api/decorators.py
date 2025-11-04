@@ -4,8 +4,11 @@ from typing import List, Optional, Tuple
 import jwt
 import json
 import base64
+import logging
 from app.services.auth_service import get_auth_service, TokenPayload
 from app.models.enums import UserRole
+
+logger = logging.getLogger(__name__)
 
 
 def decode_alb_header(header_value: str) -> Optional[dict]:
@@ -48,49 +51,51 @@ def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dic
     Returns: (token, role, error_dict_or_None, status_code_or_None)
     """
     # Debug logging
-    print(f"[DEBUG] Request headers: {dict(request.headers)}")
-    print(f"[DEBUG] Request cookies: {dict(request.cookies)}")
+    logger.info(f"[AUTH] Request headers: {dict(request.headers)}")
+    logger.info(f"[AUTH] Request cookies: {dict(request.cookies)}")
     
     # Priority 1: ALB-injected headers (when using ALB Authenticate action)
     alb_data = request.headers.get('x-amzn-oidc-data')
     alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
     alb_identity = request.headers.get('x-amzn-oidc-identity')
     
-    print(f"[DEBUG] ALB headers - data: {bool(alb_data)}, access_token: {bool(alb_access_token)}, identity: {bool(alb_identity)}")
+    logger.info(f"[AUTH] ALB headers - data: {bool(alb_data)}, access_token: {bool(alb_access_token)}, identity: {bool(alb_identity)}")
     
     if alb_data or alb_access_token:
         # ALB provides identity - use access token if available, else use data header
         token = alb_access_token or alb_data
         if token:
-            print(f"[DEBUG] Using ALB token")
+            logger.info(f"[AUTH] Using ALB token")
             return token, None, None, None
     
     # Priority 2: Cookie token (legacy - cookie set by auth flow)
     cookie_token = request.cookies.get('cognito_access_token') or request.cookies.get('cognito_access_token_client')
     if cookie_token:
-        print(f"[DEBUG] Using cookie token")
+        logger.info(f"[AUTH] Using cookie token")
         return cookie_token, None, None, None
 
     # Priority 3: Authorization header (for API clients)
     auth_header = request.headers.get('Authorization')
     if not auth_header:
-        print(f"[DEBUG] No authentication found - no ALB headers, cookies, or Authorization header")
+        logger.warning(f"[AUTH] No authentication found - no ALB headers, cookies, or Authorization header")
         return None, None, {'error': 'Missing authentication (no ALB headers, cookies, or Authorization header)'}, 401
 
     if not auth_header.startswith('Bearer '):
-        print(f"[DEBUG] Invalid Authorization header format")
+        logger.warning(f"[AUTH] Invalid Authorization header format")
         return None, None, {'error': 'Invalid Authorization header format'}, 401
 
-    print(f"[DEBUG] Using Authorization Bearer token")
+    logger.info(f"[AUTH] Using Authorization Bearer token")
     return auth_header[7:], None, None, None
 
 def require_auth(f):
     """Decorator to require valid JWT authentication"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        logger.info(f"[AUTH] Authenticating request to {request.path}")
         token, role, error, status_code = extract_token_and_role()
 
         if error:
+            logger.error(f"[AUTH] Authentication failed: {error}")
             return jsonify(error), status_code
 
         # Check if this is an ALB-authenticated request
@@ -101,20 +106,28 @@ def require_auth(f):
             # ALB has already authenticated - decode without verification
             # Prefer access token (has cognito:groups), fall back to data header
             token_to_decode = alb_access_token or alb_data
+            logger.info(f"[AUTH] Decoding ALB headers")
             decoded = decode_alb_header(token_to_decode)
             
             if not decoded:
+                logger.error(f"[AUTH] Failed to decode ALB authentication headers")
                 return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
             
+            logger.info(f"[AUTH] Successfully decoded ALB headers, creating TokenPayload")
             # Create TokenPayload from decoded ALB headers
             token_payload = TokenPayload(decoded)
+            logger.info(f"[AUTH] TokenPayload created - sub: {token_payload.sub}, groups: {token_payload.cognito_groups}")
         else:
             # Traditional flow - validate token with JWKS
+            logger.info(f"[AUTH] Validating token with JWKS")
             auth_service = get_auth_service()
             token_payload = auth_service.validate_jwt(token)
 
             if not token_payload:
+                logger.error(f"[AUTH] Invalid or expired token")
                 return jsonify({'error': 'Invalid or expired token'}), 401
+            
+            logger.info(f"[AUTH] Token validated successfully")
 
         # Store validated token payload on the request context so handlers
         # can access user information without re-validating the token.
@@ -129,6 +142,8 @@ def require_auth(f):
                 derived_role = r.value
                 break
         g.current_role = derived_role
+        
+        logger.info(f"[AUTH] Authentication successful - user: {token_payload.sub}, role: {derived_role}")
 
         return f(*args, **kwargs)
     

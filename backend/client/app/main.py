@@ -3,6 +3,7 @@ Client Service Flask Application
 Following the application factory pattern for better testability and configuration.
 """
 import os
+import logging
 from flask import Flask, jsonify
 from flask_cors import CORS
 from pydantic import ValidationError
@@ -16,6 +17,13 @@ from app.exceptions.client_exceptions import (
     DuplicatePhoneError,
     InvalidClientDataError
 )
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 
 def create_app():
@@ -76,6 +84,19 @@ def create_app():
     @app.errorhandler(500)
     def internal_error(error):
         """Handle internal server errors and cleanup database session"""
+        import traceback
+        logger.error(f"ERROR 500: {str(error)}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
+        db_connection.remove_session()
+        return jsonify({'error': 'Internal server error'}), 500
+    
+    @app.errorhandler(Exception)
+    def handle_exception(error):
+        """Handle all unhandled exceptions"""
+        import traceback
+        logger.error(f"UNHANDLED EXCEPTION: {str(error)}")
+        logger.error(f"Exception type: {type(error).__name__}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
         db_connection.remove_session()
         return jsonify({'error': 'Internal server error'}), 500
     
