@@ -120,7 +120,7 @@ def require_auth(f):
                 
                 # Create TokenPayload from decoded ALB headers
                 token_payload = TokenPayload(decoded)
-                logger.info(f"[AUTH] TokenPayload created - sub: {token_payload.sub}, groups: {token_payload.cognito_groups}")
+                logger.info(f"[AUTH] TokenPayload created - sub: {token_payload.sub}, groups: {token_payload.groups}")
             except Exception as e:
                 logger.exception(f"[AUTH] Error processing ALB headers: {str(e)}")
                 return jsonify({'error': f'Error processing ALB authentication: {str(e)}'}), 500
