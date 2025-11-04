@@ -45,19 +45,9 @@ export function Header() {
             <DropdownMenuSeparator />
             <DropdownMenuItem 
               onClick={() => {
-                // Clear all browser storage
                 sessionStorage.clear()
                 localStorage.clear()
-                
-                // Clear all cookies by setting them to expire
-                document.cookie.split(";").forEach((c) => {
-                  document.cookie = c
-                    .replace(/^ +/, "")
-                    .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
-                });
-                
-                // Redirect to logout which will clear Cognito + ALB session
-                window.location.href = '/logout'
+                window.location.href = 'https://crm.itsag1t3.com/logout'
               }} 
               className="text-destructive cursor-pointer"
             >
