@@ -2,7 +2,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from app.repositories.account_repository import AccountRepository
 from app.models.account import AccountCreate, AccountDB
-from app.services.auth_service import TokenPayload
+from app.api.decorators import TokenPayload
 
 class AccountService:
     """Account business logic service"""
