@@ -47,30 +47,41 @@ def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dic
 
     Returns: (token, role, error_dict_or_None, status_code_or_None)
     """
+    # Debug logging
+    print(f"[DEBUG] Request headers: {dict(request.headers)}")
+    print(f"[DEBUG] Request cookies: {dict(request.cookies)}")
+    
     # Priority 1: ALB-injected headers (when using ALB Authenticate action)
     alb_data = request.headers.get('x-amzn-oidc-data')
     alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
     alb_identity = request.headers.get('x-amzn-oidc-identity')
     
+    print(f"[DEBUG] ALB headers - data: {bool(alb_data)}, access_token: {bool(alb_access_token)}, identity: {bool(alb_identity)}")
+    
     if alb_data or alb_access_token:
         # ALB provides identity - use access token if available, else use data header
         token = alb_access_token or alb_data
         if token:
+            print(f"[DEBUG] Using ALB token")
             return token, None, None, None
     
     # Priority 2: Cookie token (legacy - cookie set by auth flow)
     cookie_token = request.cookies.get('cognito_access_token') or request.cookies.get('cognito_access_token_client')
     if cookie_token:
+        print(f"[DEBUG] Using cookie token")
         return cookie_token, None, None, None
 
     # Priority 3: Authorization header (for API clients)
     auth_header = request.headers.get('Authorization')
     if not auth_header:
+        print(f"[DEBUG] No authentication found - no ALB headers, cookies, or Authorization header")
         return None, None, {'error': 'Missing authentication (no ALB headers, cookies, or Authorization header)'}, 401
 
     if not auth_header.startswith('Bearer '):
+        print(f"[DEBUG] Invalid Authorization header format")
         return None, None, {'error': 'Invalid Authorization header format'}, 401
 
+    print(f"[DEBUG] Using Authorization Bearer token")
     return auth_header[7:], None, None, None
 
 def require_auth(f):
