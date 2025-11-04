@@ -217,10 +217,11 @@ def logout():
         import time
         logout_uri_with_timestamp = f"{AuthConfig.LOGOUT_URI}?t={int(time.time())}"
         
+        # Cognito logout requires 'redirect_uri' parameter (not 'logout_uri')
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={logout_uri_with_timestamp}"
+            f"redirect_uri={logout_uri_with_timestamp}"
         )
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
