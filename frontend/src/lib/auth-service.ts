@@ -1,3 +1,4 @@
+import config from "./config"
 
 export interface User {
   email: string
@@ -17,7 +18,7 @@ export interface AuthResponse {
 }
 
 class AuthService {
-  private backendUrl = 'https://crm.itsag1t3.com/'
+  private backendUrl = config.backendUrl
   private authCheckPromise: Promise<AuthResponse> | null = null
 
   /*Check if user is authenticated by calling frontend API*/
@@ -38,7 +39,7 @@ class AuthService {
 
   private async performAuthCheck(): Promise<AuthResponse> {
     try {
-      const response = await fetch('https://crm.itsag1t3.com/api/auth/status', {
+      const response = await fetch(`${this.backendUrl}/api/auth/status`, {
         method: 'GET',
         credentials: 'include', 
         headers: {
