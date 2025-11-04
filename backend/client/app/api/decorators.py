@@ -116,7 +116,6 @@ def require_auth(f):
         # Also set request.claims for backward compatibility
         request.claims = {
             'sub': token_payload.sub,
-            'username': token_payload.username,
             'email': token_payload.email,
             'groups': token_payload.groups,
             'preferred_username': token_payload.preferred_username
@@ -182,7 +181,6 @@ def require_roles(required_roles: List[UserRole]):
             # Also set request.claims for backward compatibility
             request.claims = {
                 'sub': token_payload.sub,
-                'username': token_payload.username,
                 'email': token_payload.email,
                 'groups': token_payload.groups,
                 'preferred_username': token_payload.preferred_username
