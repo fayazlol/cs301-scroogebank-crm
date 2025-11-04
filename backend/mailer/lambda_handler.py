@@ -1,7 +1,3 @@
-"""
-Mailer Lambda Handler
-Consumes email requests from SQS and sends via SES
-"""
 import json
 import os
 import boto3
@@ -18,28 +14,11 @@ ses_client = boto3.client('ses')
 sqs_client = boto3.client('sqs')
 
 # Environment variables
-CONFIGURATION_SET = os.environ.get('SES_CONFIGURATION_SET', '')
-FROM_EMAIL = os.environ.get('FROM_EMAIL', 'noreply@example.com')
+CONFIGURATION_SET = os.environ.get('SES_CONFIGURATION_SET')
+FROM_EMAIL = os.environ.get('FROM_EMAIL')
 
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
-    """
-    Process SQS messages and send emails via SES
-    
-    Expected message format:
-    {
-        "to": "recipient@example.com",
-        "template": "client-verified",
-        "templateData": {
-            "clientName": "John Doe",
-            "accountNumber": "12345",
-            "verifiedDate": "2025-10-31",
-            "loginUrl": "https://crm.example.com",
-            "year": "2025"
-        },
-        "from": "optional-override@example.com"  # Optional
-    }
-    """
     
     successful = []
     failed = []
@@ -117,10 +96,8 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 'error': str(e)
             })
     
-    # Log summary
     logger.info(f"Email batch complete: {len(successful)} successful, {len(failed)} failed")
     
-    # Return results (Lambda will auto-delete successful messages)
     return {
         'statusCode': 200,
         'body': json.dumps({
