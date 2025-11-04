@@ -210,6 +210,8 @@ def authorize():
 @app.route('/logout')
 def logout():
     try:
+        from urllib.parse import quote
+        
         session.clear()      
         logger.info("User logged out successfully")
     
@@ -217,11 +219,13 @@ def logout():
         import time
         logout_uri_with_timestamp = f"{AuthConfig.LOGOUT_URI}?t={int(time.time())}"
         
-        # Cognito logout requires 'redirect_uri' parameter (not 'logout_uri')
+        # Cognito logout endpoint parameters
+        # Note: logout_uri must be URL-encoded and whitelisted in Cognito app client settings
+        # See: https://docs.aws.amazon.com/cognito/latest/developerguide/logout-endpoint.html
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"redirect_uri={logout_uri_with_timestamp}"
+            f"logout_uri={quote(logout_uri_with_timestamp, safe='')}"
         )
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
