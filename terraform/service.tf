@@ -44,6 +44,22 @@ module "ecs_services" {
   path_pattern               = each.value.path_pattern
   alb_listener_rule_priority = each.value.priority
 
+  # --- Cognito Authentication ---
+  cognito_auth = {
+    user_pool_arn              = module.cognito.user_pool_arn
+    user_pool_client_id        = module.cognito.user_pool_client_id
+    user_pool_domain           = module.cognito.user_pool_domain
+    on_unauthenticated_request = "authenticate"
+    scope                      = "openid profile"
+    session_cookie_name        = "AWSELBAuthSessionCookie"
+    session_timeout            = 604800
+  }
+
+  # --- Cognito Environment Variables ---
+  cognito_region        = var.aws_region
+  cognito_user_pool_id  = module.cognito.user_pool_id
+  cognito_client_id     = module.cognito.user_pool_client_id
+
   # --- Container & Task Info ---
   container_image = each.value.container_image
   container_port  = each.value.container_port

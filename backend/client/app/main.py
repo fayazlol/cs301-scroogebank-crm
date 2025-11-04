@@ -1,85 +1,141 @@
-from flask import Flask, request, jsonify
-from flask_cors import CORS
+"""
+Client Service Flask Application
+Following the application factory pattern for better testability and configuration.
+"""
 import os
-import boto3
-from datetime import datetime
+import logging
+from flask import Flask, jsonify
+from flask_cors import CORS
+from pydantic import ValidationError
+from app.config.settings import get_settings
+from app.database.connection import db_connection
+from app.routes.client import client_bp
+from app.routes.health import health_bp
+from app.exceptions.client_exceptions import (
+    ClientNotFoundError,
+    DuplicateEmailError,
+    DuplicatePhoneError,
+    InvalidClientDataError
+)
 
-app = Flask(__name__)
-CORS(app)
-
-# DynamoDB setup
-dynamodb = boto3.resource(
-    'dynamodb', region_name=os.getenv('AWS_REGION', 'ap-southeast-1'))
-clients_table = dynamodb.Table(
-    os.getenv('CLIENTS_TABLE', 'scrooge-crm-dev-clients'))
-
-
-@app.route('/health', methods=['GET'])
-def health():
-    return jsonify({'status': 'healthy'}), 200
-
-
-@app.route('/clients', methods=['GET'])
-def get_clients():
-    agent_id = request.args.get('agentId')
-
-    try:
-        if agent_id:
-            response = clients_table.query(
-                IndexName='AgentIdIndex',
-                KeyConditionExpression='agentId = :agentId',
-                ExpressionAttributeValues={':agentId': agent_id}
-            )
-        else:
-            response = clients_table.scan()
-
-        return jsonify(response['Items']), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 
-@app.route('/clients/<client_id>', methods=['GET'])
-def get_client(client_id):
-    try:
-        response = clients_table.get_item(Key={'id': client_id})
-        if 'Item' not in response:
-            return jsonify({'error': 'Client not found'}), 404
-        return jsonify(response['Item']), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+def create_app():
+    """Application factory pattern"""
+    app = Flask(__name__)
+    
+    # Load settings
+    settings = get_settings()
+    app.config['DEBUG'] = settings.DEBUG
+    
+    # Enable CORS - configure allowed origins from environment
+    allowed_origins = os.getenv('CORS_ALLOWED_ORIGINS', '*').split(',')
+    if allowed_origins == ['*']:
+        # Allow all origins (useful for development)
+        CORS(app, resources={
+            r"/*": {
+                "origins": "*",
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
+                "supports_credentials": True
+            }
+        })
+    else:
+        # Restrict to specific origins (production)
+        CORS(app, resources={
+            r"/*": {
+                "origins": allowed_origins,
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
+                "supports_credentials": True
+            }
+        })
+    
+    # Initialize database connection
+    db_connection.initialize()
+    
+    # Register blueprints
+    app.register_blueprint(health_bp)
+    app.register_blueprint(client_bp)
+    
+    # Request teardown - cleanup database session
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        """Clean up database session at end of request"""
+        db_connection.remove_session()
+    
+    # Error handlers for HTTP status codes
+    @app.errorhandler(404)
+    def not_found(error):
+        """Handle 404 Not Found errors"""
+        return jsonify({'error': 'Not found'}), 404
+    
+    @app.errorhandler(400)
+    def bad_request(error):
+        """Handle 400 Bad Request errors"""
+        return jsonify({'error': 'Bad request'}), 400
+    
+    @app.errorhandler(500)
+    def internal_error(error):
+        """Handle internal server errors and cleanup database session"""
+        import traceback
+        logger.error(f"ERROR 500: {str(error)}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
+        db_connection.remove_session()
+        return jsonify({'error': 'Internal server error'}), 500
+    
+    @app.errorhandler(Exception)
+    def handle_exception(error):
+        """Handle all unhandled exceptions"""
+        import traceback
+        logger.error(f"UNHANDLED EXCEPTION: {str(error)}")
+        logger.error(f"Exception type: {type(error).__name__}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
+        db_connection.remove_session()
+        return jsonify({'error': 'Internal server error'}), 500
+    
+    # Error handlers for custom exceptions
+    @app.errorhandler(ClientNotFoundError)
+    def handle_client_not_found(error):
+        """Handle client not found errors"""
+        return jsonify({'error': str(error)}), 404
+    
+    @app.errorhandler(DuplicateEmailError)
+    def handle_duplicate_email(error):
+        """Handle duplicate email errors"""
+        return jsonify({'error': str(error)}), 409
+    
+    @app.errorhandler(DuplicatePhoneError)
+    def handle_duplicate_phone(error):
+        """Handle duplicate phone errors"""
+        return jsonify({'error': str(error)}), 409
+    
+    @app.errorhandler(InvalidClientDataError)
+    def handle_invalid_client_data(error):
+        """Handle invalid client data errors"""
+        return jsonify({'error': str(error)}), 400
+    
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(error):
+        """Handle Pydantic validation errors"""
+        return jsonify({
+            'error': 'Validation error',
+            'details': error.errors()
+        }), 400
+    
+    return app
 
 
-@app.route('/clients', methods=['POST'])
-def create_client():
-    try:
-        data = request.json
-
-        # Generate client ID
-        client_id = f"C{str(datetime.now().timestamp()).replace('.', '')}"
-
-        client_data = {
-            'id': client_id,
-            **data,
-            'verificationStatus': 'Pending',
-            'accountCount': 0,
-            'createdAt': datetime.utcnow().isoformat()
-        }
-
-        clients_table.put_item(Item=client_data)
-        return jsonify(client_data), 201
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/clients/<client_id>', methods=['DELETE'])
-def delete_client(client_id):
-    try:
-        clients_table.delete_item(Key={'id': client_id})
-        return jsonify({'success': True}), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# Create app instance
+app = create_app()
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=os.getenv(
-        'FLASK_DEBUG', 'False') == 'True')
+    settings = get_settings()
+    app.run(host='0.0.0.0', port=8000, debug=settings.DEBUG)
