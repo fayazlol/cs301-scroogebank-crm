@@ -213,13 +213,23 @@ def logout():
         session.clear()      
         logger.info("User logged out successfully")
     
+        # Add a timestamp to prevent caching and force fresh authentication
+        import time
+        logout_uri_with_timestamp = f"{AuthConfig.LOGOUT_URI}?t={int(time.time())}"
+        
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}"
+            f"logout_uri={logout_uri_with_timestamp}"
         )
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
+        
+        # Add headers to prevent caching of logout
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
         return response
     except Exception as e:
         logger.error(f"Error in logout route: {str(e)}")
@@ -231,6 +241,41 @@ def health_check():
 
 @app.route('/api/auth/status')
 def auth_status():
+    # ALB injects authentication headers - check those first (most reliable)
+    alb_data = request.headers.get('x-amzn-oidc-data')
+    
+    if alb_data:
+        try:
+            # Decode the JWT (no signature verification needed - ALB already verified)
+            import base64
+            import json
+            
+            # JWT has 3 parts: header.payload.signature
+            payload = alb_data.split('.')[1]
+            # Add padding if needed
+            payload += '=' * (4 - len(payload) % 4)
+            decoded = base64.b64decode(payload)
+            user_info = json.loads(decoded)
+            
+            # Extract user data from ALB JWT
+            user_data = {
+                'email': user_info.get('email', ''),
+                'firstName': user_info.get('given_name', ''),
+                'lastName': user_info.get('family_name', ''),
+                'userId': user_info.get('sub', ''),
+                'username': user_info.get('cognito:username', ''),
+                'role': user_info.get('cognito:groups', [''])[0] if user_info.get('cognito:groups') else '',
+                'group': user_info.get('cognito:groups', [''])[0] if user_info.get('cognito:groups') else ''
+            }
+            
+            return jsonify({
+                'authenticated': True,
+                'user': user_data
+            }), 200
+        except Exception as e:
+            logger.error(f"Error decoding ALB headers: {str(e)}")
+    
+    # Fallback to session (for backwards compatibility)
     user_data = session.get('user')
     if user_data:
         return jsonify({
