@@ -14,7 +14,8 @@ variable "alb_listener_arn" {
   description = "The ARN of the shared ALB listener to attach rules to."
 }
 variable "path_pattern" {
-  description = "The URL path pattern to route to this service (e.g., '/client/*')."
+  description = "The URL path pattern(s) to route to this service. Can be a single string or a list of strings."
+  type        = any  # Allow both string and list(string)
 }
 
 # --- Container & Task Inputs ---
@@ -103,4 +104,20 @@ variable "cognito_auth" {
     session_timeout            = number
   })
   default = null
+}
+
+# --- Cognito Environment Variables ---
+variable "cognito_region" {
+  description = "AWS region where Cognito User Pool is located"
+  type        = string
+}
+
+variable "cognito_user_pool_id" {
+  description = "Cognito User Pool ID for JWT validation"
+  type        = string
+}
+
+variable "cognito_client_id" {
+  description = "Cognito User Pool Client ID"
+  type        = string
 }

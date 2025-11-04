@@ -40,7 +40,10 @@ resource "aws_ecs_task_definition" "main" {
       { name = "REDIS_HOST", value = var.redis_endpoint },
       { name = "REDIS_PORT", value = tostring(var.redis_port) },
       { name = "ENVIRONMENT", value = var.environment },
-      { name = "DB_SECRET_ARN", value = var.db_password_secret_arn }
+      { name = "DB_SECRET_ARN", value = var.db_password_secret_arn },
+      { name = "COGNITO_REGION", value = var.cognito_region },
+      { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
+      { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id }
     ]
 
     # Secrets from AWS Secrets Manager

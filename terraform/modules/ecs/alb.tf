@@ -52,7 +52,7 @@ resource "aws_lb_listener_rule" "main" {
 
   condition {
     path_pattern {
-      values = [var.path_pattern]
+      values = try(tolist(var.path_pattern), [var.path_pattern])
     }
   }
 }

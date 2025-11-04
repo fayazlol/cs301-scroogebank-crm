@@ -55,6 +55,11 @@ module "ecs_services" {
     session_timeout            = 604800
   }
 
+  # --- Cognito Environment Variables ---
+  cognito_region        = var.aws_region
+  cognito_user_pool_id  = module.cognito.user_pool_id
+  cognito_client_id     = module.cognito.user_pool_client_id
+
   # --- Container & Task Info ---
   container_image = each.value.container_image
   container_port  = each.value.container_port

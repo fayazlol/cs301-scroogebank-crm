@@ -141,7 +141,8 @@ data "aws_iam_policy_document" "ses_send_email" {
 
     resources = [
       aws_ses_domain_identity.main.arn,
-      var.from_email != "" ? aws_ses_email_identity.from[0].arn : aws_ses_domain_identity.main.arn
+      var.from_email != "" ? aws_ses_email_identity.from[0].arn : aws_ses_domain_identity.main.arn,
+      "arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:template/*"
     ]
   }
 
@@ -152,6 +153,9 @@ data "aws_iam_policy_document" "ses_send_email" {
     actions = [
       "ses:GetConfigurationSet",
       "ses:PutConfigurationSetDeliveryOptions",
+      "ses:SendTemplatedEmail",
+      "ses:SendEmail",
+      "ses:SendRawEmail"
     ]
 
     resources = var.create_configuration_set ? [
