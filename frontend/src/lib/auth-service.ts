@@ -17,7 +17,7 @@ export interface AuthResponse {
 }
 
 class AuthService {
-  private backendUrl = 'https://crm.itsag1t3.com'
+  private backendUrl = 'https://crm.itsag1t3.com/'
   private authCheckPromise: Promise<AuthResponse> | null = null
 
   /*Check if user is authenticated by calling frontend API*/
