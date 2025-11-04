@@ -105,6 +105,11 @@ def clear_auth_cookies(response):
         # 'email',
     ]:
         response.delete_cookie(name, **cookie_kwargs)
+    
+    # Clear ALL ALB session cookies (they start with AWSELBAuthSessionCookie)
+    # We need to clear all possible ALB session cookies
+    for i in range(10):  # ALB can create multiple session cookies (0-9)
+        response.delete_cookie(f'AWSELBAuthSessionCookie-{i}', path='/', **({'domain': COOKIE_DOMAIN} if COOKIE_DOMAIN else {}))
 
 
 ##routes
