@@ -107,16 +107,23 @@ def require_auth(f):
             # Prefer access token (has cognito:groups), fall back to data header
             token_to_decode = alb_access_token or alb_data
             logger.info(f"[AUTH] Decoding ALB headers")
-            decoded = decode_alb_header(token_to_decode)
             
-            if not decoded:
-                logger.error(f"[AUTH] Failed to decode ALB authentication headers")
-                return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
-            
-            logger.info(f"[AUTH] Successfully decoded ALB headers, creating TokenPayload")
-            # Create TokenPayload from decoded ALB headers
-            token_payload = TokenPayload(decoded)
-            logger.info(f"[AUTH] TokenPayload created - sub: {token_payload.sub}, groups: {token_payload.cognito_groups}")
+            try:
+                decoded = decode_alb_header(token_to_decode)
+                
+                if not decoded:
+                    logger.error(f"[AUTH] Failed to decode ALB authentication headers")
+                    return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
+                
+                logger.info(f"[AUTH] Successfully decoded ALB headers: {decoded}")
+                logger.info(f"[AUTH] Creating TokenPayload from decoded data")
+                
+                # Create TokenPayload from decoded ALB headers
+                token_payload = TokenPayload(decoded)
+                logger.info(f"[AUTH] TokenPayload created - sub: {token_payload.sub}, groups: {token_payload.cognito_groups}")
+            except Exception as e:
+                logger.exception(f"[AUTH] Error processing ALB headers: {str(e)}")
+                return jsonify({'error': f'Error processing ALB authentication: {str(e)}'}), 500
         else:
             # Traditional flow - validate token with JWKS
             logger.info(f"[AUTH] Validating token with JWKS")
