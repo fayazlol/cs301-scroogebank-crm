@@ -89,3 +89,18 @@ variable "additional_task_policy_arns" {
   type        = list(string)
   default     = []
 }
+
+# --- Cognito Authentication Configuration ---
+variable "cognito_auth" {
+  description = "Cognito authentication configuration for ALB listener rule"
+  type = object({
+    user_pool_arn              = string
+    user_pool_client_id        = string
+    user_pool_domain           = string
+    on_unauthenticated_request = string
+    scope                      = string
+    session_cookie_name        = string
+    session_timeout            = number
+  })
+  default = null
+}

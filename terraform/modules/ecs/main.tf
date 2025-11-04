@@ -36,9 +36,11 @@ resource "aws_ecs_task_definition" "main" {
       { name = "DB_NAME", value = var.db_name },
       { name = "DB_USER", value = var.db_username },
       { name = "DB_PORT", value = "5432" },
+      { name = "PORT", value = tostring(var.container_port) },
       { name = "REDIS_HOST", value = var.redis_endpoint },
       { name = "REDIS_PORT", value = tostring(var.redis_port) },
-      { name = "ENVIRONMENT", value = var.environment }
+      { name = "ENVIRONMENT", value = var.environment },
+      { name = "DB_SECRET_ARN", value = var.db_password_secret_arn }
     ]
 
     # Secrets from AWS Secrets Manager
@@ -76,7 +78,8 @@ resource "aws_ecs_service" "main" {
   cluster         = var.ecs_cluster_name
   task_definition = aws_ecs_task_definition.main.arn
   launch_type     = "FARGATE"
-  desired_count   = 2 
+  desired_count   = 2
+  enable_execute_command = true 
 
   network_configuration {
     subnets         = var.private_subnet_ids
