@@ -22,15 +22,7 @@ def create_client():
     return jsonify(response_data), status_code
 
 
-@client_bp.route('/<client_id>', methods=['GET'])
-@require_agent_or_admin
-def get_client(client_id):
-    """Get client by id"""
-    command = GetClientCommand(client_id)
-    response_data, status_code = command.execute()
-    return jsonify(response_data), status_code
-
-
+# IMPORTANT: More specific routes must come BEFORE generic parameter routes
 @client_bp.route('/agent', methods=['GET'])
 @require_agent_or_admin
 def get_agent_clients():
@@ -40,20 +32,30 @@ def get_agent_clients():
     return jsonify(response_data), status_code
 
 
-@client_bp.route('/<client_id>', methods=['PUT'])
+@client_bp.route('/<client_id>', methods=['GET'])
 @require_agent_or_admin
-def update_client(client_id):
-    """Update client profile"""
-    command = UpdateClientCommand(client_id)
+def get_client(client_id):
+    """Get client by id"""
+    command = GetClientCommand(client_id)
     response_data, status_code = command.execute()
     return jsonify(response_data), status_code
 
 
+# More specific routes with additional path segments must come before generic parameter routes
 @client_bp.route('/<client_id>/verify', methods=['POST'])
 @require_agent_or_admin
 def verify_client(client_id):
     """Verify client identity (placeholder workflow)"""
     command = VerifyClientCommand(client_id)
+    response_data, status_code = command.execute()
+    return jsonify(response_data), status_code
+
+
+@client_bp.route('/<client_id>', methods=['PUT'])
+@require_agent_or_admin
+def update_client(client_id):
+    """Update client profile"""
+    command = UpdateClientCommand(client_id)
     response_data, status_code = command.execute()
     return jsonify(response_data), status_code
 
