@@ -212,11 +212,16 @@ def logout():
     try:
         session.clear()      
         logger.info("User logged out successfully")
+        
+        # Add timestamp to logout_uri to force a fresh authentication flow
+        # This prevents ALB from reusing cached session
+        import time
+        logout_uri_with_timestamp = f"{AuthConfig.LOGOUT_URI}?_t={int(time.time())}"
     
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}"
+            f"logout_uri={logout_uri_with_timestamp}"
         )
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
