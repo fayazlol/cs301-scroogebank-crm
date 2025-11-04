@@ -112,6 +112,15 @@ def require_auth(f):
         # Store validated token payload on the request context so handlers
         # can access user information without re-validating the token.
         g.current_user = token_payload
+        
+        # Also set request.claims for backward compatibility
+        request.claims = {
+            'sub': token_payload.sub,
+            'username': token_payload.username,
+            'email': token_payload.email,
+            'groups': token_payload.groups,
+            'preferred_username': token_payload.preferred_username
+        }
 
         # Derive role from token claims (token-first). We pick the first
         # matching UserRole found in the token's groups. If none match,
@@ -169,6 +178,16 @@ def require_roles(required_roles: List[UserRole]):
 
             # Store validated token payload and derived role on the request context
             g.current_user = token_payload
+            
+            # Also set request.claims for backward compatibility
+            request.claims = {
+                'sub': token_payload.sub,
+                'username': token_payload.username,
+                'email': token_payload.email,
+                'groups': token_payload.groups,
+                'preferred_username': token_payload.preferred_username
+            }
+            
             derived_role = None
             for r in UserRole:
                 if token_payload.has_role(r):
