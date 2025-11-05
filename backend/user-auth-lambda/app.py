@@ -8,6 +8,8 @@ from model import User
 import logging
 import os
 from typing import Optional
+import requests
+
 
 app = Flask(__name__)
 app.secret_key = AuthConfig.SECRET_KEY
@@ -184,6 +186,9 @@ def authorize():
         response = redirect(redirect_url)
         print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
         set_auth_cookies(response, token)
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
 
         # Diagnostic: print masked Set-Cookie headers that will be sent to the client.
         # We redact cookie values but show cookie names, value lengths and attributes
@@ -227,16 +232,55 @@ def authorize():
 @app.route('/logout')
 def logout():
     try:
+        # Get tokens before clearing session (needed for revocation)
+        access_token = request.cookies.get('cognito_access_token')
+        
+        # Clear server-side session first
         session.clear()      
         logger.info("User logged out successfully")
+        
+        # Revoke Cognito tokens if available
+        # This ensures tokens can't be reused even if cached
+        if access_token:
+            try:
+                # Call Cognito's revoke endpoint to invalidate the tokens
+                revoke_url = f"{AuthConfig.COGNITO_BASE_URL}/oauth2/revoke"
+                revoke_data = {
+                    'token': access_token,
+                    'client_id': AuthConfig.COGNITO_CLIENT_ID
+                }
+                # Add client_secret if your app client has one configured
+                client_secret = os.getenv('COGNITO_CLIENT_SECRET')
+                if client_secret:
+                    revoke_data['client_secret'] = client_secret
+                
+                revoke_response = requests.post(revoke_url, data=revoke_data)
+                if revoke_response.ok:
+                    logger.info("Successfully revoked Cognito tokens")
+                else:
+                    logger.warning(f"Token revocation failed: {revoke_response.status_code}")
+            except Exception as revoke_error:
+                logger.error(f"Error revoking tokens: {str(revoke_error)}")
+                # Continue with logout even if revocation fails
     
+        # Build the Cognito logout URL
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
             f"logout_uri={AuthConfig.LOGOUT_URI}"
         )
+        
+        # Create redirect response
         response = redirect(cognito_logout_url)
+        
+        # Clear all auth cookies
         clear_auth_cookies(response)
+        
+        # Add cache-control headers to prevent caching
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
         return response
     except Exception as e:
         logger.error(f"Error in logout route: {str(e)}")
