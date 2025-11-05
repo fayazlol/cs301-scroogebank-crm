@@ -134,9 +134,24 @@ def clear_auth_cookies(response):
 @app.route('/login')
 def login():
     try:
-        session.clear()        
+        # Clear any existing session
+        session.clear()
+        
         redirect_uri = AuthConfig.REDIRECT_URI
-        return oauth.oidc.authorize_redirect(redirect_uri)
+        
+        # Force re-authentication by adding prompt=login
+        # This prevents Cognito from using cached sessions and ensures fresh tokens
+        response = oauth.oidc.authorize_redirect(
+            redirect_uri,
+            prompt='login'  # Force user to re-authenticate every time
+        )
+        
+        # Add cache-control headers to prevent caching of the login redirect
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
+        return response
     except Exception as e:
         logger.error(f"Error in login route: {str(e)}")
         return f"Login Error: {str(e)}", 500
