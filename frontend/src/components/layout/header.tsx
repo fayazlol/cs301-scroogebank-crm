@@ -45,8 +45,12 @@ export function Header() {
             <DropdownMenuSeparator />
             <DropdownMenuItem 
               onClick={() => {
+                // Mark that user explicitly logged out
+                sessionStorage.setItem('force_new_login', 'true')
                 sessionStorage.clear()
                 localStorage.clear()
+                
+                // Go to logout endpoint which will redirect to homepage
                 window.location.href = 'https://crm.itsag1t3.com/logout'
               }} 
               className="text-destructive cursor-pointer"

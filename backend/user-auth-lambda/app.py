@@ -147,34 +147,17 @@ def authorize():
 @app.route('/logout')
 def logout():
     try:
-        # Clear server-side session first
+        # Clear server-side session
         session.clear()      
         logger.info("User logged out successfully")
         
-        # Add a timestamp to the logout_uri to force a fresh redirect
-        # This prevents browser caching and ensures ALB creates a new session
-        import time
-        import urllib.parse
-        timestamp = int(time.time())
-        logout_uri_with_param = f"{AuthConfig.LOGOUT_URI}?t={timestamp}"
+        # Instead of trying to clear cookies (which doesn't work with ALB),
+        # just redirect to a simple logged-out page
+        # The key is forcing a NEW login next time with prompt=login
+        response = redirect('https://crm.itsag1t3.com/?logged_out=true')
         
-        # Build the Cognito logout URL
-        cognito_logout_url = (
-            f"{AuthConfig.COGNITO_BASE_URL}/logout?"
-            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={urllib.parse.quote(logout_uri_with_param, safe='')}"
-        )
-        
-        logger.info(f"Redirecting to: {cognito_logout_url}")
-        
-        # Create redirect response
-        response = redirect(cognito_logout_url)
-        
-        # Clear all auth cookies
-        clear_auth_cookies(response)
-        
-        # Add cache-control headers to prevent caching
-        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private'
+        # Add cache-control headers
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
         
