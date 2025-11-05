@@ -108,9 +108,19 @@ def clear_auth_cookies(response):
         response.delete_cookie(name, **cookie_kwargs)
     
     # Clear ALL ALB session cookies (they start with AWSELBAuthSessionCookie)
-    # We need to clear all possible ALB session cookies
-    for i in range(10):  # ALB can create multiple session cookies (0-9)
-        response.delete_cookie(f'AWSELBAuthSessionCookie-{i}', path='/', **({'domain': COOKIE_DOMAIN} if COOKIE_DOMAIN else {}))
+    # ALB can create multiple session cookies numbered 0-9
+    # Set both Expires to past date and Max-Age to 0 for maximum compatibility
+    from datetime import datetime
+    past_date = 'Thu, 01 Jan 1970 00:00:00 GMT'
+    
+    for i in range(10):
+        cookie_name = f'AWSELBAuthSessionCookie-{i}'
+        # Build the Set-Cookie header manually to ensure proper expiration
+        cookie_header = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/'
+        if COOKIE_DOMAIN:
+            cookie_header += f'; Domain={COOKIE_DOMAIN}'
+        cookie_header += '; Secure; HttpOnly'
+        response.headers.add('Set-Cookie', cookie_header)
 
 
 ##routes
