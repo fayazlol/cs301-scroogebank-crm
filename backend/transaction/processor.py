@@ -298,9 +298,10 @@ class TransactionProcessor:
             
             for idx, record in enumerate(data, start=1):
                 try:
-                    # Add auto-generated ID if not present
+                    # Add auto-generated ID if not present, using account_id
                     if 'id' not in record:
-                        record['id'] = f"{record['client_id']}_{record['date']}_{idx}"
+                        id_prefix = record.get('account_id') or 'unknown'
+                        record['id'] = f"{id_prefix}_{record['date']}_{idx}"
                     
                     transaction = Transaction(**record)
                     transactions.append(transaction)
@@ -352,7 +353,7 @@ class TransactionProcessor:
                     error_message=error_msg,
                     context={
                         "transaction_id": transaction.id,
-                        "client_id": transaction.client_id,
+                        "account_id": transaction.account_id,
                         "transaction_type": transaction.transaction,
                         "amount": float(transaction.amount),
                         "date": transaction.date,
