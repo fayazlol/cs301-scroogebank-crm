@@ -192,8 +192,8 @@ class TransactionRepository:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS transactions (
                         id VARCHAR(255) PRIMARY KEY,
-                        client_id VARCHAR(255) NOT NULL,
                         account_id VARCHAR(255) NOT NULL,
+                        receiver VARCHAR(255) NOT NULL,
                         transaction VARCHAR(50) NOT NULL,
                         amount DECIMAL(15, 2) NOT NULL,
                         date VARCHAR(50) NOT NULL,
@@ -207,14 +207,7 @@ class TransactionRepository:
                 raise DatabaseError(f"Failed to create transactions table: {str(table_error)}")
             
             # Create indexes if they don't exist (PostgreSQL syntax)
-            try:
-                cursor.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_client_id ON transactions(client_id);
-                """)
-                logger.info("✓ Index idx_client_id created/verified")
-            except Exception as idx_error:
-                logger.error(f"❌ Failed to create idx_client_id index: {str(idx_error)}")
-                raise DatabaseError(f"Failed to create idx_client_id index: {str(idx_error)}")
+            # Removed client_id index as client_id is no longer used
 
             try:
                 cursor.execute("""
@@ -224,6 +217,15 @@ class TransactionRepository:
             except Exception as idx_error:
                 logger.error(f"❌ Failed to create idx_account_id index: {str(idx_error)}")
                 raise DatabaseError(f"Failed to create idx_account_id index: {str(idx_error)}")
+
+            try:
+                cursor.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_receiver ON transactions(receiver);
+                """)
+                logger.info("✓ Index idx_receiver created/verified")
+            except Exception as idx_error:
+                logger.error(f"❌ Failed to create idx_receiver index: {str(idx_error)}")
+                raise DatabaseError(f"Failed to create idx_receiver index: {str(idx_error)}")
 
             try:
                 cursor.execute("""
@@ -271,12 +273,12 @@ class TransactionRepository:
             
             try:
                 cursor.execute("""
-                    INSERT INTO transactions (id, client_id, account_id, transaction, amount, date, status)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO transactions (id, account_id, receiver, transaction, amount, date, status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """, (
                     transaction.id,
-                    transaction.client_id,
                     transaction.account_id,
+                    transaction.receiver,
                     transaction.transaction,
                     transaction.amount,
                     transaction.date,
@@ -316,7 +318,7 @@ class TransactionRepository:
                 error_message=error_msg,
                 context={
                     "transaction_id": transaction.id,
-                    "client_id": transaction.client_id,
+                    "account_id": transaction.account_id,
                     "account_id": transaction.account_id,
                     "database_host": self.db_host,
                     "database_name": self.db_name,
@@ -359,7 +361,7 @@ class TransactionRepository:
             
             try:
                 cursor.execute(
-                    "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE id = %s",
+                    "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE id = %s",
                     (transaction_id,)
                 )
             except Exception as query_error:
@@ -405,7 +407,7 @@ class TransactionRepository:
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
-                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions ORDER BY date DESC"
+                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions ORDER BY date DESC"
             )
             
             rows = cursor.fetchall()
@@ -418,27 +420,7 @@ class TransactionRepository:
             if conn:
                 self.pool.putconn(conn)
     
-    def find_by_client_id(self, client_id: str) -> List[Transaction]:
-        """Find transactions by client ID in RDS."""
-        conn = None
-        try:
-            conn = self._ensure_connection(self.pool.getconn())
-            cursor = conn.cursor(cursor_factory=RealDictCursor)
-            
-            cursor.execute(
-                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE client_id = %s ORDER BY date DESC",
-                (client_id,)
-            )
-            
-            rows = cursor.fetchall()
-            return [Transaction(**dict(row)) for row in rows]
-            
-        except Exception as e:
-            logger.error(f"Failed to find transactions for client {client_id}: {str(e)}")
-            raise DatabaseError(f"Find by client failed: {str(e)}")
-        finally:
-            if conn:
-                self.pool.putconn(conn)
+    # Removed find_by_client_id; client_id is no longer part of the model
 
     def find_by_account_id(self, account_id: str, limit: int, offset: int) -> List[Transaction]:
         """Find transactions by account ID in RDS."""
@@ -448,13 +430,13 @@ class TransactionRepository:
             cursor = conn.cursor(cursor_factory=RealDictCursor)
 
             cursor.execute(
-                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC LIMIT %s OFFSET %s",
+                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC LIMIT %s OFFSET %s",
                 (account_id, limit, offset)
             )
 
             
             cursor.execute(
-                "SELECT id, client_id, account_id, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC",
+                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC",
                 (account_id,)
             )
             
