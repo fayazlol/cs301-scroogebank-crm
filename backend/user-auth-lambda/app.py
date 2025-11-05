@@ -20,11 +20,10 @@ oauth.register(**AuthConfig.get_oauth_config())
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Set cookie attributes directly in the code
-COOKIE_SECURE = True  # Ensure HTTPS is used
-COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Must match CloudFront domain
-COOKIE_SAMESITE = 'None'  # Required for cross-site cookies through CloudFront
-REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+COOKIE_SECURE = True  
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  
+COOKIE_SAMESITE = 'None'  
+REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30 
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
 app.config['SESSION_COOKIE_SECURE'] = COOKIE_SECURE
@@ -46,69 +45,8 @@ def set_cookie(response, name: str, value: str, max_age: Optional[int], http_onl
     response.set_cookie(name, value, **cookie_kwargs)
 
 
-def set_auth_cookies(response, token: dict):
-    access_token = token.get('access_token')
-    id_token = token.get('id_token')
-    refresh_token = token.get('refresh_token')
-    expires_in = token.get('expires_in')
-    expires_at = token.get('expires_at')
-    # userinfo may be present inside the token payload
-    # userinfo = token.get('userinfo') or {}
-
-    if access_token:
-        set_cookie(response, 'cognito_access_token', access_token, expires_in)
-        set_cookie(response, 'cognito_access_token_client', access_token, expires_in, http_only=True)
-
-    if id_token:
-        set_cookie(response, 'cognito_id_token', id_token, expires_in)
-
-    if refresh_token:
-        set_cookie(response, 'cognito_refresh_token', refresh_token, REFRESH_TOKEN_MAX_AGE)
-
-    if expires_at:
-        set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
-        
-
-    # set convenient user info cookies for username, role(s) and email
-    # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
-    # username
-    # username = userinfo.get('cognito:username') or userinfo.get('username')
-    # if username:
-    #     set_cookie(response, 'username', username, expires_in, http_only=False)
-
-    # # roles/groups - store as a comma-separated string if present
-    # groups = userinfo.get('cognito:groups') or userinfo.get('cognito:roles')
-    # if groups:
-    #     if isinstance(groups, (list, tuple)):
-    #         role_value = ','.join(groups)
-    #     else:
-    #         role_value = str(groups)
-    #     set_cookie(response, 'role', role_value, expires_in, http_only=False)
-
-    # # email
-    # email = userinfo.get('email')
-    # if email:
-    #     set_cookie(response, 'email', email, expires_in, http_only=False)
-
 
 def clear_auth_cookies(response):
-    cookie_kwargs = {'path': '/'}
-    if COOKIE_DOMAIN:
-        cookie_kwargs['domain'] = COOKIE_DOMAIN
-
-    for name in [
-        'cognito_access_token',
-        'cognito_access_token_client',
-        'cognito_id_token',
-        'cognito_refresh_token',
-        'cognito_access_expires_at',
-        # also clear the user info cookies we set
-        # 'username',
-        # 'role',
-        # 'email',
-    ]:
-        response.delete_cookie(name, **cookie_kwargs)
-    
     # Clear ALL ALB session cookies (they start with AWSELBAuthSessionCookie)
     # ALB can create multiple session cookies numbered 0-9
     # Set both Expires to past date and Max-Age to 0 for maximum compatibility
@@ -191,51 +129,13 @@ def authorize():
         
         logger.info(f"User authenticated successfully: {user.email}")
         
-        if user.role == 'admin':
-            redirect_url = 'https://crm.itsag1t3.com/'
-        elif user.role == 'agent':
-            redirect_url = 'https://crm.itsag1t3.com/'
-        else:
-            redirect_url = 'https://crm.itsag1t3.com/'
+        redirect_url = 'https://crm.itsag1t3.com/'
 
         response = redirect(redirect_url)
         print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
-        set_auth_cookies(response, token)
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
-
-        # Diagnostic: print masked Set-Cookie headers that will be sent to the client.
-        # We redact cookie values but show cookie names, value lengths and attributes
-        # so we can confirm which cookies were attached to the response without
-        # exposing the full token strings in logs.
-        try:
-            sc_list = []
-            for k, v in response.headers:
-                if k.lower() == 'set-cookie':
-                    sc_list.append(v)
-        except Exception:
-            sc_list = []
-
-        masked = []
-        for hdr in sc_list:
-            parts = hdr.split(';', 1)
-            nv = parts[0] if parts else hdr
-            if '=' in nv:
-                name, val = nv.split('=', 1)
-                masked_val = f"<REDACTED len={len(val)}>"
-                attrs = (';' + parts[1]) if len(parts) > 1 else ''
-                masked.append(f"{name}={masked_val}{attrs}")
-            else:
-                masked.append(hdr)
-
-        print("Set-Cookie headers (masked):")
-        if masked:
-            for m in masked:
-                print(m)
-        else:
-            print("(no Set-Cookie headers found on response)")
-
         return response
 
     except Exception as e:
@@ -247,44 +147,15 @@ def authorize():
 @app.route('/logout')
 def logout():
     try:
-        # Get tokens before clearing session (needed for revocation)
-        access_token = request.cookies.get('cognito_access_token')
-        
         # Clear server-side session first
         session.clear()      
-        logger.info("User logged out successfully")
-        
-        # Revoke Cognito tokens if available
-        # This ensures tokens can't be reused even if cached
-        if access_token:
-            try:
-                # Call Cognito's revoke endpoint to invalidate the tokens
-                revoke_url = f"{AuthConfig.COGNITO_BASE_URL}/oauth2/revoke"
-                revoke_data = {
-                    'token': access_token,
-                    'client_id': AuthConfig.COGNITO_CLIENT_ID
-                }
-                # Add client_secret if your app client has one configured
-                client_secret = os.getenv('COGNITO_CLIENT_SECRET')
-                if client_secret:
-                    revoke_data['client_secret'] = client_secret
-                
-                revoke_response = requests.post(revoke_url, data=revoke_data)
-                if revoke_response.ok:
-                    logger.info("Successfully revoked Cognito tokens")
-                else:
-                    logger.warning(f"Token revocation failed: {revoke_response.status_code}")
-            except Exception as revoke_error:
-                logger.error(f"Error revoking tokens: {str(revoke_error)}")
-                # Continue with logout even if revocation fails
-    
+        logger.info("User logged out successfully") 
         # Build the Cognito logout URL
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
             f"logout_uri={AuthConfig.LOGOUT_URI}"
-        )
-        
+        )     
         # Create redirect response
         response = redirect(cognito_logout_url)
         
