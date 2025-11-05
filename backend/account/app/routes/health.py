@@ -12,6 +12,19 @@ def health_check():
         'service': 'accounts'
     }), 200
 
+@health_bp.route('/debug/headers', methods=['GET'])
+def debug_headers():
+    """Debug endpoint to show all request headers (REMOVE IN PRODUCTION!)"""
+    headers = dict(request.headers)
+    alb_headers = {
+        k: v for k, v in headers.items() 
+        if k.lower().startswith('x-amzn-oidc') or k.lower() in ['authorization', 'cookie']
+    }
+    return jsonify({
+        'alb_auth_headers': alb_headers,
+        'all_headers': headers
+    }), 200
+
 @health_bp.route('/auth/validate-jwt', methods=['POST'])
 @require_auth
 def validate_jwt():

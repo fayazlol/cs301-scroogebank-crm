@@ -38,6 +38,19 @@ def account_to_response(account: AccountDB) -> dict:
 
 accounts_bp = Blueprint('accounts', __name__, url_prefix='/api/accounts')
 
+@accounts_bp.route('/debug/headers', methods=['GET'])
+def debug_headers():
+    """Debug endpoint to show all request headers (REMOVE IN PRODUCTION!)"""
+    headers = dict(request.headers)
+    alb_headers = {
+        k: v for k, v in headers.items() 
+        if k.lower().startswith('x-amzn-oidc') or k.lower() in ['authorization', 'cookie']
+    }
+    return jsonify({
+        'alb_auth_headers': alb_headers,
+        'all_headers': headers
+    }), 200
+
 @accounts_bp.route('/', methods=['POST'])
 @require_agent_or_admin
 def create_account():
@@ -121,7 +134,12 @@ def get_my_accounts():
 
         accounts = account_service.get_accounts_by_agent(preferred_username)
         
-        return jsonify([account_to_response(acc) for acc in accounts]), 200
+        response = jsonify([account_to_response(acc) for acc in accounts])
+        # Prevent CloudFront from caching user-specific data
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response, 200
         
     except Exception as e:
         current_app.logger.exception("Failed to fetch agent accounts")
