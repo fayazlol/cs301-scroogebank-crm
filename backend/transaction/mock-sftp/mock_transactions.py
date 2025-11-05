@@ -8,13 +8,22 @@ os.makedirs(TRANSACTIONS_DIR, exist_ok=True)
 
 def generate_mock_data():
     now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    client_id = f"C{random.randint(1, 1000)}"
-    transaction_type = random.choice(["Deposit", "Withdrawal"])
+    account_id = f"ACCT-{random.randint(1000, 10000)}"
+    transaction_type = random.choice(["Deposit", "Withdrawal", "Transfer"])
+    
+    # Only generate receiver_id for Transfer transactions
+    receiver_id = ""
+    if transaction_type == "Transfer":
+        receiver_id = f"ACCT-{random.randint(1000, 10000)}"
+        while receiver_id == account_id:
+            receiver_id = f"ACCT-{random.randint(1000, 10000)}"
+    
     amount = round(random.uniform(100, 5000), 2)
-    status = random.choice(["Completed", "Pending", "Failed"])
+    status = random.choice(["Completed", "Pending"])
 
     return {
-	"client_id": client_id,
+	"account_id": account_id,
+        "receiver": receiver_id,
         "transaction": transaction_type,
         "amount": amount,
         "date": now,
@@ -38,6 +47,6 @@ if __name__ == "__main__":
 
         print(f"Saved batch to {filepath}\n")
 
-        # Wait 15 seconds before generating the next batch
-        time.sleep(15)
+        # Wait 30 seconds before generating the next batch
+        time.sleep(30)
 
