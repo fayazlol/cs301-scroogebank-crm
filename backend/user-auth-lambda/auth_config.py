@@ -26,8 +26,9 @@ class AuthConfig:
     # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL
     
-    # Flask secret key
-    SECRET_KEY = os.getenv('FLASK_SECRET_KEY', os.urandom(24))
+    SECRET_KEY = os.getenv('FLASK_SECRET_KEY')
+    if not SECRET_KEY:
+        raise ValueError("FLASK_SECRET_KEY environment variable must be set for Lambda deployment")
     
     @classmethod
     def get_oauth_config(cls):

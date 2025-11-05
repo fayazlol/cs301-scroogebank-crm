@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
-import { getUser } from "@/lib/auth"
 import { apiClient } from "@/lib/api-client"
 
 interface CreateClientDialogProps {
@@ -40,19 +39,40 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
+  // Helper function to map frontend data to backend request format
+  const mapFrontendClientToBackend = (frontendData: typeof formData) => {
+    return {
+      first_name: frontendData.firstName,
+      last_name: frontendData.lastName,
+      date_of_birth: frontendData.dateOfBirth,
+      gender: frontendData.gender,
+      email: frontendData.email,
+      phone: frontendData.phoneNumber, // Map phoneNumber to phone
+      address: frontendData.address,
+      city: frontendData.city,
+      state: frontendData.state,
+      country: frontendData.country,
+      postal_code: frontendData.postalCode,
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setLoading(true)
 
     try {
-      const user = getUser()
-      const response = await apiClient.post("/api/clients", {
-        ...formData,
-        agentId: user?.id,
-      })
+      // Map frontend data to backend format
+      const backendData = mapFrontendClientToBackend(formData)
+      
+      // Note: agent_id is automatically extracted from the authenticated token by the backend
+      const response = await apiClient.post("/api/clients", backendData)
 
       if (response.error) {
+        // Handle validation errors
+        if (response.error.includes('Validation error') || response.error.includes('details')) {
+          throw new Error("Please check all fields are filled correctly")
+        }
         throw new Error(response.error)
       }
 
@@ -74,7 +94,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
       onOpenChange(false)
       if (onSuccess) onSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred")
+      setError(err instanceof Error ? err.message : "An error occurred while creating the client")
     } finally {
       setLoading(false)
     }

@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 
 # Set cookie attributes directly in the code
 COOKIE_SECURE = True  # Ensure HTTPS is used
-COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Match your domain
-COOKIE_SAMESITE = 'None'  # Allow cross-site requests
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Must match CloudFront domain
+COOKIE_SAMESITE = 'None'  # Required for cross-site cookies through CloudFront
 REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
@@ -65,6 +65,7 @@ def set_auth_cookies(response, token: dict):
 
     if expires_at:
         set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
+        
 
     # set convenient user info cookies for username, role(s) and email
     # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
@@ -166,6 +167,7 @@ def authorize():
             redirect_url = 'https://crm.itsag1t3.com/'
 
         response = redirect(redirect_url)
+        print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
         set_auth_cookies(response, token)
 
         # Diagnostic: print masked Set-Cookie headers that will be sent to the client.

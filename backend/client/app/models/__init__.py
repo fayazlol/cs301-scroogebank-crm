@@ -3,7 +3,7 @@ Client models package.
 Contains Pydantic models for client operations.
 """
 from app.models.client import ClientBase, ClientCreate, ClientUpdate, ClientResponse
-from app.models.enums import VerificationStatus, Gender, UserGroup
+from app.models.enums import VerificationStatus, Gender, UserRole
 
 __all__ = [
     'ClientBase',
@@ -12,6 +12,6 @@ __all__ = [
     'ClientResponse',
     'VerificationStatus',
     'Gender',
-    'UserGroup'
+    'UserRole'
 ]
 

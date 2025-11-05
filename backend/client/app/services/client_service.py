@@ -23,7 +23,7 @@ from app.models.client import ClientCreate, ClientUpdate, ClientResponse
 from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 from app.services.logger import ClientLogger, get_client_logger
-from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy
+from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy, EmailNotificationMixin
 
 
 class ClientService:
@@ -35,6 +35,7 @@ class ClientService:
     - Delegates data access to repository
     - Delegates logging to logger
     - Delegates verification to strategy
+    - Delegates email notifications to mixin
     """
     
     def __init__(
@@ -62,6 +63,9 @@ class ClientService:
         self.logger = logger or get_client_logger()
         self.verification_strategy = verification_strategy or DefaultVerificationStrategy()
         self.session = session
+        
+        # Email notification mixin
+        self.email_notifier = EmailNotificationMixin()
     
     def create_client(self, client_data: ClientCreate) -> ClientResponse:
         """
@@ -72,7 +76,8 @@ class ClientService:
         b. System validates entered information (done by Pydantic)
         c. System assigns unique Client ID (done by repository)
         d. Client profile created and stored in database
-        e. Log entry created
+        e. Welcome email sent to client
+        f. Log entry created
         
         Args:
             client_data: ClientCreate model with client information
@@ -87,6 +92,14 @@ class ClientService:
         # Create client via repository
         client = self.repository.create(client_data)
         
+        # Send welcome email
+        client_full_name = f"{client.first_name} {client.last_name}"
+        self.email_notifier.send_welcome_email(
+            client_id=client.client_id,
+            client_email=client.email,
+            client_name=client_full_name
+        )
+        
         # Log action (Null Object Pattern - logger is no-op if not implemented)
         self.logger.log_client_action(
             action="CREATE_CLIENT",
@@ -95,7 +108,8 @@ class ClientService:
             details={
                 "first_name": client.first_name,
                 "last_name": client.last_name,
-                "email": client.email
+                "email": client.email,
+                "welcome_email_sent": True
             }
         )
         
@@ -142,6 +156,7 @@ class ClientService:
         """
         return self.repository.get_by_agent_id(agent_id)
     
+    # for internal purpose since agent can only view their own clients
     def get_all_clients(
         self,
         skip: int = 0,
@@ -173,7 +188,8 @@ class ClientService:
         a. System receives request from client to update information
         b. System validates new information (done by Pydantic)
         c. System updates client profile with new details
-        d. Log entry created
+        d. Update notification email sent to client
+        e. Log entry created
         
         Args:
             client_id: Unique client identifier
@@ -196,81 +212,84 @@ class ClientService:
         updated_client = self.repository.update(client_id, client_data)
         
         if updated_client:
+            # Send update notification email
+            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
+            self.email_notifier.send_update_email(
+                client_id=updated_client.client_id,
+                client_email=updated_client.email,
+                client_name=client_full_name,
+                agent_id=updated_client.agent_id
+            )
+            
             # Log action
             self.logger.log_client_action(
                 action="UPDATE_CLIENT",
                 client_id=client_id,
                 agent_id=updated_client.agent_id,
-                details={"updated_fields": client_data.dict(exclude_unset=True)}
+                details={
+                    "updated_fields": client_data.dict(exclude_unset=True),
+                    "update_email_sent": True
+                }
             )
         
         return updated_client
     
-    def verify_client_identity(
+    def update_verification_status(
         self,
         client_id: str,
-        verification_data: Optional[dict] = None
+        status: VerificationStatus
     ) -> Optional[ClientResponse]:
         """
-        Verify client identity using Template Method Pattern.
+        Update client verification status (simplified).
         
-        Steps (Template Method - fixed algorithm, variable implementation):
-        a. System sends verification request to client
-        b. Client provides necessary identification documents (NRIC)
-        c. System validates documents against provided information
-        d. Verification status updated in client's profile
-        e. Log entry created
-        
-        Follows Template Method Pattern:
-        - Algorithm structure is fixed
-        - Each step delegated to strategy (can vary)
+        Steps:
+        a. System receives request to update verification status
+        b. System validates client exists
+        c. System updates verification status in client's profile
+        d. Log entry created
         
         Args:
             client_id: Unique client identifier
-            verification_data: Optional verification data (documents, etc.)
+            status: New verification status (Verified or Rejected)
             
         Returns:
             ClientResponse: Updated client with verification status, None if not found
             
         Raises:
             ClientNotFoundError: If client is not found
+            ValueError: If status is invalid (must be Verified or Rejected)
         """
+        # Validate status
+        if status not in [VerificationStatus.VERIFIED, VerificationStatus.REJECTED]:
+            raise ValueError(f"Status must be either Verified or Rejected, got {status}")
+        
         # Verify client exists
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
             raise ClientNotFoundError(f"Client {client_id} not found")
         
-        # Template Method Pattern: Fixed algorithm with variable steps
-        # Step a: Send verification request (Strategy Pattern)
-        self.verification_strategy.send_verification_request(client_id)
-        
-        # Step b: Process documents (Strategy Pattern)
-        documents = verification_data.get('documents') if verification_data else None
-        if documents:
-            self.verification_strategy.process_documents(client_id, documents)
-        
-        # Step c: Validate documents (Strategy Pattern)
-        verification_status = self.verification_strategy.validate_documents(
-            client_id=client_id,
-            client_info=existing_client,
-            documents=documents
-        )
-        
-        # Step d: Update verification status
+        # Update verification status
         updated_client = self.repository.update_verification_status(
             client_id,
-            verification_status
+            status
         )
         
-        # Step e: Log action
+        # Log action
         if updated_client:
+            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
+            self.verification_strategy.send_verification_request(
+                client_id=updated_client.client_id,
+                client_email=updated_client.email,
+                client_name=client_full_name
+            )
+            
+            # Step f: Log action
             self.logger.log_client_action(
-                action="VERIFY_CLIENT",
+                action="UPDATE_VERIFICATION_STATUS",
                 client_id=client_id,
                 agent_id=updated_client.agent_id,
                 details={
-                    "verification_status": verification_status.value,
-                    "verification_data": verification_data
+                    "verification_status": status.value
                 }
             )
         
@@ -284,7 +303,8 @@ class ClientService:
         a. System receives request to delete client profile
         b. System verifies the request
         c. System deletes client profile from database (soft delete)
-        d. Log entry created
+        d. Deletion notification email sent to client
+        e. Log entry created
         
         Args:
             client_id: Unique client identifier
@@ -292,21 +312,33 @@ class ClientService:
         Returns:
             bool: True if deletion successful, False if client not found
         """
-        # Verify client exists
+        # Verify client exists and get their info before deletion
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
             return False
+        
+        # Store client info for email notification
+        client_full_name = f"{existing_client.first_name} {existing_client.last_name}"
+        client_email = existing_client.email
+        agent_id = existing_client.agent_id
         
         # Delete client via repository (soft delete)
         success = self.repository.delete(client_id)
         
         if success:
+            # Send deletion notification email
+            self.email_notifier.send_deletion_email(
+                client_id=client_id,
+                client_email=client_email,
+                client_name=client_full_name
+            )
+            
             # Log action
             self.logger.log_client_action(
                 action="DELETE_CLIENT",
                 client_id=client_id,
-                agent_id=existing_client.agent_id,
-                details={}
+                agent_id=agent_id,
+                details={"deletion_email_sent": True}
             )
         
         return success
