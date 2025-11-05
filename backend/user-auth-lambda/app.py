@@ -110,17 +110,22 @@ def clear_auth_cookies(response):
     # Clear ALL ALB session cookies (they start with AWSELBAuthSessionCookie)
     # ALB can create multiple session cookies numbered 0-9
     # Set both Expires to past date and Max-Age to 0 for maximum compatibility
-    from datetime import datetime
     past_date = 'Thu, 01 Jan 1970 00:00:00 GMT'
     
     for i in range(10):
         cookie_name = f'AWSELBAuthSessionCookie-{i}'
-        # Build the Set-Cookie header manually to ensure proper expiration
-        cookie_header = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/'
+        
+        # Try clearing with domain (if set)
         if COOKIE_DOMAIN:
-            cookie_header += f'; Domain={COOKIE_DOMAIN}'
-        cookie_header += '; Secure; HttpOnly'
-        response.headers.add('Set-Cookie', cookie_header)
+            cookie_header = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain={COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header)
+            # Also try with dot-prefixed domain (subdomain support)
+            cookie_header_dot = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain=.{COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header_dot)
+        
+        # Also try without domain (for exact host match)
+        cookie_header_no_domain = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Secure; HttpOnly'
+        response.headers.add('Set-Cookie', cookie_header_no_domain)
 
 
 ##routes
