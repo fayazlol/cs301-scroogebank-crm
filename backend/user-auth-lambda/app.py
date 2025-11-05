@@ -149,13 +149,24 @@ def logout():
     try:
         # Clear server-side session first
         session.clear()      
-        logger.info("User logged out successfully") 
+        logger.info("User logged out successfully")
+        
+        # Add a timestamp to the logout_uri to force a fresh redirect
+        # This prevents browser caching and ensures ALB creates a new session
+        import time
+        import urllib.parse
+        timestamp = int(time.time())
+        logout_uri_with_param = f"{AuthConfig.LOGOUT_URI}?t={timestamp}"
+        
         # Build the Cognito logout URL
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}"
-        )     
+            f"logout_uri={urllib.parse.quote(logout_uri_with_param, safe='')}"
+        )
+        
+        logger.info(f"Redirecting to: {cognito_logout_url}")
+        
         # Create redirect response
         response = redirect(cognito_logout_url)
         
@@ -163,7 +174,7 @@ def logout():
         clear_auth_cookies(response)
         
         # Add cache-control headers to prevent caching
-        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
         
