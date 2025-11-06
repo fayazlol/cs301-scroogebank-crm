@@ -386,7 +386,8 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     ALB -> Lambda HTTP handler.
     - GET /health -> health check
-    - GET /transactions?account_id=... -> returns transactions
+    - GET /transactions -> returns all transactions
+    - GET /transactions?account_id=... -> returns transactions for account_id 
     """
     # Determine method/path
     method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
@@ -401,10 +402,6 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not (method == "GET" and path == "/transactions"):
         return _alb_response({"message": "not found"}, 404)
 
-    account_id = (query or {}).get("account_id")
-    if not account_id:
-        return _alb_response({"error": "missing required parameter account_id"}, 400)
- 
     try:
         limit = int((query or {}).get("limit") or os.getenv("DEFAULT_LIST_LIMIT", "100"))
         offset = int((query or {}).get("offset") or 0)
@@ -413,18 +410,28 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
 
     # Lazy init service
     _, svc, _, _= get_transaction_components()
-
+    account_id = (query or {}).get("account_id")
     try:
-        items = svc.get_transactions_by_account(account_id, limit, offset)
+        if not account_id:
+            # Return all transactions
+            items = svc.list_transactions()
+            serialized_items = serialize_to_json(items)
+            response_body = {
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
+        else:
+            # Return transactions for specific account_id
+            items = svc.get_transactions_by_account(account_id, limit, offset)
 
-        serialized_items = serialize_to_json(items)
-        response_body = {
-            "account_id": account_id,
-            "transactions": serialized_items,
-            "count": len(serialized_items)
-        }
-
-        return _alb_response(response_body, 200)
+            serialized_items = serialize_to_json(items)
+            response_body = {
+                "account_id": account_id,
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
         
     except Exception as ex:
         logger.exception("Error retrieving transactions for account %s", account_id)
