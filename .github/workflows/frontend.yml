@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - zy-lambda-staging
+      - YSL-33
     paths:
       - "frontend/**"
   workflow_dispatch:
