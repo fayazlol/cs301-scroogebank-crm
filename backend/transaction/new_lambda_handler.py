@@ -398,8 +398,8 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if method == "GET" and path == "/health":
         return _alb_response({"status": "ok", "service": "transaction-processor"}, 200)
 
-    # Check if GET /transactions with account_id
-    if not (method == "GET" and path == "/transactions"):
+    # Check if GET /api/transactions with account_id
+    if not (method == "GET" and path == "/api/transaction"):
         return _alb_response({"message": "not found"}, 404)
 
     try:
