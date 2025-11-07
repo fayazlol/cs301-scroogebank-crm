@@ -12,107 +12,13 @@ import { useEffect, useState } from "react"
 
 interface Transaction {
     id: string
-    accountId: string
-    transactionType: string
+    account_id: string
+    receiver: string
+    transaction: string
     amount: number
-    currency: string
-    transactionDate: string
-    description: string
+    date: string
     status: string
-    balanceAfter?: number
 }
-
-// Dummy transaction data for testing
-const DUMMY_TRANSACTIONS: Transaction[] = [
-    {
-        id: "T001",
-        accountId: "A001",
-        transactionType: "Deposit",
-        amount: 5000,
-        currency: "SGD",
-        transactionDate: "2024-01-15T10:00:00",
-        description: "Initial deposit",
-        status: "Completed",
-        balanceAfter: 5000,
-    },
-    {
-        id: "T002",
-        accountId: "A001",
-        transactionType: "Deposit",
-        amount: 2500,
-        currency: "SGD",
-        transactionDate: "2024-02-01T14:30:00",
-        description: "Salary deposit",
-        status: "Completed",
-        balanceAfter: 7500,
-    },
-    {
-        id: "T003",
-        accountId: "A001",
-        transactionType: "Withdrawal",
-        amount: 1000,
-        currency: "SGD",
-        transactionDate: "2024-02-15T09:15:00",
-        description: "ATM withdrawal",
-        status: "Completed",
-        balanceAfter: 6500,
-    },
-    {
-        id: "T004",
-        accountId: "A001",
-        transactionType: "Deposit",
-        amount: 6000,
-        currency: "SGD",
-        transactionDate: "2024-03-01T11:00:00",
-        description: "Salary deposit",
-        status: "Completed",
-        balanceAfter: 12500,
-    },
-    {
-        id: "T005",
-        accountId: "A002",
-        transactionType: "Deposit",
-        amount: 10000,
-        currency: "SGD",
-        transactionDate: "2024-02-20T10:00:00",
-        description: "Initial deposit",
-        status: "Completed",
-        balanceAfter: 10000,
-    },
-    {
-        id: "T006",
-        accountId: "A002",
-        transactionType: "Withdrawal",
-        amount: 1250,
-        currency: "SGD",
-        transactionDate: "2024-03-05T16:20:00",
-        description: "Bill payment",
-        status: "Completed",
-        balanceAfter: 8750,
-    },
-    {
-        id: "T007",
-        accountId: "A003",
-        transactionType: "Deposit",
-        amount: 3000,
-        currency: "SGD",
-        transactionDate: "2024-03-10T10:00:00",
-        description: "Initial deposit",
-        status: "Completed",
-        balanceAfter: 3000,
-    },
-    {
-        id: "T008",
-        accountId: "A003",
-        transactionType: "Deposit",
-        amount: 250,
-        currency: "SGD",
-        transactionDate: "2024-03-20T12:30:00",
-        description: "Interest credit",
-        status: "Completed",
-        balanceAfter: 3250,
-    },
-]
 
 export function TransactionList({ accountId }: { accountId: string }) {
     const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -139,24 +45,18 @@ export function TransactionList({ accountId }: { accountId: string }) {
         try {
             setLoading(true)
 
-            // Use dummy data for now (remove this when API is ready)
-            const accountTransactions = DUMMY_TRANSACTIONS.filter(t => t.accountId === accountId)
-
-            // Simulate delay
             await new Promise(resolve => setTimeout(resolve, 300))
 
-            setTransactions(accountTransactions)
-
-            // Uncomment this when API is ready:
-            // const transactionServiceUrl = process.env.NEXT_PUBLIC_TRANSACTION_SERVICE_URL
-            // const response = await fetch(`${transactionServiceUrl}/transactions?accountId=${accountId}`, {
-            //   credentials: 'include',
-            // })
-            // if (!response.ok) {
-            //   throw new Error("Failed to fetch transactions")
-            // }
-            // const data = await response.json()
-            // setTransactions(Array.isArray(data) ? data : [])
+            const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+            const response = await fetch(`${backendUrl}/api/transaction?account_id=${accountId}`, {
+              credentials: 'include',
+            })
+            if (!response.ok) {
+              throw new Error("Failed to fetch transactions")
+            }
+            const data = await response.json()
+            const transactionList = Array.isArray(data) ? data : (data.transactions || [])
+            setTransactions(transactionList)
         } catch (error) {
             console.error("Failed to fetch transactions:", error)
             toast({
@@ -178,16 +78,15 @@ export function TransactionList({ accountId }: { accountId: string }) {
             filtered = filtered.filter(transaction => {
                 const query = searchTerm.toLowerCase()
                 const matchesId = transaction.id.toLowerCase().includes(query)
-                const matchesDescription = transaction.description.toLowerCase().includes(query)
                 const matchesAmount = transaction.amount.toString().includes(query)
-                return matchesId || matchesDescription || matchesAmount
+                return matchesId || matchesAmount
             })
         }
 
         // Type filter
         if (typeFilter !== "all") {
             filtered = filtered.filter(transaction =>
-                transaction.transactionType.toLowerCase() === typeFilter.toLowerCase()
+                transaction.transaction.toLowerCase() === typeFilter.toLowerCase()
             )
         }
 
@@ -201,13 +100,13 @@ export function TransactionList({ accountId }: { accountId: string }) {
         // Date range filter
         if (dateFrom) {
             filtered = filtered.filter(transaction =>
-                new Date(transaction.transactionDate) >= new Date(dateFrom)
+                new Date(transaction.date) >= new Date(dateFrom)
             )
         }
 
         if (dateTo) {
             filtered = filtered.filter(transaction =>
-                new Date(transaction.transactionDate) <= new Date(dateTo)
+                new Date(transaction.date) <= new Date(dateTo)
             )
         }
 
@@ -243,8 +142,6 @@ export function TransactionList({ accountId }: { accountId: string }) {
                 return "default"
             case "Pending":
                 return "secondary"
-            case "Failed":
-                return "destructive"
             default:
                 return "secondary"
         }
@@ -380,37 +277,31 @@ export function TransactionList({ accountId }: { accountId: string }) {
                             <TableHead>Date</TableHead>
                             <TableHead>Transaction ID</TableHead>
                             <TableHead>Type</TableHead>
-                            <TableHead>Description</TableHead>
+                            <TableHead>Receiver/Sender</TableHead>
                             <TableHead>Amount</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead>Balance After</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {filteredTransactions.map((transaction) => (
                             <TableRow key={transaction.id}>
-                                <TableCell>{new Date(transaction.transactionDate).toLocaleDateString()}</TableCell>
+                                <TableCell>{new Date(transaction.date).toLocaleDateString()}</TableCell>
                                 <TableCell className="font-mono text-sm">{transaction.id}</TableCell>
                                 <TableCell>
                                     <div className="flex items-center gap-2">
-                                        {getTransactionIcon(transaction.transactionType)}
-                                        {transaction.transactionType}
+                                        {getTransactionIcon(transaction.transaction)}
+                                        {transaction.transaction}
                                     </div>
                                 </TableCell>
-                                <TableCell>{transaction.description}</TableCell>
-                                <TableCell className={transaction.transactionType === "Withdrawal" || transaction.transactionType === "Debit" ? "text-red-600" : "text-green-600"}>
-                                    {transaction.transactionType === "Withdrawal" || transaction.transactionType === "Debit" ? "-" : "+"}
-                                    {transaction.currency} {transaction.amount.toLocaleString()}
+                                <TableCell>{transaction.receiver}</TableCell>
+                                <TableCell className={transaction.transaction === "Withdrawal" || transaction.transaction === "Debit" ? "text-red-600" : "text-green-600"}>
+                                    {transaction.transaction === "Withdrawal" || transaction.transaction === "Debit" ? "-" : "+"}
+                                    ${transaction.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}                                
                                 </TableCell>
                                 <TableCell>
                                     <Badge variant={getStatusVariant(transaction.status)}>
                                         {transaction.status}
                                     </Badge>
-                                </TableCell>
-                                <TableCell>
-                                    {transaction.balanceAfter !== undefined
-                                        ? `${transaction.currency} ${transaction.balanceAfter.toLocaleString()}`
-                                        : "-"}
                                 </TableCell>
                             </TableRow>
                         ))}

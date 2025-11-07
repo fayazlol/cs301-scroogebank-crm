@@ -6,8 +6,8 @@ import json
 import logging
 import os
 import sys
-from typing import Dict, Any
-from datetime import datetime, timezone, timedelta
+from typing import Dict, Any, List
+from datetime import date, datetime, timezone, timedelta
 import boto3
 
 from service import TransactionService
@@ -15,7 +15,7 @@ from repository import TransactionRepository
 from processor import TransactionProcessor
 from sqs_logger import initialize_sqs_logger, SQSLogger
 from failure_tracker import failure_tracker
-# retrigger lamda.yml workflow to deploy changes.
+
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
@@ -35,16 +35,84 @@ for handler in logger.handlers:
 
 logger.info("Lambda function initialized - logging configured")
 
-# set up connectivity to RDS  
-repo = TransactionRepository()
-service = TransactionService(repo)
-processor = TransactionProcessor(service)
+# Set up connectivity to RDS  
+repo = None
+service = None
+processor = None
+sqs_logger = None
 
 # Configuration from environment variables
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
 SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
-def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+def is_eventbridge_scheduled(event: Dict[str, Any]) -> bool:
+    """Detect EventBridge / Scheduler scheduled event."""
+    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
+    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
+    if not isinstance(event, dict):
+        return False
+    if event.get("detail-type") == "Scheduled Event":
+        return True
+    source = event.get("source", "")
+    if source in ("aws.scheduler", "aws.events"):
+        return True
+    # CloudWatch Events / EventBridge also sometimes have "version" and "region" keys
+    return "detail" in event and ("time" in event or "id" in event)
+
+def is_alb_event(event: Dict[str, Any]) -> bool:
+    """Detect ALB (HTTP) invocation payload shape."""
+    if not isinstance(event, dict):
+        return False
+    # Classic ALB payloads include "requestContext": {"elb": {...}}
+    rc = event.get("requestContext", {})
+    if isinstance(rc, dict) and "elb" in rc:
+        return True
+    # Lambda as ALB target (HTTP API) may include httpMethod or requestContext.http
+    if "httpMethod" in event:
+        return True
+    if isinstance(rc, dict) and "http" in rc:
+        return True
+    # ALB body is usually a string and can include isBase64Encoded boolean
+    return False
+
+def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
+    """Return ALB-compatible Lambda response."""
+    return {
+        "statusCode": status_code,
+        "statusDescription": f"{status_code} {'OK' if status_code == 200 else 'ERROR'}",
+        "isBase64Encoded": False,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": os.getenv("CORS_ALLOW_ORIGIN")
+        },
+        "body": json.dumps(body, default=str),
+    }
+
+def get_transaction_components():
+    """Lazily initialize and return (repo, service, processor)."""
+    global repo, service, processor, sqs_logger
+    if service is None:
+        repo = TransactionRepository()
+        service = TransactionService(repo)
+        processor = TransactionProcessor(service)
+        sqs_logger = initialize_sqs_logger()
+    return repo, service, processor, sqs_logger
+
+def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
+    return [
+        (item.model_dump() if hasattr(item, "model_dump") else item.dict())
+        for item in items
+    ]
+
+def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
+    # 1. Determine the source type using your helper functions
+    if is_eventbridge_scheduled(event):
+        return handle_scheduled_event(event, context)
+    if is_alb_event(event):
+        return handle_alb_request(event, context)
+    return _alb_response({"message": "unknown invocation source"}, 400)
+
+def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     AWS Lambda entrypoint triggered by EventBridge Scheduler.
     
@@ -61,8 +129,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     
     SFTP credentials are fetched from AWS Secrets Manager (sftp/transaction-ingest-key)
     """
-    # Initialize SQS logger now that environment variables are available
-    sqs_logger = initialize_sqs_logger()
+    _, _, _, sqs_logger = get_transaction_components()
     
     summary = {
         "status": "FAILED",
@@ -211,6 +278,7 @@ def handle_sftp_processing_with_time_filter(
     
     try:
         # List files in SFTP directory using processor
+        _, _, processor, _ = get_transaction_components()
         pattern = r'^transactions?_(\d+)\.json$'
         all_files = processor.list_sftp_files(
             host=sftp_host,
@@ -314,19 +382,78 @@ def handle_sftp_processing_with_time_filter(
 
         return summary
 
+def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    """
+    ALB -> Lambda HTTP handler.
+    - GET /health -> health check
+    - GET /api/transactions -> returns transactions for account IDs in body
+    """
+    # Determine method/path
+    method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
+    path = event.get("path") or event.get("rawPath") or "/"
+    query = event.get("queryStringParameters") or {}
 
-# For local testing
-if __name__ == "__main__":
-    # Test with minimal event (credentials from Secrets Manager)
-    test_event = {
-        "detail-type": "Scheduled Event",
-        "source": "aws.scheduler",
-        "detail": {
-            "action": "process_transactions",
-            "sftp_path": "/home/ec2-user/sftp/transactions",
-            "time_window_minutes": 15
-        }
-    }
-    
-    result = lambda_handler(test_event, None)
-    print(json.dumps(result, default=str, indent=2))
+    # Health check
+    if method == "GET" and path == "/health":
+        return _alb_response({"status": "ok", "service": "transaction-processor"}, 200)
+
+    # GET all transactions
+    if method == "GET" and path == "/api/transactions":
+        _, svc, _, _= get_transaction_components()
+        try:
+            items = svc.list_transactions()
+            serialized_items = serialize_to_json(items)
+            
+            response_body = {
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
+            
+        except Exception as ex:
+            logger.exception("Error retrieving transactions for accounts %s", account_ids)
+            return _alb_response({"error": str(ex)}, 500)
+
+    # Check if POST /api/transactions with account_ids
+    if method == "POST" and path == "/api/transactions":
+        try:
+            body = event.get("body", "{}")
+            if event.get("isBase64Encoded", False):
+                import base64
+                body = base64.b64decode(body).decode('utf-8')
+            
+            request_data = json.loads(body) if isinstance(body, str) else body
+            account_ids = request_data.get("account_ids", [])
+
+            if not isinstance(account_ids, list):
+                return _alb_response({"error": "account_ids must be a list"}, 400)
+            
+            if not account_ids:
+                return _alb_response({"error": "account_ids list cannot be empty"}, 400)
+
+            limit = int((query or {}).get("limit") or os.getenv("DEFAULT_LIST_LIMIT", "100"))
+            offset = int((query or {}).get("offset") or 0)
+
+        except json.JSONDecodeError:
+            return _alb_response({"error": "invalid JSON in request body"}, 400)
+        except ValueError:
+            return _alb_response({"error": "invalid pagination parameters"}, 400)
+
+        # Lazy init service
+        _, svc, _, _= get_transaction_components()
+        try:
+            items = svc.get_transactions_by_accounts(account_ids, limit, offset)
+            serialized_items = serialize_to_json(items)
+            
+            response_body = {
+                "account_ids": account_ids,
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
+            
+        except Exception as ex:
+            logger.exception("Error retrieving transactions for accounts %s", account_ids)
+            return _alb_response({"error": str(ex)}, 500)
+
+    return _alb_response({"message": "not found"}, 404)

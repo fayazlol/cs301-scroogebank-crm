@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { LayoutDashboard, Users, ArrowRightLeft, CreditCard } from "lucide-react"
+import { LayoutDashboard, Users, ArrowRightLeft, CreditCard, ListChecks } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 
 export function Sidebar() {
@@ -46,6 +46,11 @@ export function Sidebar() {
       label: "Accounts",
       icon: CreditCard,
       href: "/agent/accounts",
+    },
+    {
+      label: "Transactions",
+      icon: ListChecks,
+      href: "/agent/transactions",
     },
   ]
 
