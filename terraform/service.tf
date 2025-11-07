@@ -52,7 +52,7 @@ module "ecs_services" {
     on_unauthenticated_request = "authenticate"
     scope                      = "openid profile"
     session_cookie_name        = "AWSELBAuthSessionCookie"
-    session_timeout            = 604800
+    session_timeout            = 3600
   }
 
   # --- Cognito Environment Variables ---
@@ -84,25 +84,25 @@ module "ecs_services" {
 # ------------------------------------------------------------------------------
 # SFTP SERVER FOR TRANSACTION FILES
 # ------------------------------------------------------------------------------
-# module "sftp_server" {
-#   source = "./modules/sftp"
+module "sftp_server" {
+  source = "./modules/sftp"
 
-#   project_name         = var.project_name
-#   environment          = var.environment
-#   vpc_id               = module.network.vpc_id
-#   private_subnet_ids   = module.network.private_subnet_ids
-#   instance_type        = "t2.micro"
-#   sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
+  project_name         = var.project_name
+  environment          = var.environment
+  vpc_id               = module.network.vpc_id
+  private_subnet_ids   = module.network.private_subnet_ids
+  instance_type        = "t2.micro"
+  sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
   
-#   # Allow access from VPC and Lambda security group
-#   allowed_cidr_blocks  = [module.network.vpc_cidr]
-# }
+  # Allow access from VPC and Lambda security group
+  allowed_cidr_blocks  = [module.network.vpc_cidr]
+}
 
 # # ------------------------------------------------------------------------------
 # # SECRETS MANAGER SECRET FOR SFTP CREDENTIALS
 # # ------------------------------------------------------------------------------
 resource "aws_secretsmanager_secret" "sftp_credentials" {
-  name                    = "sftp/transaction-ingest-key"
+  name                    = "sftp-transaction-ingest-key"
   description             = "SFTP credentials for transaction file processing"
   recovery_window_in_days = 7
 

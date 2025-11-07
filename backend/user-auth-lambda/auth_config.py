@@ -21,7 +21,7 @@ class AuthConfig:
     
     # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'https://crm.itsag1t3.com/authorize')
-    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'https://crm.itsag1t3.com/login')  
+    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', 'https://crm.itsag1t3.com/')  
     
     # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL
