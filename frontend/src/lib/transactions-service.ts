@@ -74,6 +74,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
+export async function fetchAllTransactions(): Promise<TransactionModel[]> {
+    const data = await request<TransactionApiModel[]>('/api/transactions', {
+        method: 'GET',
+    })
+
+    return data.map(normalizeTransaction)
+}
+
 export async function fetchTransactionsForAgent(): Promise<TransactionModel[]> {
     const accounts = await fetchAccountsForAgent()
     const accountIds = accounts.map(account => account.accountId)
@@ -82,7 +90,7 @@ export async function fetchTransactionsForAgent(): Promise<TransactionModel[]> {
         return []
     }
 
-    const data = await request<TransactionApiModel[]>('/api/transaction', {
+    const data = await request<TransactionApiModel[]>('/api/transactions', {
         method: 'POST',
         body: JSON.stringify({ accountIds }),
     })

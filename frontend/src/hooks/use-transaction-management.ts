@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { fetchTransactionsForAgent, type TransactionModel } from "@/lib/transactions-service"
+import { fetchTransactionsForAgent, fetchAllTransactions, type TransactionModel } from "@/lib/transactions-service"
 import type { useToast } from "@/hooks/use-toast"
 
 type ToastFn = ReturnType<typeof useToast>["toast"]
@@ -60,7 +60,8 @@ export function useTransactionManagement({
 
     setLoading(true)
     try {
-      const results = await fetchTransactionsForAgent()
+      // const results = await fetchTransactionsForAgent()
+      const results = await fetchAllTransactions()
       setTransactions(results)
       fallbackNotifiedRef.current = false
     } catch (error) {
