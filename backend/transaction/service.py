@@ -26,11 +26,11 @@ class TransactionService:
     def list_transactions(self) -> List[Transaction]:
         """List all transactions."""
         return self.repository.find_all()
-    
-    def get_transactions_by_account(self, account_id: str, limit: int, offset: int) -> List[Transaction]:
-        """Get all transactions for a specific account."""
-        return self.repository.find_by_account_id(account_id, limit, offset)
-    
+
+    def get_transactions_by_accounts(self, account_ids: List[str], limit: int, offset: int) -> List[Transaction]:
+        """Get all transactions for multiple accounts."""
+        return self.repository.find_by_account_ids(account_ids, limit, offset)
+
     def get_transactions_by_date_range(self, start_date: str, end_date: str) -> List[Transaction]:
         """Get transactions within a date range."""
         all_transactions = self.repository.find_all()

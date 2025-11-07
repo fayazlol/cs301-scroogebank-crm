@@ -422,29 +422,35 @@ class TransactionRepository:
     
     # Removed find_by_client_id; client_id is no longer part of the model
 
-    def find_by_account_id(self, account_id: str, limit: int, offset: int) -> List[Transaction]:
-        """Find transactions by account ID in RDS."""
+    def find_by_account_ids(self, account_ids: List[str], limit: int, offset: int) -> List[Transaction]:
+        """Find transactions by multiple account IDs in RDS."""
+        if not account_ids:
+            return []
+
         conn = None
         try:
             conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
 
-            cursor.execute(
-                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC LIMIT %s OFFSET %s",
-                (account_id, limit, offset)
-            )
+            placeholders = ','.join(['%s'] * len(account_ids))
+            query = f"""
+                SELECT id, account_id, receiver, transaction, amount, date, status 
+                FROM transactions 
+                WHERE account_id IN ({placeholders})
+                ORDER BY date DESC
+            """
 
-            
-            cursor.execute(
-                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE account_id = %s ORDER BY date DESC",
-                (account_id,)
-            )
+            if limit is not None:
+                query += " LIMIT %s OFFSET %s"
+                cursor.execute(query, tuple(account_ids) + (limit, offset))
+            else:
+                cursor.execute(query, tuple(account_ids))
             
             rows = cursor.fetchall()
             return [Transaction(**dict(row)) for row in rows]
-            
+        
         except Exception as e:
-            logger.error(f"Failed to find transactions for account {account_id}: {str(e)}")
+            logger.error(f"Failed to find transactions for accounts {account_ids}: {str(e)}")
             raise DatabaseError(f"Find by account failed: {str(e)}")
         finally:
             if conn:
