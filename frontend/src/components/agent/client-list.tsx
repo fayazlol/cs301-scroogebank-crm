@@ -14,42 +14,17 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { apiClient } from "@/lib/api-client"
 import { getUser } from "@/lib/auth"
+import { fetchClientsForAgent, deleteClient, type ClientModel } from "@/lib/clients-service"
 import { ShieldCheck, CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
-interface Client {
-  id: string
-  agentId: string
-  firstName: string
-  lastName: string
-  email: string
-  phoneNumber: string
-  verificationStatus: "Pending" | "Verified" | "Rejected"
-  accountCount: number
-}
-
 export function ClientList() {
-  const [clients, setClients] = useState<Client[]>([])
+  const [clients, setClients] = useState<ClientModel[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteClientId, setDeleteClientId] = useState<string | null>(null)
   const router = useRouter()
-
-  // Helper function to map backend response to frontend interface
-  const mapBackendClientToFrontend = (backendClient: any): Client => {
-    return {
-      id: backendClient.client_id,
-      agentId: backendClient.agent_id,
-      firstName: backendClient.first_name,
-      lastName: backendClient.last_name,
-      email: backendClient.email,
-      phoneNumber: backendClient.phone,
-      verificationStatus: backendClient.verification_status,
-      accountCount: backendClient.account_count || 0,
-    }
-  }
 
   useEffect(() => {
     fetchClients()
@@ -58,20 +33,8 @@ export function ClientList() {
   const fetchClients = async () => {
     try {
       setLoading(true)
-      // Backend endpoint /api/clients/agent returns clients for the current authenticated agent
-      const response = await apiClient.get<any[]>(`/api/clients/agent`)
-      
-      if (response.error) {
-        console.error("Failed to fetch clients:", response.error)
-        setClients([])
-        return
-      }
-
-      if (response.data) {
-        // Map backend response to frontend interface
-        const mappedClients = response.data.map(mapBackendClientToFrontend)
-        setClients(mappedClients)
-      }
+      const clientsData = await fetchClientsForAgent()
+      setClients(clientsData)
     } catch (error) {
       console.error("Failed to fetch clients:", error)
       setClients([])
@@ -82,7 +45,7 @@ export function ClientList() {
 
   const handleDelete = async (clientId: string) => {
     try {
-      await apiClient.delete(`/api/clients/${clientId}`)
+      await deleteClient(clientId)
       await fetchClients()
     } catch (error) {
       console.error("Failed to delete client:", error)

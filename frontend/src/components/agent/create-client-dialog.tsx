@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
-import { apiClient } from "@/lib/api-client"
+import { createClient } from "@/lib/clients-service"
 
 interface CreateClientDialogProps {
   open: boolean
@@ -66,15 +66,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
       const backendData = mapFrontendClientToBackend(formData)
       
       // Note: agent_id is automatically extracted from the authenticated token by the backend
-      const response = await apiClient.post("/api/clients", backendData)
-
-      if (response.error) {
-        // Handle validation errors
-        if (response.error.includes('Validation error') || response.error.includes('details')) {
-          throw new Error("Please check all fields are filled correctly")
-        }
-        throw new Error(response.error)
-      }
+      await createClient(backendData)
 
       // Reset form
       setFormData({
