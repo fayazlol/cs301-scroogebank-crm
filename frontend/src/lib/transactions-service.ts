@@ -3,7 +3,7 @@
 
 import { fetchAccountsForAgent } from "./accounts-service"
 
-const TRANSACTION_API_BASE_URL = (process.env.NEXT_PUBLIC_TRANSACTION_API_URL as string) ?? '/api/transaction'
+const TRANSACTION_API_BASE_URL = (process.env.NEXT_PUBLIC_TRANSACTION_API_URL as string) ?? '/api/transactions'
 
 export interface TransactionApiModel {
   id: string
