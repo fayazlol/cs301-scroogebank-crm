@@ -60,6 +60,31 @@ def create_app():
     # Initialize database connection
     db_connection.initialize()
     
+    # Temporary endpoint to initialize database schema (must be before blueprints)
+    @app.route('/api/clients/_internal/init-db', methods=['POST'])
+    def init_database():
+        """One-time endpoint to create database tables"""
+        try:
+            import os
+            from sqlalchemy import text
+            
+            # Read the SQL script file (in /app directory in container)
+            sql_file_path = '/app/init_postgres.sql'
+            with open(sql_file_path, 'r') as f:
+                sql_script = f.read()
+            
+            # Use the private _engine attribute
+            with db_connection._engine.connect() as conn:
+                conn.execute(text(sql_script))
+                conn.commit()
+            
+            return jsonify({'message': 'Database initialized successfully!'}), 200
+        except Exception as e:
+            logger.error(f"Database initialization failed: {str(e)}")
+            import traceback
+            logger.error(traceback.format_exc())
+            return jsonify({'error': str(e)}), 500
+    
     # Register blueprints
     app.register_blueprint(health_bp)
     app.register_blueprint(client_bp)
