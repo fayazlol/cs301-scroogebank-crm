@@ -1,5 +1,3 @@
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react"
-
 export function formatDate(date: string) {
   if (!date) return "-"
   const parsed = new Date(date)
@@ -21,14 +19,6 @@ export function getStatusVariant(status: string) {
     default:
       return "outline"
   }
-}
-
-export function getTransactionIcon(type: string) {
-  const normalized = type.toLowerCase()
-  if (normalized === "deposit" || normalized === "credit") {
-    return <ArrowDownLeft className="h-4 w-4 text-green-600" />
-  }
-  return <ArrowUpRight className="h-4 w-4 text-red-600" />
 }
 
 export function formatAmount(amount: number, type: string) {

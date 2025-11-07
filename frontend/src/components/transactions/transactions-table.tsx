@@ -2,7 +2,7 @@ import React from "react"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { TransactionModel } from "@/lib/transactions-service"
-import { formatDate, getStatusVariant, getTransactionIcon, formatAmount, getAmountClassName } from "@/components/transactions/transaction-utils"
+import { formatDate, getStatusVariant, formatAmount, getAmountClassName } from "@/components/transactions/transaction-utils"
 
 interface TransactionsTableProps {
   transactions: TransactionModel[]
@@ -42,10 +42,9 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
             return (
               <TableRow key={transaction.id}>
                 <TableCell>{formatDate(transaction.transactionDate)}</TableCell>
-                <TableCell className="font-mono text-sm">{transaction.id}</TableCell>
+                <TableCell className="font-mono text-sm">{transaction.accountId}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    {getTransactionIcon(transaction.transactionType)}
                     <span className="capitalize">{transaction.transactionType}</span>
                   </div>
                 </TableCell>
