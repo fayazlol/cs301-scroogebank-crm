@@ -41,8 +41,7 @@ export function useTransactionManagement({
 
     setLoading(true)
     try {
-      // const results = await fetchTransactionsForAgent()
-      const results = await fetchAllTransactions()
+      const results = await fetchTransactionsForAgent()
       setTransactions(results)
       fallbackNotifiedRef.current = false
     } catch (error) {
