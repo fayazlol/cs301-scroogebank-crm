@@ -61,7 +61,7 @@ export function TransactionManagementShell({
                     <div className="relative w-full md:w-72">
                       <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
-                        placeholder="Search by account ID"
+                        placeholder="Search by Account ID"
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
                         className="pl-9"
