@@ -25,6 +25,17 @@ export interface TransactionModel {
   transactionStatus: string
 }
 
+export interface TransactionListResponse {
+  transactions: TransactionApiModel[]
+  count: number
+}
+
+export interface TransactionsByAccountResponse {
+  account_ids: string[]
+  transactions: TransactionApiModel[]
+  count: number
+}
+
 function normalizeTransaction(apiModel: TransactionApiModel): TransactionModel {
   return {
     id: apiModel.id,
@@ -75,11 +86,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function fetchAllTransactions(): Promise<TransactionModel[]> {
-    const data = await request<TransactionApiModel[]>('', {
+    const data = await request<TransactionListResponse>('', {
         method: 'GET',
     })
 
-    return data.map(normalizeTransaction)
+    return data.transactions.map(normalizeTransaction)
 }
 
 export async function fetchTransactionsForAgent(): Promise<TransactionModel[]> {
@@ -90,12 +101,12 @@ export async function fetchTransactionsForAgent(): Promise<TransactionModel[]> {
         return []
     }
 
-    const data = await request<TransactionApiModel[]>('', {
+    const data = await request<TransactionsByAccountResponse>('', {
         method: 'POST',
         body: JSON.stringify({ account_ids: accountIds }),
     })
 
-    return data.map(normalizeTransaction)
+    return data.transactions.map(normalizeTransaction)
 }
 
 export function getTransactionsApiBaseUrl(): string {
