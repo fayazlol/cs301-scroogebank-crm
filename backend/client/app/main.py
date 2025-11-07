@@ -2,7 +2,6 @@
 Client Service Flask Application
 Following the application factory pattern for better testability and configuration.
 """
-import os
 import logging
 from flask import Flask, jsonify
 from flask_cors import CORS
@@ -34,28 +33,17 @@ def create_app():
     settings = get_settings()
     app.config['DEBUG'] = settings.DEBUG
     
-    # Enable CORS - configure allowed origins from environment
-    allowed_origins = os.getenv('CORS_ALLOWED_ORIGINS', '*').split(',')
-    if allowed_origins == ['*']:
-        # Allow all origins (useful for development)
-        CORS(app, resources={
-            r"/*": {
-                "origins": "*",
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
-                "supports_credentials": True
-            }
-        })
-    else:
-        # Restrict to specific origins (production)
-        CORS(app, resources={
-            r"/*": {
-                "origins": allowed_origins,
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
-                "supports_credentials": True
-            }
-        })
+    # Enable CORS
+    # For local development, allow requests from the frontend dev server and
+    # support credentials so cookies can be used for authentication.
+    # In production, replace the origin with your deployed frontend domain.
+    CORS(app, resources={
+        r"/*": {
+            "origins": "https://crm.itsag1t3.com",
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
+        }
+    }, supports_credentials=True)
     
     # Initialize database connection
     db_connection.initialize()
