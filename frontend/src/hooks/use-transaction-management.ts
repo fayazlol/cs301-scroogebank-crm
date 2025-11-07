@@ -50,7 +50,7 @@ export function useTransactionManagement({
       if (!fallbackNotifiedRef.current) {
         toast({
           title: "Unable to load transactions",
-          description: error instanceof Error ? error.message : "Please try again later.",
+          description: error instanceof Error ? error.message : "Please try again.",
           variant: "destructive",
         })
         fallbackNotifiedRef.current = true
