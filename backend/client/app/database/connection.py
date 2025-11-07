@@ -17,14 +17,16 @@ logger = logging.getLogger(__name__)
 def _get_db_password(settings) -> Optional[str]:
     """
     Get database password from appropriate source:
-    1. Environment variable DB_PASSWORD (ECS injects from Secrets Manager)
+    1. Secrets Manager (if DB_SECRET_ARN is set) - parses JSON and extracts password
     2. IAM auth token (if USE_IAM_AUTH is True)
-    3. Secrets Manager API (if DB_SECRET_ARN is set and DB_PASSWORD not available)
+    3. Environment variable DB_PASSWORD (fallback) - tries to parse as JSON first
     """
-    # Priority 1: Use DB_PASSWORD from environment (ECS injects from Secrets Manager)
-    if settings.DB_PASSWORD:
-        logger.info("Using DB_PASSWORD from environment (injected by ECS from Secrets Manager)")
-        return settings.DB_PASSWORD
+    # Priority 1: Use Secrets Manager API (properly parses JSON)
+    if settings.DB_SECRET_ARN:
+        logger.info(f"Using Secrets Manager for DB credentials: {settings.DB_SECRET_ARN}")
+        auth_mgr = get_aurora_auth_manager(settings.AWS_REGION)
+        credentials = auth_mgr.get_cached_secret(settings.DB_SECRET_ARN)
+        return credentials.get('password')
     
     # Priority 2: IAM authentication
     elif settings.USE_IAM_AUTH:
@@ -37,12 +39,22 @@ def _get_db_password(settings) -> Optional[str]:
         )
         return token
     
-    # Priority 3: Fetch from Secrets Manager directly (fallback)
-    elif settings.DB_SECRET_ARN:
-        logger.info(f"Fetching DB credentials from Secrets Manager: {settings.DB_SECRET_ARN}")
-        auth_mgr = get_aurora_auth_manager(settings.AWS_REGION)
-        credentials = auth_mgr.get_cached_secret(settings.DB_SECRET_ARN)
-        return credentials.get('password')
+    # Priority 3: Use DB_PASSWORD from environment (ECS may inject JSON string)
+    elif settings.DB_PASSWORD:
+        # ECS might inject entire JSON secret string, so try to parse it
+        import json
+        try:
+            # Try parsing as JSON first
+            secret_dict = json.loads(settings.DB_PASSWORD)
+            if isinstance(secret_dict, dict) and 'password' in secret_dict:
+                logger.info("Parsed DB_PASSWORD as JSON and extracted password field")
+                return secret_dict['password']
+        except (json.JSONDecodeError, TypeError):
+            # Not JSON, use as-is
+            pass
+        
+        logger.info("Using DB_PASSWORD from environment")
+        return settings.DB_PASSWORD
     
     else:
         logger.error("No database password source configured")
@@ -72,6 +84,18 @@ class DatabaseConnection:
             # Get password from appropriate source
             db_password = _get_db_password(settings)
             
+            if not db_password:
+                error_msg = (
+                    f"Unable to obtain database password. "
+                    f"DB_PASSWORD set: {bool(settings.DB_PASSWORD)}, "
+                    f"USE_IAM_AUTH: {settings.USE_IAM_AUTH}, "
+                    f"DB_SECRET_ARN: {settings.DB_SECRET_ARN}"
+                )
+                logger.error(error_msg)
+                raise ValueError(error_msg)
+            
+            logger.info(f"Database password retrieved successfully (length: {len(db_password)})")
+            
             # Choose driver based on engine
             if settings.DB_ENGINE == 'postgresql':
                 driver = 'postgresql+psycopg2'
@@ -79,10 +103,9 @@ class DatabaseConnection:
                 driver = 'mysql+pymysql'
             
             # Construct database URL with fetched password
-            if db_password:
-                database_url = f"{driver}://{settings.DB_USER}:{db_password}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
-            else:
-                raise ValueError("Unable to obtain database password from any configured source")
+            # Don't log the full URL with password for security
+            database_url = f"{driver}://{settings.DB_USER}:{db_password}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+            logger.info(f"Connecting to database: {driver}://{settings.DB_USER}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}")
             
             # SSL/TLS configuration for Aurora
             connect_args = {}
