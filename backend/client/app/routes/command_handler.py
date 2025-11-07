@@ -9,7 +9,7 @@ Follows Command Pattern and Template Method Pattern:
 """
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
-from flask import request, jsonify
+from flask import request, jsonify, g
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
@@ -87,8 +87,13 @@ class CreateClientCommand(RouteCommand):
         
         try:
             payload = request.get_json() or {}
+            # Use g.current_user.sub which is set by the decorator
+            agent_id = getattr(g.current_user, 'sub', None)
+            if not agent_id:
+                return {'error': 'User identity is missing'}, 400
+            
             client_data = ClientCreate(
-                agent_id=request.claims['sub'],
+                agent_id=agent_id,
                 first_name=payload.get('first_name'),
                 last_name=payload.get('last_name'),
                 date_of_birth=payload.get('date_of_birth'),
@@ -127,7 +132,12 @@ class GetAgentClientsCommand(RouteCommand):
     """Command for getting all clients by agent"""
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        clients = self.service.get_clients_by_agent(request.claims['sub'])
+        # Use g.current_user.sub which is set by the decorator
+        agent_id = getattr(g.current_user, 'sub', None)
+        if not agent_id:
+            return {'error': 'User identity is missing'}, 400
+        
+        clients = self.service.get_clients_by_agent(agent_id)
         return [c.model_dump() for c in clients], 200
 
 
