@@ -31,9 +31,9 @@ module "backup" {
   dynamodb_table_arns = local.dynamodb_table_arns
 
   # Backup schedule and retention
-  backup_schedule         = "cron(0 0 * * ? *)" # Midnight UTC daily
-  backup_retention_days   = 30                   # Keep backups for 30 days
-  backup_cold_storage_days = 7                # move to cold storage after a week (saves cost)
+  backup_schedule          = "cron(0 0 * * ? *)" # Midnight UTC daily
+  backup_retention_days    = 97                   # Keep backups for 97 days total
+  backup_cold_storage_days = 7                    # Move to cold storage after 7 days
 
   # KMS encryption (optional)
   kms_key_arn = null # Use AWS managed key
