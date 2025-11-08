@@ -34,8 +34,8 @@ class ClientORM(Base):
         ),
         nullable=False,
     )
-    email = Column(String(120), nullable=False, unique=True, index=True)
-    phone = Column(String(15), nullable=False, unique=True, index=True)
+    email = Column(String(120), nullable=False, index=True)  # Unique constraint removed - handled by backend API
+    phone = Column(String(15), nullable=False, index=True)  # Unique constraint removed - handled by backend API
     address = Column(String(100), nullable=False)
     city = Column(String(50), nullable=False)
     state = Column(String(50), nullable=False)

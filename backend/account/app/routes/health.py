@@ -1,5 +1,4 @@
 from flask import Blueprint, request, jsonify
-from app.services.auth_service import get_auth_service
 from app.api.decorators import require_auth
 
 health_bp = Blueprint('health', __name__)

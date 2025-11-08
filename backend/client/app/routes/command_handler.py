@@ -13,7 +13,18 @@ from flask import request, jsonify, g
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
-from app.exceptions.client_exceptions import ClientNotFoundError
+from app.exceptions.client_exceptions import (
+    ClientNotFoundError,
+    DuplicateEmailError,
+    DuplicatePhoneError,
+    InvalidClientDataError,
+    InvalidDateOfBirthError,
+    InvalidPhoneFormatError,
+    InvalidNameError,
+    InvalidPostalCodeError,
+    InvalidCountryError,
+    InvalidGenderError
+)
 
 
 class RouteCommand(ABC):
@@ -43,12 +54,30 @@ class RouteCommand(ABC):
             # Execute business logic (implemented by subclasses)
             result = self._execute_business_logic()
             self.session.commit()
+            # Send emails after successful commit (best effort - don't fail request if email fails)
+            try:
+                self._send_emails_after_commit(result)
+            except Exception as email_error:
+                # Log email failure but don't fail the request since DB transaction already committed
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Failed to send email after commit: {str(email_error)}", exc_info=True)
             return result
         except Exception as e:
             self.session.rollback()
             return self._handle_error(e)
         finally:
             self.session.close()
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """
+        Hook method for sending emails after successful commit.
+        Override in subclasses to send emails.
+        
+        Args:
+            result: The result tuple from _execute_business_logic
+        """
+        pass
     
     @abstractmethod
     def _execute_business_logic(self) -> tuple[Any, int]:
@@ -63,6 +92,7 @@ class RouteCommand(ABC):
     def _handle_error(self, error: Exception) -> tuple[Dict[str, str], int]:
         """
         Handle errors with appropriate HTTP status codes.
+        All validation errors are returned to the frontend with clear messages.
         
         Args:
             error: Exception that occurred
@@ -70,20 +100,48 @@ class RouteCommand(ABC):
         Returns:
             tuple: (error_response, status_code)
         """
+        # 404 - Not Found errors
         if isinstance(error, ClientNotFoundError):
             return {'error': str(error)}, 404
-        elif isinstance(error, ValueError):
+        
+        # 409 - Conflict errors (duplicates)
+        elif isinstance(error, (DuplicateEmailError, DuplicatePhoneError)):
+            return {'error': str(error)}, 409
+        
+        # 400 - Bad Request errors (validation failures)
+        elif isinstance(error, (
+            InvalidClientDataError,
+            InvalidDateOfBirthError,
+            InvalidPhoneFormatError,
+            InvalidNameError,
+            InvalidPostalCodeError,
+            InvalidCountryError,
+            InvalidGenderError,
+            ValueError
+        )):
             return {'error': str(error)}, 400
+        
         else:
+            # Log unexpected errors for debugging
+            import traceback
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
+            logger.error(traceback.format_exc())
             return {'error': 'Internal server error'}, 500
 
 
 class CreateClientCommand(RouteCommand):
     """Command for creating a client"""
     
+    def __init__(self):
+        super().__init__()
+        self.created_client = None
+    
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientCreate
         from pydantic import ValidationError
+        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
@@ -92,11 +150,27 @@ class CreateClientCommand(RouteCommand):
             if not agent_id:
                 return {'error': 'User identity is missing'}, 400
             
+            # Parse date_of_birth if it's a string
+            date_of_birth = payload.get('date_of_birth')
+            if isinstance(date_of_birth, str):
+                # Try multiple date formats
+                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
+                parsed_date = None
+                for fmt in date_formats:
+                    try:
+                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                        break
+                    except ValueError:
+                        continue
+                if parsed_date is None:
+                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
+                date_of_birth = parsed_date
+            
             client_data = ClientCreate(
                 agent_id=agent_id,
                 first_name=payload.get('first_name'),
                 last_name=payload.get('last_name'),
-                date_of_birth=payload.get('date_of_birth'),
+                date_of_birth=date_of_birth,
                 gender=payload.get('gender'),
                 email=payload.get('email'),
                 phone=payload.get('phone'),
@@ -108,10 +182,47 @@ class CreateClientCommand(RouteCommand):
             )
             
             client = self.service.create_client(client_data)
-            return client.model_dump(), 201
+            # Store client for email sending after commit
+            self.created_client = client
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 201
             
         except ValidationError as e:
-            return {'error': 'Validation error', 'details': e.errors()}, 400
+            # Extract meaningful error messages from Pydantic ValidationError
+            # Pydantic wraps custom exceptions, so we need to extract the message from error details
+            error_messages = []
+            
+            for error in e.errors():
+                # Pydantic stores custom exception messages in the 'msg' field
+                # The message format is usually the exception message itself
+                if 'msg' in error:
+                    msg = error['msg']
+                    # Check if this looks like one of our custom error messages
+                    # Custom exceptions have descriptive messages like:
+                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
+                    error_messages.append(msg)
+                elif 'type' in error:
+                    # Fallback to error type if message not available
+                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
+                else:
+                    error_messages.append(str(error))
+            
+            # Return the first error message (most relevant)
+            # This will be the actual validation error message from our custom exceptions
+            error_message = error_messages[0] if error_messages else 'Validation error'
+            return {'error': error_message}, 400
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send welcome email after successful commit"""
+        if self.created_client:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
+            email_notifier.send_welcome_email(
+                client_id=self.created_client.client_id,
+                client_email=self.created_client.email,
+                client_name=client_full_name
+            )
 
 
 class GetClientCommand(RouteCommand):
@@ -125,7 +236,8 @@ class GetClientCommand(RouteCommand):
         client = self.service.get_client_by_id(self.client_id)
         if not client:
             return {'error': 'Client not found'}, 404
-        return client.model_dump(), 200
+        # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return client.model_dump(mode='json'), 200
 
 
 class GetAgentClientsCommand(RouteCommand):
@@ -138,7 +250,8 @@ class GetAgentClientsCommand(RouteCommand):
             return {'error': 'User identity is missing'}, 400
         
         clients = self.service.get_clients_by_agent(agent_id)
-        return [c.model_dump() for c in clients], 200
+        # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return [c.model_dump(mode='json') for c in clients], 200
 
 
 class UpdateClientCommand(RouteCommand):
@@ -147,22 +260,90 @@ class UpdateClientCommand(RouteCommand):
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
+        self.updated_client = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
         from pydantic import ValidationError
+        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
+            
+            # Parse date_of_birth if it's a string
+            # Frontend always sends YYYY-MM-DD format from HTML date input
+            if 'date_of_birth' in payload and payload.get('date_of_birth'):
+                date_of_birth = payload.get('date_of_birth')
+                
+                # If it's already a date object, use it directly
+                if isinstance(date_of_birth, datetime):
+                    payload['date_of_birth'] = date_of_birth.date()
+                elif isinstance(date_of_birth, str):
+                    # Frontend sends YYYY-MM-DD format, try that first
+                    try:
+                        parsed_date = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
+                        payload['date_of_birth'] = parsed_date
+                    except ValueError:
+                        # Fallback: try other formats for backward compatibility
+                        date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y/%m/%d']
+                        parsed_date = None
+                        for fmt in date_formats:
+                            try:
+                                parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                                break
+                            except ValueError:
+                                continue
+                        if parsed_date is None:
+                            return {'error': f'Invalid date format: {date_of_birth}. Expected format: YYYY-MM-DD'}, 400
+                        payload['date_of_birth'] = parsed_date
+            
             update_data = ClientUpdate(**payload)
             client = self.service.update_client(self.client_id, update_data)
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            return client.model_dump(), 200
+            # Store client for email sending after commit
+            self.updated_client = client
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 200
             
         except ValidationError as e:
-            return {'error': 'Validation error', 'details': e.errors()}, 400
+            # Extract meaningful error messages from Pydantic ValidationError (same as create)
+            # Pydantic wraps custom exceptions, so we need to extract the message from error details
+            error_messages = []
+            
+            for error in e.errors():
+                # Pydantic stores custom exception messages in the 'msg' field
+                # The message format is usually the exception message itself
+                if 'msg' in error:
+                    msg = error['msg']
+                    # Check if this looks like one of our custom error messages
+                    # Custom exceptions have descriptive messages like:
+                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
+                    error_messages.append(msg)
+                elif 'type' in error:
+                    # Fallback to error type if message not available
+                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
+                else:
+                    error_messages.append(str(error))
+            
+            # Return the first error message (most relevant)
+            # This will be the actual validation error message from our custom exceptions
+            error_message = error_messages[0] if error_messages else 'Validation error'
+            return {'error': error_message}, 400
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send update email after successful commit"""
+        if self.updated_client:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
+            email_notifier.send_update_email(
+                client_id=self.updated_client.client_id,
+                client_email=self.updated_client.email,
+                client_name=client_full_name,
+                agent_id=self.updated_client.agent_id
+            )
 
 
 class VerifyClientCommand(RouteCommand):
@@ -171,6 +352,7 @@ class VerifyClientCommand(RouteCommand):
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
+        self.verified_client = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
@@ -193,10 +375,25 @@ class VerifyClientCommand(RouteCommand):
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            return client.model_dump(), 200
+            # Store client for email sending after commit
+            self.verified_client = client
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send verification email after successful commit"""
+        if self.verified_client:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
+            email_notifier.send_verification_email(
+                client_id=self.verified_client.client_id,
+                client_email=self.verified_client.email,
+                client_name=client_full_name
+            )
 
 
 class DeleteClientCommand(RouteCommand):
@@ -205,9 +402,23 @@ class DeleteClientCommand(RouteCommand):
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
+        self.deleted_client_info = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        success = self.service.delete_client(self.client_id)
-        if not success:
+        client_info = self.service.delete_client(self.client_id)
+        if not client_info:
             return {'error': 'Client not found'}, 404
+        # Store client info for email sending after commit
+        self.deleted_client_info = client_info
         return '', 204
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send deletion email after successful commit"""
+        if self.deleted_client_info:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            email_notifier.send_deletion_email(
+                client_id=self.deleted_client_info["client_id"],
+                client_email=self.deleted_client_info["client_email"],
+                client_name=self.deleted_client_info["client_name"]
+            )

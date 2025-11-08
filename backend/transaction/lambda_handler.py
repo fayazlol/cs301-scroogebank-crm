@@ -14,7 +14,6 @@ from service import TransactionService
 from repository import TransactionRepository
 from processor import TransactionProcessor
 from sqs_logger import initialize_sqs_logger, SQSLogger
-from failure_tracker import failure_tracker
 
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
@@ -47,32 +46,47 @@ SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
 def is_eventbridge_scheduled(event: Dict[str, Any]) -> bool:
     """Detect EventBridge / Scheduler scheduled event."""
-    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
-    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
     if not isinstance(event, dict):
         return False
+    
+    # Check for ALB/API Gateway first to avoid false positives
+    if "requestContext" in event or "httpMethod" in event:
+        return False
+    
+    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
     if event.get("detail-type") == "Scheduled Event":
         return True
+    
+    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
     source = event.get("source", "")
     if source in ("aws.scheduler", "aws.events"):
         return True
-    # CloudWatch Events / EventBridge also sometimes have "version" and "region" keys
-    return "detail" in event and ("time" in event or "id" in event)
+    
+    # CloudWatch Events / EventBridge also have "version" and "region" keys
+    # But be more specific to avoid matching other event types
+    if "detail" in event and "version" in event and source.startswith("aws."):
+        return True
+        
+    return False
 
 def is_alb_event(event: Dict[str, Any]) -> bool:
     """Detect ALB (HTTP) invocation payload shape."""
     if not isinstance(event, dict):
         return False
+    
+    # Check for HTTP method first (most reliable)
+    if "httpMethod" in event:
+        return True
+    
     # Classic ALB payloads include "requestContext": {"elb": {...}}
     rc = event.get("requestContext", {})
     if isinstance(rc, dict) and "elb" in rc:
         return True
-    # Lambda as ALB target (HTTP API) may include httpMethod or requestContext.http
-    if "httpMethod" in event:
-        return True
+    
+    # Lambda as ALB target (HTTP API) may include requestContext.http
     if isinstance(rc, dict) and "http" in rc:
         return True
-    # ALB body is usually a string and can include isBase64Encoded boolean
+    
     return False
 
 def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
@@ -105,11 +119,20 @@ def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
     ]
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
-    # 1. Determine the source type using your helper functions
-    if is_eventbridge_scheduled(event):
-        return handle_scheduled_event(event, context)
+    """Main Lambda handler - routes based on invocation source."""
+    logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
+    
+    # Check ALB first (more specific)
     if is_alb_event(event):
+        logger.info("Detected ALB invocation")
         return handle_alb_request(event, context)
+    
+    # Then check EventBridge
+    if is_eventbridge_scheduled(event):
+        logger.info("Detected EventBridge scheduled invocation")
+        return handle_scheduled_event(event, context)
+    
+    logger.warning(f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
     return _alb_response({"message": "unknown invocation source"}, 400)
 
 def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -192,12 +215,8 @@ def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any
         else:
             summary["status"] = "FAILED"
 
-        failure_tracker.cleanup_old_failures(max_age_hours=24)
-        
-        # For failure summary later
-        failure_stats = failure_tracker.get_failure_stats()
-        if failure_stats["total_tracked_failures"] > 0:
-            logger.warning(f"Active failure tracking: {failure_stats}")
+        # Note: Failures are logged as events to DynamoDB via SQS
+        # DLQ is only used when SQS queue itself is unavailable
         
         logger.info("Ingestion completed. Summary: %s", json.dumps(summary, default=str))
         sys.stdout.flush()  
@@ -207,18 +226,10 @@ def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any
         summary["status"] = "FAILED"
         error_msg = f"Unexpected error: {str(ex)}"
         summary["errors"].append(error_msg)
-
-        failure_tracker.track_failure(
-            failure_key=f"lambda_execution_{context.aws_request_id if context else 'unknown'}",
-            failure_type="lambda_execution",
-            error_message=error_msg,
-            context={
-                "event": event,
-                "summary": summary,
-                "function_name": getattr(context, 'function_name', 'unknown') if context else 'unknown',
-                "request_id": getattr(context, 'aws_request_id', 'unknown') if context else 'unknown'
-            }
-        )
+        
+        # Log critical Lambda execution failure
+        # This is a system-level error, not a business logic failure
+        logger.error(f"Lambda execution failed: {error_msg}")
 
     sys.stdout.flush()  
     return summary
@@ -339,6 +350,21 @@ def handle_sftp_processing_with_time_filter(
             except Exception as file_ex:
                 logger.error("Failed to process file %s: %s", filename, file_ex)
                 summary["errors"].append(f"Failed to process {filename}: {str(file_ex)}")
+                
+                # Log failure event to SQS for DynamoDB storage
+                sqs_logger.log_file_processing_event(
+                    event_type="file_processing_failure",
+                    filename=filename,
+                    message=f"Failed to process {filename}: {str(file_ex)}",
+                    metadata={
+                        "error_type": type(file_ex).__name__,
+                        "error_details": str(file_ex),
+                        "sftp_host": sftp_host,
+                        "sftp_path": sftp_path
+                    },
+                    level="ERROR"
+                )
+                
                 total_failed += 1
         
         result_payload = {
@@ -365,28 +391,34 @@ def handle_sftp_processing_with_time_filter(
         msg = f"SFTP processing failed: {str(e)}"
         logger.exception(msg)
         summary["errors"].append(msg)
-
-        # failures go to dlq 
-        failure_tracker.track_failure(
-            failure_key=f"sftp_processing_{detail.get('sftp_path', 'unknown')}",
-            failure_type="sftp_processing",
-            error_message=msg,
-            context={
+        
+        # Log SFTP processing failure as an event
+        # DLQ will only be used if SQS queue is unavailable
+        sqs_logger.log_file_processing_event(
+            event_type="file_processing_failure",
+            filename=f"sftp_processing_{detail.get('sftp_path', 'unknown')}",
+            message=msg,
+            metadata={
                 "detail": detail,
-                "summary": summary,
                 "sftp_host": sftp_host,
                 "sftp_path": sftp_path,
-                "time_window": f"{start_timestamp}-{end_timestamp}"
-            }
+                "time_window_start": start_timestamp,
+                "time_window_end": end_timestamp,
+                "error_type": type(e).__name__,
+                "error_details": str(e)
+            },
+            level="ERROR"
         )
 
         return summary
 
+# for the routing for retrieving data from the rds to display on frontend
 def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     ALB -> Lambda HTTP handler.
     - GET /health -> health check
-    - GET /api/transactions -> returns transactions for account IDs in body
+    - GET /api/transactions -> returns all transactions
+    - POST /api/transactions -> returns transactions for account IDs in body
     """
     # Determine method/path
     method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")

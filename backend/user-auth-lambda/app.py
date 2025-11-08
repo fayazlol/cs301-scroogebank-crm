@@ -8,6 +8,8 @@ from model import User
 import logging
 import os
 from typing import Optional
+import requests
+
 
 app = Flask(__name__)
 app.secret_key = AuthConfig.SECRET_KEY
@@ -18,11 +20,10 @@ oauth.register(**AuthConfig.get_oauth_config())
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Set cookie attributes directly in the code
-COOKIE_SECURE = True  # Ensure HTTPS is used
-COOKIE_DOMAIN = 'crm.itsag1t3.com'  # Must match CloudFront domain
-COOKIE_SAMESITE = 'None'  # Required for cross-site cookies through CloudFront
-REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+COOKIE_SECURE = True  
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  
+COOKIE_SAMESITE = 'None'  
+REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30 
 
 # Ensure Flask session cookie settings follow the same policy as our auth cookies
 app.config['SESSION_COOKIE_SECURE'] = COOKIE_SECURE
@@ -44,77 +45,42 @@ def set_cookie(response, name: str, value: str, max_age: Optional[int], http_onl
     response.set_cookie(name, value, **cookie_kwargs)
 
 
-def set_auth_cookies(response, token: dict):
-    access_token = token.get('access_token')
-    id_token = token.get('id_token')
-    refresh_token = token.get('refresh_token')
-    expires_in = token.get('expires_in')
-    expires_at = token.get('expires_at')
-    # userinfo may be present inside the token payload
-    # userinfo = token.get('userinfo') or {}
-
-    if access_token:
-        set_cookie(response, 'cognito_access_token', access_token, expires_in)
-        set_cookie(response, 'cognito_access_token_client', access_token, expires_in, http_only=True)
-
-    if id_token:
-        set_cookie(response, 'cognito_id_token', id_token, expires_in)
-
-    if refresh_token:
-        set_cookie(response, 'cognito_refresh_token', refresh_token, REFRESH_TOKEN_MAX_AGE)
-
-    if expires_at:
-        set_cookie(response, 'cognito_access_expires_at', str(expires_at), expires_in, http_only=False)
-        
-
-    # set convenient user info cookies for username, role(s) and email
-    # keep these non-HttpOnly so they can be read by client-side code or by edge/proxy functions
-    # username
-    # username = userinfo.get('cognito:username') or userinfo.get('username')
-    # if username:
-    #     set_cookie(response, 'username', username, expires_in, http_only=False)
-
-    # # roles/groups - store as a comma-separated string if present
-    # groups = userinfo.get('cognito:groups') or userinfo.get('cognito:roles')
-    # if groups:
-    #     if isinstance(groups, (list, tuple)):
-    #         role_value = ','.join(groups)
-    #     else:
-    #         role_value = str(groups)
-    #     set_cookie(response, 'role', role_value, expires_in, http_only=False)
-
-    # # email
-    # email = userinfo.get('email')
-    # if email:
-    #     set_cookie(response, 'email', email, expires_in, http_only=False)
-
 
 def clear_auth_cookies(response):
-    cookie_kwargs = {'path': '/'}
-    if COOKIE_DOMAIN:
-        cookie_kwargs['domain'] = COOKIE_DOMAIN
-
-    for name in [
-        'cognito_access_token',
-        'cognito_access_token_client',
-        'cognito_id_token',
-        'cognito_refresh_token',
-        'cognito_access_expires_at',
-        # also clear the user info cookies we set
-        # 'username',
-        # 'role',
-        # 'email',
-    ]:
-        response.delete_cookie(name, **cookie_kwargs)
+    past_date = 'Thu, 01 Jan 1970 00:00:00 GMT'
+    
+    for i in range(10):
+        cookie_name = f'AWSELBAuthSessionCookie-{i}'
+        
+        # Try clearing with domain 
+        if COOKIE_DOMAIN:
+            cookie_header = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain={COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header)
+            # Also try with dot-prefixed domain
+            cookie_header_dot = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain=.{COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header_dot)        
+        # Also try without domain 
+        cookie_header_no_domain = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Secure; HttpOnly'
+        response.headers.add('Set-Cookie', cookie_header_no_domain)
 
 
 ##routes
 @app.route('/login')
 def login():
     try:
-        session.clear()        
+        session.clear()
+        
         redirect_uri = AuthConfig.REDIRECT_URI
-        return oauth.oidc.authorize_redirect(redirect_uri)
+        response = oauth.oidc.authorize_redirect(
+            redirect_uri,
+            prompt='login'  
+        )
+        
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
+        return response
     except Exception as e:
         logger.error(f"Error in login route: {str(e)}")
         return f"Login Error: {str(e)}", 500
@@ -126,13 +92,11 @@ def authorize():
         print(f"Request args: {request.args}")
         print(f"Request form: {request.form}")
         token = oauth.oidc.authorize_access_token()
-        # Do NOT log tokens themselves in production. Log safe diagnostics (keys/presence) to troubleshoot.
+        # remove once all set
         try:
             token_keys = list(token.keys()) if token else None
         except Exception:
             token_keys = None
-        # Print diagnostics so they appear immediately in stdout / CloudWatch for
-        # quick debugging during deployment tests. These are temporary.
         print(f"authorize: token keys={token_keys}")
         print(
             f"authorize: has_access_token={bool(token.get('access_token')) if token else False} "
@@ -145,57 +109,19 @@ def authorize():
         user = User.from_cognito_userinfo(userinfo)
         print(f"User created: {user.to_dict()}")
         
-        # session['user'] = user.to_dict()
-
-        # Temporary fix to add 'group' key for frontend compatibility (frontend expects 'group' key)
         user_dict = user.to_dict()
         user_dict['group'] = user.role  # Add this line
         session['user'] = user_dict
         
         logger.info(f"User authenticated successfully: {user.email}")
         
-        if user.role == 'admin':
-            redirect_url = 'https://crm.itsag1t3.com/'
-        elif user.role == 'agent':
-            redirect_url = 'https://crm.itsag1t3.com/'
-        else:
-            redirect_url = 'https://crm.itsag1t3.com/'
+        redirect_url = 'https://crm.itsag1t3.com/'
 
         response = redirect(redirect_url)
         print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
-        set_auth_cookies(response, token)
-
-        # Diagnostic: print masked Set-Cookie headers that will be sent to the client.
-        # We redact cookie values but show cookie names, value lengths and attributes
-        # so we can confirm which cookies were attached to the response without
-        # exposing the full token strings in logs.
-        try:
-            sc_list = []
-            for k, v in response.headers:
-                if k.lower() == 'set-cookie':
-                    sc_list.append(v)
-        except Exception:
-            sc_list = []
-
-        masked = []
-        for hdr in sc_list:
-            parts = hdr.split(';', 1)
-            nv = parts[0] if parts else hdr
-            if '=' in nv:
-                name, val = nv.split('=', 1)
-                masked_val = f"<REDACTED len={len(val)}>"
-                attrs = (';' + parts[1]) if len(parts) > 1 else ''
-                masked.append(f"{name}={masked_val}{attrs}")
-            else:
-                masked.append(hdr)
-
-        print("Set-Cookie headers (masked):")
-        if masked:
-            for m in masked:
-                print(m)
-        else:
-            print("(no Set-Cookie headers found on response)")
-
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
         return response
 
     except Exception as e:
@@ -208,15 +134,19 @@ def authorize():
 def logout():
     try:
         session.clear()      
-        logger.info("User logged out successfully")
-    
+        logger.info("User logged out successfully") 
+
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
             f"logout_uri={AuthConfig.LOGOUT_URI}"
-        )
+        )     
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
         return response
     except Exception as e:
         logger.error(f"Error in logout route: {str(e)}")

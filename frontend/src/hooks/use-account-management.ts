@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   getAccountsForAgent as getMockAccountsForAgent,
   getClientDisplayName,
-  getClientsForAgent,
+  getClientsForAgent as getMockClientsForAgent,
   type Account,
   type Client,
 } from "@/lib/mock-data/accounts"
@@ -13,6 +13,7 @@ import {
   deleteAccountById,
   fetchAccountsForAgent as fetchAccountsForAgentApi,
 } from "@/lib/accounts-service"
+import { fetchClientsForAgent as fetchClientsForAgentApi, type ClientModel } from "@/lib/clients-service"
 import { initialAccountFormState, mapApiAccountToAccount, type AccountFormState } from "@/components/accounts/account-utils"
 import type { useToast } from "@/hooks/use-toast"
 
@@ -75,6 +76,7 @@ export function useAccountManagement({ agentKey, toast }: UseAccountManagementAr
       setLoading(true)
       try {
         let accountResults: Account[] = []
+        let clientResults: Client[] = []
 
         try {
           const apiAccounts = await fetchAccountsForAgentApi()
@@ -93,7 +95,33 @@ export function useAccountManagement({ agentKey, toast }: UseAccountManagementAr
           accountResults = await getMockAccountsForAgent(agentKey)
         }
 
-        const clientResults = await getClientsForAgent(agentKey)
+        try {
+          const apiClients = await fetchClientsForAgentApi()
+          // Convert API ClientModel to mock Client interface
+          clientResults = apiClients.map((client) => ({
+            clientId: client.id,
+            firstName: client.firstName,
+            lastName: client.lastName,
+            dateOfBirth: "", // Not provided by API
+            gender: "Prefer not to say" as const,
+            email: client.email,
+            phoneNumber: client.phoneNumber,
+            address: "", // Not provided by API
+            city: "", // Not provided by API
+            state: "", // Not provided by API
+            country: "", // Not provided by API
+            postalCode: "", // Not provided by API
+            agentId: client.agentId,
+            verificationStatus: client.verificationStatus,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            isActive: true,
+          }))
+        } catch (clientError) {
+          console.error("Failed to load clients from service:", clientError)
+          // Fall back to mock clients on error
+          clientResults = await getMockClientsForAgent(agentKey)
+        }
 
         if (!isMounted) return
 

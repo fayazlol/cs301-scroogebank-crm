@@ -40,16 +40,33 @@ class ValidatorStrategy(ABC):
 class NameValidator(ValidatorStrategy):
     """Validator for name fields (alphabetic and spaces only)"""
     
+    def _get_field_name(self, context: Optional[Dict[str, Any]] = None) -> str:
+        """Get field name from context (raw field name, not formatted)"""
+        if context and 'field_name' in context:
+            return context['field_name']
+        return 'name'  # Fallback
+    
     def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
-        """Validate name contains only alphabetic characters and spaces"""
+        """Validate name contains only alphabetic characters and spaces, and has minimum length"""
+        field_name = self._get_field_name(context)
+        MIN_LENGTH = 2
+        MAX_LENGTH = 50
+        
         if value is None:
-            raise InvalidNameError('Name cannot be None')
+            raise InvalidNameError(f'{field_name} cannot be None')
             
         if not isinstance(value, str):
-            raise InvalidNameError('Name must be a string')
+            raise InvalidNameError(f'{field_name} must be a string')
+        
+        # Check length first (before other validations)
+        if len(value.strip()) < MIN_LENGTH:
+            raise InvalidNameError(f'{field_name} should have at least {MIN_LENGTH} characters')
+        
+        if len(value) > MAX_LENGTH:
+            raise InvalidNameError(f'{field_name} should have at most {MAX_LENGTH} characters')
             
         if not re.match(r'^[A-Za-z\s]+$', value):
-            raise InvalidNameError('Must contain only alphabetic characters and spaces')
+            raise InvalidNameError(f'{field_name} must contain only alphabetic characters and spaces')
             
         return value.strip()
 
@@ -86,7 +103,9 @@ class PhoneValidator(ValidatorStrategy):
     """Validator for phone number format"""
     
     def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
-        """Validate phone number format (+1234567890, 10-15 digits after +)"""
+        """Validate phone number format (+1234567890 or +12 34567890, 10-15 digits after +)
+        Spaces are ignored during validation but preserved in storage.
+        """
         if value is None:
             return value
             
@@ -95,11 +114,64 @@ class PhoneValidator(ValidatorStrategy):
             
         value = value.strip()
         
-        # Must start with + and contain 10-14 digits after + (total length 11-15)
-        if not re.match(r'^\+\d{10,15}$', value):
+        # Remove spaces for validation, but keep original for storage
+        value_no_spaces = value.replace(' ', '')
+        
+        # Must start with + and contain 10-15 digits after + (total length 11-16 with space)
+        if not re.match(r'^\+\d{10,15}$', value_no_spaces):
             raise InvalidPhoneFormatError(
-                'Phone number must be in format +1234567890 with 10-15 digits after +'
+                'Phone number must be in format +1234567890 or +12 34567890 with 10-15 digits after +'
             )
+        
+        # Normalize to format with space: +XX YYYYYYYY
+        # If no space exists, add one after area code (for backward compatibility)
+        if ' ' not in value:
+            # Try to intelligently add space after area code
+            # Try different area code lengths, preferring ones that result in 8-10 digit numbers
+            digits_after_plus = value_no_spaces[1:]  # Remove +
+            candidates = []
+            
+            # Try 3-digit area code
+            if len(digits_after_plus) >= 10:
+                area_code = digits_after_plus[:3]
+                number = digits_after_plus[3:]
+                if 7 <= len(number) <= 12:
+                    # Prefer 8-10 digit numbers
+                    score = 10 if 8 <= len(number) <= 10 else 5
+                    candidates.append((f'+{area_code} {number}', score, 3))
+            
+            # Try 2-digit area code
+            if len(digits_after_plus) >= 9:
+                area_code = digits_after_plus[:2]
+                number = digits_after_plus[2:]
+                if 7 <= len(number) <= 13:
+                    score = 10 if 8 <= len(number) <= 10 else 5
+                    candidates.append((f'+{area_code} {number}', score, 2))
+            
+            # Try 1-digit area code
+            if len(digits_after_plus) >= 8:
+                area_code = digits_after_plus[:1]
+                number = digits_after_plus[1:]
+                if 7 <= len(number) <= 14:
+                    score = 10 if 8 <= len(number) <= 10 else 5
+                    candidates.append((f'+{area_code} {number}', score, 1))
+            
+            # Pick best candidate: highest score, then longer area code if tied
+            if candidates:
+                candidates.sort(key=lambda x: (-x[1], -x[2]))
+                return candidates[0][0]
+            
+            # Fallback: assume 2-digit area code
+            if len(digits_after_plus) >= 10:
+                return f'+{digits_after_plus[:2]} {digits_after_plus[2:]}'
+        
+        # If space already exists, ensure it's in the right format
+        if ' ' in value:
+            parts = value.split(' ', 1)
+            if len(parts) == 2:
+                area_code = parts[0].replace('+', '')
+                number = parts[1].replace(' ', '')
+                return f'+{area_code} {number}'
         
         return value
 
