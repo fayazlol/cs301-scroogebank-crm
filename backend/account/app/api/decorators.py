@@ -1,11 +1,77 @@
+"""
+Authentication decorators for ALB-authenticated requests.
+
+All requests go through AWS Application Load Balancer (ALB) with Cognito authentication.
+ALB injects authentication headers (x-amzn-oidc-*) after verifying the JWT.
+This module decodes those headers without re-verification since ALB already validated them.
+
+No direct JWT validation or JWKS client needed - ALB handles all authentication.
+"""
 from functools import wraps
 from flask import request, jsonify, g
 from typing import List, Optional, Tuple
 import jwt
 import json
 import base64
-from app.services.auth_service import get_auth_service, TokenPayload
 from app.models.enums import UserRole
+
+
+class TokenPayload:
+    """Decoded token payload from ALB authentication"""
+    def __init__(self, payload: dict):
+        self.sub: str = payload.get('sub')
+        self.email: str = payload.get('email')
+        username_candidates = [
+            payload.get('preferred_username'),
+            payload.get('cognito:username'),
+            payload.get('username'),
+            payload.get('sub'),
+        ]
+        self.preferred_username: Optional[str] = next((value for value in username_candidates if value), None)
+        raw_groups = payload.get('cognito:groups', [])
+        if isinstance(raw_groups, str):
+            raw_groups = [raw_groups]
+
+        cognito_roles = payload.get('cognito:roles', [])
+        if isinstance(cognito_roles, str):
+            cognito_roles = [cognito_roles]
+
+        preferred_role = payload.get('cognito:preferred_role')
+        extra_roles = [preferred_role] if preferred_role else []
+
+        self.groups: List[str] = [group for group in (raw_groups + extra_roles + cognito_roles) if group]
+        self.token_use: str = payload.get('token_use')
+    
+    def has_role(self, role: UserRole) -> bool:
+        """Check if user has specific role"""
+        normalized_role = role.value.lower()
+
+        for group in self.groups:
+            if self._group_matches_role(group, normalized_role):
+                return True
+
+        return False
+    
+    def has_any_role(self, roles: List[UserRole]) -> bool:
+        """Check if user has any of the specified roles"""
+        return any(self.has_role(role) for role in roles)
+
+    @staticmethod
+    def _group_matches_role(group: str, normalized_role: str) -> bool:
+        if not group:
+            return False
+
+        value = group.lower()
+
+        for separator in ("/", ":"):
+            if separator in value:
+                value = value.rsplit(separator, 1)[-1]
+
+        if value == normalized_role:
+            return True
+
+        tokens = value.replace('-', ' ').replace('_', ' ').split()
+        return normalized_role in tokens
 
 
 def decode_alb_header(header_value: str) -> Optional[dict]:
@@ -36,82 +102,48 @@ def decode_alb_header(header_value: str) -> Optional[dict]:
         return None
 
 
-def extract_token_and_role() -> Tuple[Optional[str], Optional[str], Optional[dict], Optional[int]]:
+def extract_alb_token() -> Tuple[Optional[str], Optional[dict], Optional[int]]:
     """
-    Extract token and role from ALB headers (preferred), cookie, or Authorization header.
+    Extract token from ALB headers.
+    All requests must come through ALB with authentication.
     
-    Priority:
-    1. ALB-injected headers (x-amzn-oidc-data, x-amzn-oidc-accesstoken)
-    2. Cookie token (legacy)
-    3. Authorization header (API clients)
-
-    Returns: (token, role, error_dict_or_None, status_code_or_None)
+    Returns: (token, error_dict_or_None, status_code_or_None)
     """
-    # Priority 1: ALB-injected headers (when using ALB Authenticate action)
     alb_data = request.headers.get('x-amzn-oidc-data')
     alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
-    alb_identity = request.headers.get('x-amzn-oidc-identity')
     
     if alb_data or alb_access_token:
         # ALB provides identity - use access token if available, else use data header
         token = alb_access_token or alb_data
         if token:
-            return token, None, None, None
+            return token, None, None
     
-    # Priority 2: Cookie token (legacy - cookie set by auth flow)
-    cookie_token = request.cookies.get('cognito_access_token') or request.cookies.get('cognito_access_token_client')
-    if cookie_token:
-        return cookie_token, None, None, None
-
-    # Priority 3: Authorization header (for API clients)
-    auth_header = request.headers.get('Authorization')
-    if not auth_header:
-        return None, None, {'error': 'Missing authentication (no ALB headers, cookies, or Authorization header)'}, 401
-
-    if not auth_header.startswith('Bearer '):
-        return None, None, {'error': 'Invalid Authorization header format'}, 401
-
-    return auth_header[7:], None, None, None
+    # No ALB headers found - request must go through ALB
+    return None, {'error': 'Missing ALB authentication headers. All requests must go through ALB.'}, 401
 
 def require_auth(f):
-    """Decorator to require valid JWT authentication"""
+    """Decorator to require valid ALB authentication"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        token, role, error, status_code = extract_token_and_role()
+        token, error, status_code = extract_alb_token()
 
         if error:
             return jsonify(error), status_code
 
-        # Check if this is an ALB-authenticated request
-        alb_data = request.headers.get('x-amzn-oidc-data')
-        alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
+        # ALB has already authenticated - just decode without verification
+        decoded = decode_alb_header(token)
         
-        if alb_data or alb_access_token:
-            # ALB has already authenticated - decode without verification
-            # Prefer access token (has cognito:groups), fall back to data header
-            token_to_decode = alb_access_token or alb_data
-            decoded = decode_alb_header(token_to_decode)
-            
-            if not decoded:
-                return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
-            
-            # Create TokenPayload from decoded ALB headers
-            token_payload = TokenPayload(decoded)
-        else:
-            # Traditional flow - validate token with JWKS
-            auth_service = get_auth_service()
-            token_payload = auth_service.validate_jwt(token)
-
-            if not token_payload:
-                return jsonify({'error': 'Invalid or expired token'}), 401
+        if not decoded:
+            return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
+        
+        # Create TokenPayload from decoded ALB headers
+        token_payload = TokenPayload(decoded)
 
         # Store validated token payload on the request context so handlers
         # can access user information without re-validating the token.
         g.current_user = token_payload
 
-        # Derive role from token claims (token-first). We pick the first
-        # matching UserRole found in the token's groups. If none match,
-        # g.current_role will be None.
+        # Derive role from token claims
         derived_role = None
         for r in UserRole:
             if token_payload.has_role(r):
@@ -124,35 +156,22 @@ def require_auth(f):
     return decorated_function
 
 def require_roles(required_roles: List[UserRole]):
-    """Decorator factory for role-based access control"""
+    """Decorator factory for role-based access control with ALB authentication"""
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            # Extract token and optional role from cookie/header
-            token, role, error, status_code = extract_token_and_role()
+            token, error, status_code = extract_alb_token()
 
             if error:
                 return jsonify(error), status_code
 
-            # Check if this is an ALB-authenticated request
-            alb_data = request.headers.get('x-amzn-oidc-data')
-            alb_access_token = request.headers.get('x-amzn-oidc-accesstoken')
+            # ALB has already authenticated - just decode without verification
+            decoded = decode_alb_header(token)
             
-            if alb_data or alb_access_token:
-                # ALB has already authenticated - decode without verification
-                token_to_decode = alb_access_token or alb_data
-                decoded = decode_alb_header(token_to_decode)
-                
-                if not decoded:
-                    return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
-                
-                token_payload = TokenPayload(decoded)
-            else:
-                # Traditional flow - validate token with JWKS
-                auth_service = get_auth_service()
-                token_payload = auth_service.validate_jwt(token)
-                if not token_payload:
-                    return jsonify({'error': 'Invalid or expired token'}), 401
+            if not decoded:
+                return jsonify({'error': 'Failed to decode ALB authentication headers'}), 401
+            
+            token_payload = TokenPayload(decoded)
 
             if not token_payload.has_any_role(required_roles):
                 return jsonify({

@@ -5,6 +5,7 @@ on:
         branches:
             - main
             - zy-lambda-staging
+            - YSL-31-Staging
         paths:
             - "backend/account/**"
             - "backend/client/**"
