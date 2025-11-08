@@ -81,23 +81,40 @@ function EditClientForm() {
             // Format date_of_birth for HTML date input (YYYY-MM-DD format)
             let formattedDateOfBirth = ""
             if (backendClient.date_of_birth) {
-                // If it's already a string in ISO format, use it directly
-                if (typeof backendClient.date_of_birth === "string") {
-                    // Extract just the date part (YYYY-MM-DD) if it includes time
-                    formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
-                } else if (backendClient.date_of_birth instanceof Date) {
-                    // If it's a Date object, format it
-                    formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
-                } else {
-                    // Try to parse and format
-                    try {
+                try {
+                    // If it's already a string in ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss)
+                    if (typeof backendClient.date_of_birth === "string") {
+                        // Handle ISO string with or without time
+                        if (backendClient.date_of_birth.includes("T")) {
+                            formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
+                        } else if (backendClient.date_of_birth.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                            // Already in YYYY-MM-DD format
+                            formattedDateOfBirth = backendClient.date_of_birth
+                        } else {
+                            // Try parsing as date
+                            const date = new Date(backendClient.date_of_birth)
+                            if (!isNaN(date.getTime())) {
+                                formattedDateOfBirth = date.toISOString().split("T")[0]
+                            }
+                        }
+                    } else if (backendClient.date_of_birth instanceof Date) {
+                        // If it's a Date object, format it
+                        formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
+                    } else {
+                        // Try to parse as date (handles date objects from database)
                         const date = new Date(backendClient.date_of_birth)
                         if (!isNaN(date.getTime())) {
                             formattedDateOfBirth = date.toISOString().split("T")[0]
+                        } else {
+                            // Last resort: try string conversion
+                            const dateStr = String(backendClient.date_of_birth)
+                            if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                                formattedDateOfBirth = dateStr
+                            }
                         }
-                    } catch (e) {
-                        console.error("Error parsing date_of_birth:", e)
                     }
+                } catch (e) {
+                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
                 }
             }
             
@@ -532,7 +549,7 @@ function EditClientForm() {
                                             <Input 
                                                 id="dateOfBirth" 
                                                 type="date" 
-                                                value={formData.dateOfBirth}
+                                                value={formData.dateOfBirth || ""}
                                                 onChange={(e) => handleChange("dateOfBirth", e.target.value)}
                                             />
                                         </div>
