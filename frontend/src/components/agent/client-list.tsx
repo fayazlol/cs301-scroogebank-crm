@@ -144,7 +144,7 @@ export function ClientList() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the client profile and all associated accounts.
+              The client profile will no longer be accessible, but will be kept for compliance and auditing purposes. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
