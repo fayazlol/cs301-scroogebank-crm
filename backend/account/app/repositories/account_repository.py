@@ -2,6 +2,7 @@ from typing import List, Optional
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
 from uuid import uuid4
+import random
 from app.database.models import AccountORM
 from app.models.account import AccountCreate, AccountDB
 
@@ -11,9 +12,24 @@ class AccountRepository:
     def __init__(self, session: Session):
         self.session = session
     
+    def _generate_unique_account_id(self) -> str:
+        """Generate a unique 4-digit account ID"""
+        max_attempts = 10000      
+        for _ in range(max_attempts):
+            digits = f"{random.randint(0, 9999):04d}"
+            account_id = f"ACCT-{digits}"           
+            exists = self.session.query(AccountORM).filter(
+                AccountORM.account_id == account_id
+            ).first()
+            
+            if not exists:
+                return account_id      
+        # If no more IDs can be generated :(
+        raise ValueError("Unable to generate unique account ID - all combinations may be exhausted")
+    
     def create(self, account_data: AccountCreate, preferred_username: str) -> AccountDB:
         """Create new account"""
-        account_id = f"ACC-{uuid4().hex[:12].upper()}"
+        account_id = self._generate_unique_account_id()
         
         account = AccountORM(
             account_id=account_id,
