@@ -406,6 +406,7 @@ def handle_sftp_processing_with_time_filter(
 
         return summary
 
+# for the routing for retrieving data from the rds to display on frontend
 def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     ALB -> Lambda HTTP handler.
