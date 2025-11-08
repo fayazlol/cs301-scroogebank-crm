@@ -8,33 +8,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { AlertCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { apiClient } from "@/lib/api-client"
-import { getUser } from "@/lib/auth"
-import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
-import { useForm } from "react-hook-form"
-import * as z from "zod"
 
-const clientSchema = z.object({
-    id: z.string(),
-    agentId: z.string(),
-    firstName: z.string().min(2, "First name must be at least 2 characters"),
-    lastName: z.string().min(2, "Last name must be at least 2 characters"),
-    dateOfBirth: z.string().min(1, "Date of birth is required"),
-    gender: z.enum(["Male", "Female", "Other", "Prefer not to say"]),
-    email: z.string().email("Invalid email address"),
-    phone: z.string().min(10, "Phone number must be at least 10 characters"),
-    address: z.string().min(5, "Address must be at least 5 characters"),
-    city: z.string().min(2, "City must be at least 2 characters"),
-    state: z.string().min(2, "State must be at least 2 characters"),
-    country: z.string().min(2, "Country must be at least 2 characters"),
-    postalCode: z.string().min(3, "Postal code must be at least 3 characters"),
-})
-
-type ClientFormData = z.infer<typeof clientSchema>
+type ClientFormData = {
+    id: string
+    agentId: string
+    firstName: string
+    lastName: string
+    dateOfBirth: string
+    gender: string
+    email: string
+    areaCode: string
+    phoneNumber: string
+    address: string
+    city: string
+    state: string
+    country: string
+    postalCode: string
+}
 
 // Dummy client data removed - now using real backend API
 
@@ -44,20 +41,29 @@ function EditClientForm() {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
-    const [client, setClient] = useState<ClientFormData | null>(null)
-
-    const {
-        register,
-        handleSubmit,
-        setValue,
-        watch,
-        formState: { errors },
-    } = useForm<ClientFormData>({
-        resolver: zodResolver(clientSchema),
+    const [error, setError] = useState("")
+    const [formData, setFormData] = useState<ClientFormData>({
+        id: "",
+        agentId: "",
+        firstName: "",
+        lastName: "",
+        dateOfBirth: "",
+        gender: "",
+        email: "",
+        areaCode: "+65",
+        phoneNumber: "",
+        address: "",
+        city: "",
+        state: "",
+        country: "Singapore",
+        postalCode: "",
     })
 
     const clientId = searchParams.get('id')
-    const selectedGender = watch("gender")
+
+    const handleChange = (field: keyof ClientFormData, value: string) => {
+        setFormData((prev) => ({ ...prev, [field]: value }))
+    }
 
     useEffect(() => {
         if (!clientId) {
@@ -95,6 +101,27 @@ function EditClientForm() {
                 }
             }
             
+            // Parse phone number to extract area code and phone number
+            let areaCode = "+65"
+            let phoneNumber = ""
+            if (backendClient.phone) {
+                const phone = backendClient.phone
+                if (phone.startsWith("+")) {
+                    // Extract area code (assume 1-3 digits after +)
+                    const match = phone.match(/^\+(\d{1,3})(\d+)$/)
+                    if (match) {
+                        areaCode = `+${match[1]}`
+                        phoneNumber = match[2]
+                    } else {
+                        // Fallback: if format doesn't match, use default
+                        areaCode = "+65"
+                        phoneNumber = phone.replace(/^\+/, "").replace(/\D/g, "")
+                    }
+                } else {
+                    phoneNumber = phone.replace(/\D/g, "")
+                }
+            }
+            
             return {
                 id: backendClient.client_id,
                 agentId: backendClient.agent_id,
@@ -103,7 +130,8 @@ function EditClientForm() {
                 dateOfBirth: formattedDateOfBirth,
                 gender: backendClient.gender,
                 email: backendClient.email,
-                phone: backendClient.phone,
+                areaCode: areaCode,
+                phoneNumber: phoneNumber,
                 address: backendClient.address,
                 city: backendClient.city,
                 state: backendClient.state,
@@ -132,15 +160,7 @@ function EditClientForm() {
 
                 // Map backend response to frontend interface
                 const mappedClient = mapBackendClientToFrontend(response.data)
-                setClient(mappedClient)
-
-                // Set form values
-                Object.keys(mappedClient).forEach((key) => {
-                    const value = mappedClient[key as keyof ClientFormData]
-                    if (value !== undefined) {
-                        setValue(key as keyof ClientFormData, value)
-                    }
-                })
+                setFormData(mappedClient)
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
@@ -168,17 +188,157 @@ function EditClientForm() {
         }
 
         fetchClient()
-    }, [clientId, setValue, toast, router])
+    }, [clientId, toast, router])
+
+    // Frontend validation function (same as create page)
+    const validateForm = (): string | null => {
+        // First Name validation
+        if (!formData.firstName || formData.firstName.trim().length === 0) {
+            return "First name is required"
+        }
+        if (formData.firstName.trim().length < 2) {
+            return "First name should have at least 2 characters"
+        }
+        if (formData.firstName.length > 50) {
+            return "First name should have at most 50 characters"
+        }
+        if (!/^[A-Za-z\s]+$/.test(formData.firstName)) {
+            return "First name must contain only alphabetic characters and spaces"
+        }
+
+        // Last Name validation
+        if (!formData.lastName || formData.lastName.trim().length === 0) {
+            return "Last name is required"
+        }
+        if (formData.lastName.trim().length < 2) {
+            return "Last name should have at least 2 characters"
+        }
+        if (formData.lastName.length > 50) {
+            return "Last name should have at most 50 characters"
+        }
+        if (!/^[A-Za-z\s]+$/.test(formData.lastName)) {
+            return "Last name must contain only alphabetic characters and spaces"
+        }
+
+        // Date of Birth validation
+        if (!formData.dateOfBirth) {
+            return "Date of birth is required"
+        }
+        const birthDate = new Date(formData.dateOfBirth)
+        const today = new Date()
+        if (birthDate >= today) {
+            return "Date of birth must be in the past"
+        }
+        const age = today.getFullYear() - birthDate.getFullYear() - 
+                    (today.getMonth() < birthDate.getMonth() || 
+                     (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate()) ? 1 : 0)
+        if (age < 18) {
+            return "Age must be at least 18 years"
+        }
+        if (age > 100) {
+            return "Age must be at most 100 years"
+        }
+
+        // Gender validation
+        if (!formData.gender) {
+            return "Gender is required"
+        }
+
+        // Email validation
+        if (!formData.email || formData.email.trim().length === 0) {
+            return "Email is required"
+        }
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        if (!emailRegex.test(formData.email)) {
+            return "Email must be a valid email address"
+        }
+
+        // Area Code validation
+        if (!formData.areaCode || formData.areaCode.length < 2 || formData.areaCode === "+") {
+            return "Area code is required"
+        }
+
+        // Phone Number validation
+        if (!formData.phoneNumber || formData.phoneNumber.length === 0) {
+            return "Phone number is required"
+        }
+        const combinedPhone = `+${formData.areaCode.replace(/^\+/, "")}${formData.phoneNumber}`
+        if (!/^\+\d{10,15}$/.test(combinedPhone)) {
+            return "Phone number must be in format +1234567890 with 10-15 digits after +"
+        }
+
+        // Address validation
+        if (!formData.address || formData.address.trim().length === 0) {
+            return "Address is required"
+        }
+        if (formData.address.trim().length < 5) {
+            return "Address should have at least 5 characters"
+        }
+        if (formData.address.length > 100) {
+            return "Address should have at most 100 characters"
+        }
+
+        // City validation
+        if (!formData.city || formData.city.trim().length === 0) {
+            return "City is required"
+        }
+        if (formData.city.trim().length < 2) {
+            return "City should have at least 2 characters"
+        }
+        if (formData.city.length > 50) {
+            return "City should have at most 50 characters"
+        }
+
+        // State validation
+        if (!formData.state || formData.state.trim().length === 0) {
+            return "State is required"
+        }
+        if (formData.state.trim().length < 2) {
+            return "State should have at least 2 characters"
+        }
+        if (formData.state.length > 50) {
+            return "State should have at most 50 characters"
+        }
+
+        // Country validation
+        if (!formData.country || formData.country.trim().length === 0) {
+            return "Country is required"
+        }
+        if (formData.country.trim().length < 2) {
+            return "Country should have at least 2 characters"
+        }
+        if (formData.country.length > 50) {
+            return "Country should have at most 50 characters"
+        }
+
+        // Postal Code validation
+        if (!formData.postalCode || formData.postalCode.trim().length === 0) {
+            return "Postal code is required"
+        }
+        if (formData.postalCode.length < 4) {
+            return "Postal code should have at least 4 characters"
+        }
+        if (formData.postalCode.length > 10) {
+            return "Postal code should have at most 10 characters"
+        }
+
+        return null // No validation errors
+    }
 
     // Helper function to map frontend data to backend request format
     const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
+        // Combine area code and phone number in the correct format
+        const areaCode = frontendData.areaCode.replace(/^\+/, "")
+        const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+        const phone = `+${areaCode}${phoneNumber}`
+        
         return {
             first_name: frontendData.firstName,
             last_name: frontendData.lastName,
             date_of_birth: frontendData.dateOfBirth,
             gender: frontendData.gender,
             email: frontendData.email,
-            phone: frontendData.phone,
+            phone: phone,
             address: frontendData.address,
             city: frontendData.city,
             state: frontendData.state,
@@ -187,14 +347,24 @@ function EditClientForm() {
         }
     }
 
-    const onSubmit = async (data: ClientFormData) => {
+    const onSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
         if (!clientId) return
 
+        setError("")
+        setIsSaving(true)
+
         try {
-            setIsSaving(true)
+            // Frontend validation
+            const validationError = validateForm()
+            if (validationError) {
+                setError(validationError)
+                setIsSaving(false)
+                return
+            }
 
             // Map frontend data to backend format
-            const backendData = mapFrontendClientToBackend(data)
+            const backendData = mapFrontendClientToBackend(formData)
             
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
@@ -224,11 +394,19 @@ function EditClientForm() {
                 errorMessage = error.message
             }
 
-            toast({
-                title: "Error",
-                description: errorMessage,
-                variant: "destructive",
-            })
+            // Convert backend field names to display-friendly format
+            errorMessage = errorMessage.replace(/first_name/g, "First name")
+            errorMessage = errorMessage.replace(/last_name/g, "Last name")
+            errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
+            errorMessage = errorMessage.replace(/postal_code/g, "Postal code")
+            errorMessage = errorMessage.replace(/phone/g, "Phone number")
+            errorMessage = errorMessage.replace(/email/g, "Email")
+            errorMessage = errorMessage.replace(/address/g, "Address")
+            errorMessage = errorMessage.replace(/city/g, "City")
+            errorMessage = errorMessage.replace(/state/g, "State")
+            errorMessage = errorMessage.replace(/country/g, "Country")
+
+            setError(errorMessage)
         } finally {
             setIsSaving(false)
         }
@@ -244,7 +422,7 @@ function EditClientForm() {
         )
     }
 
-    if (!client) {
+    if (!formData.id) {
         return (
             <RoleGuard requiredRole="agent">
                 <div className="flex items-center justify-center min-h-screen">
@@ -263,7 +441,7 @@ function EditClientForm() {
                     <div className="mb-6">
                         <h1 className="text-3xl font-bold">Edit Client Profile</h1>
                         <p className="text-muted-foreground mt-2">
-                            Update core personal and contact information for {client.firstName} {client.lastName}.
+                            Update core personal and contact information for {formData.firstName} {formData.lastName}.
                         </p>
                     </div>
 
@@ -273,10 +451,17 @@ function EditClientForm() {
                             <CardDescription>Update the client&apos;s personal details, contact information, and address.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                            <form onSubmit={onSubmit} className="space-y-6">
+                                {error && (
+                                    <Alert variant="destructive">
+                                        <AlertCircle className="h-4 w-4" />
+                                        <AlertDescription>{error}</AlertDescription>
+                                    </Alert>
+                                )}
+
                                 <div>
                                     <Label htmlFor="id">Client ID</Label>
-                                    <Input id="id" {...register("id")} disabled className="bg-muted" />
+                                    <Input id="id" value={formData.id} disabled className="bg-muted" />
                                 </div>
 
                                 <div className="space-y-4">
@@ -286,16 +471,24 @@ function EditClientForm() {
                                             <Label htmlFor="firstName">
                                                 First Name <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="firstName" {...register("firstName")} placeholder="Enter first name" />
-                                            {errors.firstName && <p className="text-sm text-destructive mt-1">{errors.firstName.message}</p>}
+                                            <Input 
+                                                id="firstName" 
+                                                value={formData.firstName}
+                                                onChange={(e) => handleChange("firstName", e.target.value)}
+                                                placeholder="Enter first name" 
+                                            />
                                         </div>
 
                                         <div>
                                             <Label htmlFor="lastName">
                                                 Last Name <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="lastName" {...register("lastName")} placeholder="Enter last name" />
-                                            {errors.lastName && <p className="text-sm text-destructive mt-1">{errors.lastName.message}</p>}
+                                            <Input 
+                                                id="lastName" 
+                                                value={formData.lastName}
+                                                onChange={(e) => handleChange("lastName", e.target.value)}
+                                                placeholder="Enter last name" 
+                                            />
                                         </div>
 
                                         <div>
@@ -305,28 +498,26 @@ function EditClientForm() {
                                             <Input 
                                                 id="dateOfBirth" 
                                                 type="date" 
-                                                {...register("dateOfBirth")} 
-                                                value={watch("dateOfBirth") || ""}
+                                                value={formData.dateOfBirth}
+                                                onChange={(e) => handleChange("dateOfBirth", e.target.value)}
                                             />
-                                            {errors.dateOfBirth && <p className="text-sm text-destructive mt-1">{errors.dateOfBirth.message}</p>}
                                         </div>
 
                                         <div>
                                             <Label htmlFor="gender">
                                                 Gender <span className="text-destructive">*</span>
                                             </Label>
-                                            <Select value={selectedGender} onValueChange={(value) => setValue("gender", value as any)}>
+                                            <Select value={formData.gender} onValueChange={(value) => handleChange("gender", value)}>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select gender" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="Male">Male</SelectItem>
                                                     <SelectItem value="Female">Female</SelectItem>
-                                                    <SelectItem value="Other">Other</SelectItem>
+                                                    <SelectItem value="Non-binary">Non-binary</SelectItem>
                                                     <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
                                                 </SelectContent>
                                             </Select>
-                                            {errors.gender && <p className="text-sm text-destructive mt-1">{errors.gender.message}</p>}
                                         </div>
                                     </div>
                                 </div>
@@ -338,16 +529,53 @@ function EditClientForm() {
                                             <Label htmlFor="email">
                                                 Email <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="email" type="email" {...register("email")} placeholder="email@example.com" />
-                                            {errors.email && <p className="text-sm text-destructive mt-1">{errors.email.message}</p>}
+                                            <Input 
+                                                id="email" 
+                                                type="email" 
+                                                value={formData.email}
+                                                onChange={(e) => handleChange("email", e.target.value)}
+                                                placeholder="email@example.com" 
+                                            />
                                         </div>
 
                                         <div>
                                             <Label htmlFor="phone">
                                                 Phone Number <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="phone" type="tel" {...register("phone")} placeholder="+1 (555) 000-0000" />
-                                            {errors.phone && <p className="text-sm text-destructive mt-1">{errors.phone.message}</p>}
+                                            <div className="flex gap-2">
+                                                <div className="w-24">
+                                                    <Input
+                                                        id="areaCode"
+                                                        type="tel"
+                                                        placeholder="+65"
+                                                        value={formData.areaCode}
+                                                        onChange={(e) => {
+                                                            let value = e.target.value
+                                                            if (!value.startsWith("+")) {
+                                                                value = "+" + value.replace(/\+/g, "")
+                                                            }
+                                                            value = value.replace(/[^\d+]/g, "")
+                                                            handleChange("areaCode", value)
+                                                        }}
+                                                        className="text-sm"
+                                                    />
+                                                </div>
+                                                <div className="flex-1">
+                                                    <Input
+                                                        id="phoneNumber"
+                                                        type="tel"
+                                                        placeholder="87422551"
+                                                        value={formData.phoneNumber}
+                                                        onChange={(e) => {
+                                                            const value = e.target.value.replace(/\D/g, "")
+                                                            handleChange("phoneNumber", value)
+                                                        }}
+                                                    />
+                                                </div>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                Format: +{formData.areaCode.replace(/^\+/, "")}{formData.phoneNumber || "XXXXXXXX"}
+                                            </p>
                                         </div>
                                     </div>
                                 </div>
@@ -359,8 +587,12 @@ function EditClientForm() {
                                             <Label htmlFor="address">
                                                 Street Address <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="address" {...register("address")} placeholder="123 Main Street" />
-                                            {errors.address && <p className="text-sm text-destructive mt-1">{errors.address.message}</p>}
+                                            <Input 
+                                                id="address" 
+                                                value={formData.address}
+                                                onChange={(e) => handleChange("address", e.target.value)}
+                                                placeholder="123 Main Street" 
+                                            />
                                         </div>
 
                                         <div className="grid gap-4 md:grid-cols-2">
@@ -368,32 +600,48 @@ function EditClientForm() {
                                                 <Label htmlFor="city">
                                                     City <span className="text-destructive">*</span>
                                                 </Label>
-                                                <Input id="city" {...register("city")} placeholder="New York" />
-                                                {errors.city && <p className="text-sm text-destructive mt-1">{errors.city.message}</p>}
+                                                <Input 
+                                                    id="city" 
+                                                    value={formData.city}
+                                                    onChange={(e) => handleChange("city", e.target.value)}
+                                                    placeholder="New York" 
+                                                />
                                             </div>
 
                                             <div>
                                                 <Label htmlFor="state">
                                                     State <span className="text-destructive">*</span>
                                                 </Label>
-                                                <Input id="state" {...register("state")} placeholder="NY" />
-                                                {errors.state && <p className="text-sm text-destructive mt-1">{errors.state.message}</p>}
+                                                <Input 
+                                                    id="state" 
+                                                    value={formData.state}
+                                                    onChange={(e) => handleChange("state", e.target.value)}
+                                                    placeholder="NY" 
+                                                />
                                             </div>
 
                                             <div>
                                                 <Label htmlFor="country">
                                                     Country <span className="text-destructive">*</span>
                                                 </Label>
-                                                <Input id="country" {...register("country")} placeholder="United States" />
-                                                {errors.country && <p className="text-sm text-destructive mt-1">{errors.country.message}</p>}
+                                                <Input 
+                                                    id="country" 
+                                                    value={formData.country}
+                                                    onChange={(e) => handleChange("country", e.target.value)}
+                                                    placeholder="United States" 
+                                                />
                                             </div>
 
                                             <div>
                                                 <Label htmlFor="postalCode">
                                                     Postal Code <span className="text-destructive">*</span>
                                                 </Label>
-                                                <Input id="postalCode" {...register("postalCode")} placeholder="10001" />
-                                                {errors.postalCode && <p className="text-sm text-destructive mt-1">{errors.postalCode.message}</p>}
+                                                <Input 
+                                                    id="postalCode" 
+                                                    value={formData.postalCode}
+                                                    onChange={(e) => handleChange("postalCode", e.target.value)}
+                                                    placeholder="10001" 
+                                                />
                                             </div>
                                         </div>
                                     </div>
