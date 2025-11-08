@@ -21,7 +21,8 @@ class AuthConfig:
     
     # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'https://crm.itsag1t3.com/authorize')
-    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI','https://crm.itsag1t3.com/')  
+    # After logout, redirect to Cognito login page instead of our app to avoid auth loop
+    LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI', f'{os.getenv("COGNITO_BASE_URL", "https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com")}/login?client_id={os.getenv("COGNITO_CLIENT_ID")}&response_type=code&scope=openid+profile&redirect_uri=https://crm.itsag1t3.com/authorize')  
 
     
     # Cognito Domain
