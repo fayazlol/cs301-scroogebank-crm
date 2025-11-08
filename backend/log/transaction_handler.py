@@ -2,10 +2,11 @@
 import json
 from typing import Dict, Any
 from datetime import datetime, timezone
+from decimal import Decimal
 import uuid
 
 from base_handler import BaseLogHandler
-from helpers import get_unix_timestamp, clean_none_values
+from helpers import get_unix_timestamp, clean_none_values, convert_floats_to_decimal
 
 
 class TransactionLogHandler(BaseLogHandler):
@@ -40,10 +41,15 @@ class TransactionLogHandler(BaseLogHandler):
             # Add metadata fields if present
             metadata = audit_payload.get('metadata', {})
             if metadata:
+                # Convert success_rate from float to Decimal for DynamoDB
+                success_rate = metadata.get('success_rate', 0.0)
+                if isinstance(success_rate, float):
+                    success_rate = Decimal(str(success_rate))
+                
                 item.update({
                     'total_transactions': metadata.get('total_transactions', 0),
                     'transactions_skipped': metadata.get('transactions_skipped', 0),
-                    'success_rate': metadata.get('success_rate', 0.0),
+                    'success_rate': success_rate,
                 })
         
         elif event_type == 'file_content_retrieved':
@@ -95,6 +101,9 @@ class TransactionLogHandler(BaseLogHandler):
             # Add all metadata as-is for unknown event types
             metadata = audit_payload.get('metadata', {})
             if metadata:
-                item.update(metadata)
+                # Convert any floats to Decimal for DynamoDB compatibility
+                item.update(convert_floats_to_decimal(metadata))
         
+        # Convert any remaining floats to Decimal and clean None values
+        item = convert_floats_to_decimal(item)
         return clean_none_values(item)
