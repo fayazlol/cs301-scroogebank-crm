@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify, g
-from app.services.auth_service import get_auth_service
-from app.api.decorators import require_auth
+from app.api.decorators import require_auth, decode_alb_header, extract_alb_token, TokenPayload
 
 health_bp = Blueprint('health', __name__)
 
@@ -15,34 +14,30 @@ def health_check():
 @health_bp.route('/auth/validate-jwt', methods=['POST'])
 def validate_jwt():
     """Validate JWT token"""
-    auth_header = request.headers.get('Authorization')
+    # Try to extract token from ALB headers first
+    token, error, status_code = extract_alb_token()
     
-    # Also check ALB header
-    if not auth_header:
-        alb_token = request.headers.get('X-Amzn-Oidc-Data')
-        if alb_token:
-            token = alb_token
-        else:
+    # If no ALB token, check Authorization header
+    if not token:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
             return jsonify({
                 'valid': False,
                 'message': 'Missing or invalid Authorization header'
             }), 400
-    else:
-        if not auth_header.startswith('Bearer '):
-            return jsonify({
-                'valid': False,
-                'message': 'Invalid Authorization header format'
-            }), 400
         token = auth_header[7:]
     
-    auth_service = get_auth_service()
-    token_payload = auth_service.validate_jwt(token)
+    # Decode the token
+    decoded = decode_alb_header(token)
     
-    if not token_payload:
+    if not decoded:
         return jsonify({
             'valid': False,
             'message': 'Invalid or expired token'
         }), 200
+    
+    # Create TokenPayload from decoded token
+    token_payload = TokenPayload(decoded)
     
     return jsonify({
         'valid': True,
@@ -77,8 +72,8 @@ def validate_role():
             'message': f'Invalid role: {required_role}'
         }), 400
     
-    auth_service = get_auth_service()
-    has_role = auth_service.validate_role(g.current_user, [role])
+    # Use TokenPayload's has_role method (already set by require_auth decorator)
+    has_role = g.current_user.has_role(role)
     
     return jsonify({
         'valid': has_role,

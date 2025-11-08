@@ -1,11 +1,5 @@
-"""
-Client Service Flask Application
-Following the application factory pattern for better testability and configuration.
-"""
-import logging
 from flask import Flask, jsonify
 from flask_cors import CORS
-from pydantic import ValidationError
 from app.config.settings import get_settings
 from app.database.connection import db_connection
 from app.routes.client import client_bp
@@ -16,13 +10,41 @@ from app.exceptions.client_exceptions import (
     DuplicatePhoneError,
     InvalidClientDataError
 )
+import logging
+from sqlalchemy import text, inspect
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
 logger = logging.getLogger(__name__)
+
+
+def _initialize_database_schema():
+    """Initialize database schema by running the SQL script if tables don't exist"""
+    try:
+        # Check if the clients table already exists
+        inspector = inspect(db_connection._engine)
+        if 'clients' in inspector.get_table_names():
+            logger.info("Database tables already exist, skipping initialization")
+            return
+        
+        logger.info("Initializing database schema...")
+        
+        # Read the SQL script file (in /app directory in container)
+        sql_file_path = '/app/init_postgres.sql'
+        with open(sql_file_path, 'r') as f:
+            sql_script = f.read()
+        
+        # Execute the SQL script
+        with db_connection._engine.connect() as conn:
+            conn.execute(text(sql_script))
+            conn.commit()
+        
+        logger.info("Database schema initialized successfully!")
+        
+    except FileNotFoundError:
+        logger.warning(f"SQL initialization script not found at {sql_file_path}")
+    except Exception as e:
+        logger.error(f"Failed to initialize database schema: {str(e)}")
+        # Don't raise the exception - let the app continue even if schema init fails
+        # This allows the manual endpoint to be used as a fallback
 
 
 def create_app():
@@ -45,32 +67,20 @@ def create_app():
         }
     }, supports_credentials=True)
     
-    # Initialize database connection
+    # Initialize database
     db_connection.initialize()
     
-    # Temporary endpoint to initialize database schema (must be before blueprints)
+    # Automatically initialize database schema on startup
+    _initialize_database_schema()
+    
+    # Temporary endpoint to manually reinitialize database schema if needed
     @app.route('/api/clients/_internal/init-db', methods=['POST'])
     def init_database():
-        """One-time endpoint to create database tables"""
+        """Manual endpoint to reinitialize database tables"""
         try:
-            import os
-            from sqlalchemy import text
-            
-            # Read the SQL script file (in /app directory in container)
-            sql_file_path = '/app/init_postgres.sql'
-            with open(sql_file_path, 'r') as f:
-                sql_script = f.read()
-            
-            # Use the private _engine attribute
-            with db_connection._engine.connect() as conn:
-                conn.execute(text(sql_script))
-                conn.commit()
-            
-            return jsonify({'message': 'Database initialized successfully!'}), 200
+            _initialize_database_schema()
+            return jsonify({'message': 'Database reinitialized successfully!'}), 200
         except Exception as e:
-            logger.error(f"Database initialization failed: {str(e)}")
-            import traceback
-            logger.error(traceback.format_exc())
             return jsonify({'error': str(e)}), 500
     
     # Register blueprints
@@ -80,67 +90,34 @@ def create_app():
     # Request teardown - cleanup database session
     @app.teardown_appcontext
     def shutdown_session(exception=None):
-        """Clean up database session at end of request"""
         db_connection.remove_session()
     
-    # Error handlers for HTTP status codes
+    # Error handlers
     @app.errorhandler(404)
     def not_found(error):
-        """Handle 404 Not Found errors"""
-        return jsonify({'error': 'Not found'}), 404
-    
-    @app.errorhandler(400)
-    def bad_request(error):
-        """Handle 400 Bad Request errors"""
-        return jsonify({'error': 'Bad request'}), 400
+        return {'error': 'Not found'}, 404
     
     @app.errorhandler(500)
     def internal_error(error):
-        """Handle internal server errors and cleanup database session"""
-        import traceback
-        logger.error(f"ERROR 500: {str(error)}")
-        logger.error(f"Traceback: {traceback.format_exc()}")
         db_connection.remove_session()
-        return jsonify({'error': 'Internal server error'}), 500
-    
-    @app.errorhandler(Exception)
-    def handle_exception(error):
-        """Handle all unhandled exceptions"""
-        import traceback
-        logger.error(f"UNHANDLED EXCEPTION: {str(error)}")
-        logger.error(f"Exception type: {type(error).__name__}")
-        logger.error(f"Traceback: {traceback.format_exc()}")
-        db_connection.remove_session()
-        return jsonify({'error': 'Internal server error'}), 500
+        return {'error': 'Internal server error'}, 500
     
     # Error handlers for custom exceptions
     @app.errorhandler(ClientNotFoundError)
     def handle_client_not_found(error):
-        """Handle client not found errors"""
-        return jsonify({'error': str(error)}), 404
+        return {'error': str(error)}, 404
     
     @app.errorhandler(DuplicateEmailError)
     def handle_duplicate_email(error):
-        """Handle duplicate email errors"""
-        return jsonify({'error': str(error)}), 409
+        return {'error': str(error)}, 409
     
     @app.errorhandler(DuplicatePhoneError)
     def handle_duplicate_phone(error):
-        """Handle duplicate phone errors"""
-        return jsonify({'error': str(error)}), 409
+        return {'error': str(error)}, 409
     
     @app.errorhandler(InvalidClientDataError)
     def handle_invalid_client_data(error):
-        """Handle invalid client data errors"""
-        return jsonify({'error': str(error)}), 400
-    
-    @app.errorhandler(ValidationError)
-    def handle_validation_error(error):
-        """Handle Pydantic validation errors"""
-        return jsonify({
-            'error': 'Validation error',
-            'details': error.errors()
-        }), 400
+        return {'error': str(error)}, 400
     
     return app
 
