@@ -74,6 +74,10 @@ module "ecs_services" {
   redis_endpoint         = local.database_mapping[each.key].redis_endpoint
   redis_port             = local.database_mapping[each.key].redis_port
 
+  # --- SQS Queue Configuration (only for client service) ---
+  email_queue_url = each.key == "client" ? module.email_queue.queue_url : ""
+  email_queue_arn = each.key == "client" ? module.email_queue.queue_arn : ""
+
   # --- Auto Scaling Configuration ---
   min_capacity        = 1    # Minimum number of tasks
   max_capacity        = 10   # Maximum number of tasks
