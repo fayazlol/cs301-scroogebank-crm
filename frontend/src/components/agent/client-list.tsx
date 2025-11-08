@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getUser } from "@/lib/auth"
 import { fetchClientsForAgent, deleteClient, type ClientModel } from "@/lib/clients-service"
-import { ShieldCheck, CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
+import { CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
@@ -111,11 +111,6 @@ export function ClientList() {
                     <TableCell>{client.accountCount}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        {client.verificationStatus === "Pending" && (
-                          <Button variant="ghost" size="sm">
-                            <ShieldCheck className="h-4 w-4" />
-                          </Button>
-                        )}
                         <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}>
                           <Eye className="h-4 w-4" />
                         </Button>
