@@ -18,7 +18,12 @@ from app.exceptions.client_exceptions import (
     DuplicateEmailError,
     DuplicatePhoneError,
     InvalidClientDataError,
-    InvalidDateOfBirthError
+    InvalidDateOfBirthError,
+    InvalidPhoneFormatError,
+    InvalidNameError,
+    InvalidPostalCodeError,
+    InvalidCountryError,
+    InvalidGenderError
 )
 
 
@@ -69,6 +74,7 @@ class RouteCommand(ABC):
     def _handle_error(self, error: Exception) -> tuple[Dict[str, str], int]:
         """
         Handle errors with appropriate HTTP status codes.
+        All validation errors are returned to the frontend with clear messages.
         
         Args:
             error: Exception that occurred
@@ -76,14 +82,27 @@ class RouteCommand(ABC):
         Returns:
             tuple: (error_response, status_code)
         """
+        # 404 - Not Found errors
         if isinstance(error, ClientNotFoundError):
             return {'error': str(error)}, 404
-        elif isinstance(error, DuplicateEmailError):
+        
+        # 409 - Conflict errors (duplicates)
+        elif isinstance(error, (DuplicateEmailError, DuplicatePhoneError)):
             return {'error': str(error)}, 409
-        elif isinstance(error, DuplicatePhoneError):
-            return {'error': str(error)}, 409
-        elif isinstance(error, (InvalidClientDataError, InvalidDateOfBirthError, ValueError)):
+        
+        # 400 - Bad Request errors (validation failures)
+        elif isinstance(error, (
+            InvalidClientDataError,
+            InvalidDateOfBirthError,
+            InvalidPhoneFormatError,
+            InvalidNameError,
+            InvalidPostalCodeError,
+            InvalidCountryError,
+            InvalidGenderError,
+            ValueError
+        )):
             return {'error': str(error)}, 400
+        
         else:
             # Log unexpected errors for debugging
             import traceback
@@ -144,7 +163,29 @@ class CreateClientCommand(RouteCommand):
             return client.model_dump(), 201
             
         except ValidationError as e:
-            return {'error': 'Validation error', 'details': e.errors()}, 400
+            # Extract meaningful error messages from Pydantic ValidationError
+            # Pydantic wraps custom exceptions, so we need to extract the message from error details
+            error_messages = []
+            
+            for error in e.errors():
+                # Pydantic stores custom exception messages in the 'msg' field
+                # The message format is usually the exception message itself
+                if 'msg' in error:
+                    msg = error['msg']
+                    # Check if this looks like one of our custom error messages
+                    # Custom exceptions have descriptive messages like:
+                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
+                    error_messages.append(msg)
+                elif 'type' in error:
+                    # Fallback to error type if message not available
+                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
+                else:
+                    error_messages.append(str(error))
+            
+            # Return the first error message (most relevant)
+            # This will be the actual validation error message from our custom exceptions
+            error_message = error_messages[0] if error_messages else 'Validation error'
+            return {'error': error_message}, 400
 
 
 class GetClientCommand(RouteCommand):
