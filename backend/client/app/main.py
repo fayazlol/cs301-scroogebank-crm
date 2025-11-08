@@ -2,7 +2,6 @@
 Client Service Flask Application
 Following the application factory pattern for better testability and configuration.
 """
-import os
 import logging
 from flask import Flask, jsonify
 from flask_cors import CORS
@@ -34,31 +33,45 @@ def create_app():
     settings = get_settings()
     app.config['DEBUG'] = settings.DEBUG
     
-    # Enable CORS - configure allowed origins from environment
-    allowed_origins = os.getenv('CORS_ALLOWED_ORIGINS', '*').split(',')
-    if allowed_origins == ['*']:
-        # Allow all origins (useful for development)
-        CORS(app, resources={
-            r"/*": {
-                "origins": "*",
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
-                "supports_credentials": True
-            }
-        })
-    else:
-        # Restrict to specific origins (production)
-        CORS(app, resources={
-            r"/*": {
-                "origins": allowed_origins,
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data"],
-                "supports_credentials": True
-            }
-        })
+    # Enable CORS
+    # For local development, allow requests from the frontend dev server and
+    # support credentials so cookies can be used for authentication.
+    # In production, replace the origin with your deployed frontend domain.
+    CORS(app, resources={
+        r"/*": {
+            "origins": "https://crm.itsag1t3.com",
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
+        }
+    }, supports_credentials=True)
     
     # Initialize database connection
     db_connection.initialize()
+    
+    # Temporary endpoint to initialize database schema (must be before blueprints)
+    @app.route('/api/clients/_internal/init-db', methods=['POST'])
+    def init_database():
+        """One-time endpoint to create database tables"""
+        try:
+            import os
+            from sqlalchemy import text
+            
+            # Read the SQL script file (in /app directory in container)
+            sql_file_path = '/app/init_postgres.sql'
+            with open(sql_file_path, 'r') as f:
+                sql_script = f.read()
+            
+            # Use the private _engine attribute
+            with db_connection._engine.connect() as conn:
+                conn.execute(text(sql_script))
+                conn.commit()
+            
+            return jsonify({'message': 'Database initialized successfully!'}), 200
+        except Exception as e:
+            logger.error(f"Database initialization failed: {str(e)}")
+            import traceback
+            logger.error(traceback.format_exc())
+            return jsonify({'error': str(e)}), 500
     
     # Register blueprints
     app.register_blueprint(health_bp)

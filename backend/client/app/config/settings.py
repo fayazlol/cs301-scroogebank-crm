@@ -15,8 +15,14 @@ class Settings:
     DB_HOST: Optional[str] = os.getenv('DB_HOST')
     DB_PORT: int = int(os.getenv('DB_PORT', '5432'))
     DB_NAME: Optional[str] = os.getenv('DB_NAME')
-    DB_USER: Optional[str] = os.getenv('DB_USER')
+    DB_USER: Optional[str] = os.getenv('DB_USER', 'postgres')
     DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')
+    DB_ENGINE: str = os.getenv('DB_ENGINE', 'postgresql')
+    
+    # AWS Configuration
+    AWS_REGION: str = os.getenv('AWS_REGION', 'ap-southeast-1')
+    USE_IAM_AUTH: bool = os.getenv('USE_IAM_AUTH', 'False').lower() == 'true'
+    DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')
     
     APP_NAME: str = "Client Service"
     APP_VERSION: str = "1.0.0"
@@ -25,16 +31,22 @@ class Settings:
     @property
     def database_url(self) -> str:
         """
-        Get PostgreSQL database connection URL.
-        Format: postgresql+psycopg2://user:password@host:port/dbname
+        Construct database URL. Password will be fetched dynamically for IAM auth.
+        For Secrets Manager, password is fetched at connection time.
         """
-        if not all([self.DB_HOST, self.DB_NAME, self.DB_USER, self.DB_PASSWORD]):
-            raise ValueError("Database configuration is incomplete. Ensure DB_HOST, DB_NAME, DB_USER, and DB_PASSWORD are set")
+        # Choose driver based on engine
+        if self.DB_ENGINE == 'postgresql':
+            driver = 'postgresql+psycopg2'
+        else:
+            driver = 'mysql+pymysql'
         
-        # URL encode password to handle special characters
-        encoded_password = quote_plus(self.DB_PASSWORD)
-        
-        return f"postgresql+psycopg2://{self.DB_USER}:{encoded_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        if self.DB_PASSWORD:
+            # URL encode password to handle special characters
+            encoded_password = quote_plus(self.DB_PASSWORD)
+            return f"{driver}://{self.DB_USER}:{encoded_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        else:
+            # IAM auth - password injected at connection time
+            return f"{driver}://{self.DB_USER}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     @property
     def jwks_url(self) -> str:
