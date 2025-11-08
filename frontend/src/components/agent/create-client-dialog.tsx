@@ -94,7 +94,22 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
       onOpenChange(false)
       if (onSuccess) onSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred while creating the client")
+      let errorMessage = err instanceof Error ? err.message : "An error occurred while creating the client"
+      
+      // Convert backend field names to display-friendly format
+      // e.g., "first_name" -> "First name", "last_name" -> "Last name"
+      errorMessage = errorMessage.replace(/first_name/g, "First name")
+      errorMessage = errorMessage.replace(/last_name/g, "Last name")
+      errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
+      errorMessage = errorMessage.replace(/postal_code/g, "Postal code")
+      errorMessage = errorMessage.replace(/phone/g, "Phone number")
+      errorMessage = errorMessage.replace(/email/g, "Email")
+      errorMessage = errorMessage.replace(/address/g, "Address")
+      errorMessage = errorMessage.replace(/city/g, "City")
+      errorMessage = errorMessage.replace(/state/g, "State")
+      errorMessage = errorMessage.replace(/country/g, "Country")
+      
+      setError(errorMessage)
     } finally {
       setLoading(false)
     }

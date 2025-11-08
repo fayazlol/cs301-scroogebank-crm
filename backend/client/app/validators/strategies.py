@@ -40,16 +40,33 @@ class ValidatorStrategy(ABC):
 class NameValidator(ValidatorStrategy):
     """Validator for name fields (alphabetic and spaces only)"""
     
+    def _get_field_name(self, context: Optional[Dict[str, Any]] = None) -> str:
+        """Get field name from context (raw field name, not formatted)"""
+        if context and 'field_name' in context:
+            return context['field_name']
+        return 'name'  # Fallback
+    
     def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
-        """Validate name contains only alphabetic characters and spaces"""
+        """Validate name contains only alphabetic characters and spaces, and has minimum length"""
+        field_name = self._get_field_name(context)
+        MIN_LENGTH = 2
+        MAX_LENGTH = 50
+        
         if value is None:
-            raise InvalidNameError('Name cannot be None')
+            raise InvalidNameError(f'{field_name} cannot be None')
             
         if not isinstance(value, str):
-            raise InvalidNameError('Name must be a string')
+            raise InvalidNameError(f'{field_name} must be a string')
+        
+        # Check length first (before other validations)
+        if len(value.strip()) < MIN_LENGTH:
+            raise InvalidNameError(f'{field_name} should have at least {MIN_LENGTH} characters')
+        
+        if len(value) > MAX_LENGTH:
+            raise InvalidNameError(f'{field_name} should have at most {MAX_LENGTH} characters')
             
         if not re.match(r'^[A-Za-z\s]+$', value):
-            raise InvalidNameError('Must contain only alphabetic characters and spaces')
+            raise InvalidNameError(f'{field_name} must contain only alphabetic characters and spaces')
             
         return value.strip()
 
