@@ -58,6 +58,7 @@ function EditClientForm() {
         country: "Singapore",
         postalCode: "",
     })
+    const [originalData, setOriginalData] = useState<ClientFormData | null>(null)
 
     const clientId = searchParams.get('id')
 
@@ -179,6 +180,7 @@ function EditClientForm() {
                 // Map backend response to frontend interface
                 const mappedClient = mapBackendClientToFrontend(response.data)
                 setFormData(mappedClient)
+                setOriginalData(mappedClient) // Store original data for change tracking
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
@@ -355,29 +357,90 @@ function EditClientForm() {
     }
 
     // Helper function to map frontend data to backend request format
-    const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
-        // Combine area code and phone number in the correct format: +XX YYYYYYYY (with space)
-        const areaCode = frontendData.areaCode.replace(/^\+/, "")
-        const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-        const phone = `+${areaCode} ${phoneNumber}` // Format with space
-        
-        // Ensure date_of_birth is in YYYY-MM-DD format (HTML date input already gives this)
-        // HTML date input always returns YYYY-MM-DD string format
-        const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
-        
-        return {
-            first_name: frontendData.firstName,
-            last_name: frontendData.lastName,
-            date_of_birth: dateOfBirth,
-            gender: frontendData.gender,
-            email: frontendData.email,
-            phone: phone,
-            address: frontendData.address,
-            city: frontendData.city,
-            state: frontendData.state,
-            country: frontendData.country,
-            postal_code: frontendData.postalCode,
+    // Only includes fields that have changed from the original data
+    const mapFrontendClientToBackend = (frontendData: ClientFormData, original: ClientFormData | null) => {
+        if (!original) {
+            // If no original data, send all fields (shouldn't happen, but fallback)
+            const areaCode = frontendData.areaCode.replace(/^\+/, "")
+            const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+            const phone = `+${areaCode} ${phoneNumber}`
+            const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+            
+            return {
+                first_name: frontendData.firstName,
+                last_name: frontendData.lastName,
+                date_of_birth: dateOfBirth,
+                gender: frontendData.gender,
+                email: frontendData.email,
+                phone: phone,
+                address: frontendData.address,
+                city: frontendData.city,
+                state: frontendData.state,
+                country: frontendData.country,
+                postal_code: frontendData.postalCode,
+            }
         }
+        
+        const updateData: Record<string, any> = {}
+        
+        // Compare each field and only include if changed
+        if (frontendData.firstName !== original.firstName) {
+            updateData.first_name = frontendData.firstName
+        }
+        
+        if (frontendData.lastName !== original.lastName) {
+            updateData.last_name = frontendData.lastName
+        }
+        
+        // Compare date_of_birth (normalize both to YYYY-MM-DD for comparison)
+        const currentDate = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+        const originalDate = original.dateOfBirth ? String(original.dateOfBirth).split("T")[0] : ""
+        if (currentDate !== originalDate) {
+            updateData.date_of_birth = currentDate
+        }
+        
+        if (frontendData.gender !== original.gender) {
+            updateData.gender = frontendData.gender
+        }
+        
+        if (frontendData.email !== original.email) {
+            updateData.email = frontendData.email
+        }
+        
+        // Compare phone (combine area code and number for comparison)
+        const currentAreaCode = frontendData.areaCode.replace(/^\+/, "")
+        const currentPhoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+        const currentPhone = `+${currentAreaCode} ${currentPhoneNumber}`
+        
+        const originalAreaCode = original.areaCode.replace(/^\+/, "")
+        const originalPhoneNumber = original.phoneNumber.replace(/\D/g, "")
+        const originalPhone = `+${originalAreaCode} ${originalPhoneNumber}`
+        
+        if (currentPhone !== originalPhone) {
+            updateData.phone = currentPhone
+        }
+        
+        if (frontendData.address !== original.address) {
+            updateData.address = frontendData.address
+        }
+        
+        if (frontendData.city !== original.city) {
+            updateData.city = frontendData.city
+        }
+        
+        if (frontendData.state !== original.state) {
+            updateData.state = frontendData.state
+        }
+        
+        if (frontendData.country !== original.country) {
+            updateData.country = frontendData.country
+        }
+        
+        if (frontendData.postalCode !== original.postalCode) {
+            updateData.postal_code = frontendData.postalCode
+        }
+        
+        return updateData
     }
 
     const onSubmit = async (e: React.FormEvent) => {
@@ -396,8 +459,18 @@ function EditClientForm() {
                 return
             }
 
-            // Map frontend data to backend format
-            const backendData = mapFrontendClientToBackend(formData)
+            // Map frontend data to backend format (only changed fields)
+            const backendData = mapFrontendClientToBackend(formData, originalData)
+            
+            // If no fields changed, show message and return
+            if (Object.keys(backendData).length === 0) {
+                toast({
+                    title: "No changes",
+                    description: "No fields were modified.",
+                })
+                setIsSaving(false)
+                return
+            }
             
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
