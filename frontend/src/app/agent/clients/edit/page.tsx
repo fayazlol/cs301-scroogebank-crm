@@ -72,12 +72,35 @@ function EditClientForm() {
 
         // Helper function to map backend response to frontend interface
         const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
+            // Format date_of_birth for HTML date input (YYYY-MM-DD format)
+            let formattedDateOfBirth = ""
+            if (backendClient.date_of_birth) {
+                // If it's already a string in ISO format, use it directly
+                if (typeof backendClient.date_of_birth === "string") {
+                    // Extract just the date part (YYYY-MM-DD) if it includes time
+                    formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
+                } else if (backendClient.date_of_birth instanceof Date) {
+                    // If it's a Date object, format it
+                    formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
+                } else {
+                    // Try to parse and format
+                    try {
+                        const date = new Date(backendClient.date_of_birth)
+                        if (!isNaN(date.getTime())) {
+                            formattedDateOfBirth = date.toISOString().split("T")[0]
+                        }
+                    } catch (e) {
+                        console.error("Error parsing date_of_birth:", e)
+                    }
+                }
+            }
+            
             return {
                 id: backendClient.client_id,
                 agentId: backendClient.agent_id,
                 firstName: backendClient.first_name,
                 lastName: backendClient.last_name,
-                dateOfBirth: backendClient.date_of_birth,
+                dateOfBirth: formattedDateOfBirth,
                 gender: backendClient.gender,
                 email: backendClient.email,
                 phone: backendClient.phone,
@@ -279,7 +302,12 @@ function EditClientForm() {
                                             <Label htmlFor="dateOfBirth">
                                                 Date of Birth <span className="text-destructive">*</span>
                                             </Label>
-                                            <Input id="dateOfBirth" type="date" {...register("dateOfBirth")} />
+                                            <Input 
+                                                id="dateOfBirth" 
+                                                type="date" 
+                                                {...register("dateOfBirth")} 
+                                                value={watch("dateOfBirth") || ""}
+                                            />
                                             {errors.dateOfBirth && <p className="text-sm text-destructive mt-1">{errors.dateOfBirth.message}</p>}
                                         </div>
 
