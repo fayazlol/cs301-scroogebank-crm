@@ -11,7 +11,8 @@ APPLICATION_LOGS_TABLE = os.getenv("APPLICATION_LOGS_TABLE")
 USER_ACTIVITY_EVENTS: Set[str] = {}
 
 TRANSACTION_LOG_EVENTS: Set[str] = {
-    'file_processing_completed'
+    'file_processing_completed',
+    'file_content_retrieved'
 }
 
 APPLICATION_LOG_EVENTS: Set[str] = {
@@ -22,6 +23,6 @@ APPLICATION_LOG_EVENTS: Set[str] = {
 # Table to partition key mapping
 TABLE_PARTITION_KEYS: Dict[str, str] = {
     USER_ACTIVITY_TABLE: 'activity_id',
-    TRANSACTION_LOGS_TABLE: 'transaction_id',
+    TRANSACTION_LOGS_TABLE: 'log_id',
     APPLICATION_LOGS_TABLE: 'log_id',
 }
