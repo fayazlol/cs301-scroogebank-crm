@@ -69,6 +69,20 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     setLoading(true)
 
     try {
+      // Validate area code is not empty (should have at least + and one digit)
+      if (!formData.areaCode || formData.areaCode.length < 2 || formData.areaCode === "+") {
+        setError("Area code is required")
+        setLoading(false)
+        return
+      }
+
+      // Validate phone number is not empty
+      if (!formData.phoneNumber || formData.phoneNumber.length === 0) {
+        setError("Phone number is required")
+        setLoading(false)
+        return
+      }
+
       // Map frontend data to backend format
       const backendData = mapFrontendClientToBackend(formData)
       
