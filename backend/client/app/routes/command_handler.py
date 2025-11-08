@@ -230,21 +230,32 @@ class UpdateClientCommand(RouteCommand):
         try:
             payload = request.get_json() or {}
             
-            # Parse date_of_birth if it's a string (same as create)
-            if 'date_of_birth' in payload and isinstance(payload.get('date_of_birth'), str):
+            # Parse date_of_birth if it's a string
+            # Frontend always sends YYYY-MM-DD format from HTML date input
+            if 'date_of_birth' in payload and payload.get('date_of_birth'):
                 date_of_birth = payload.get('date_of_birth')
-                # Try multiple date formats
-                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
-                parsed_date = None
-                for fmt in date_formats:
+                
+                # If it's already a date object, use it directly
+                if isinstance(date_of_birth, datetime):
+                    payload['date_of_birth'] = date_of_birth.date()
+                elif isinstance(date_of_birth, str):
+                    # Frontend sends YYYY-MM-DD format, try that first
                     try:
-                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
-                        break
+                        parsed_date = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
+                        payload['date_of_birth'] = parsed_date
                     except ValueError:
-                        continue
-                if parsed_date is None:
-                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
-                payload['date_of_birth'] = parsed_date
+                        # Fallback: try other formats for backward compatibility
+                        date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y/%m/%d']
+                        parsed_date = None
+                        for fmt in date_formats:
+                            try:
+                                parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                                break
+                            except ValueError:
+                                continue
+                        if parsed_date is None:
+                            return {'error': f'Invalid date format: {date_of_birth}. Expected format: YYYY-MM-DD'}, 400
+                        payload['date_of_birth'] = parsed_date
             
             update_data = ClientUpdate(**payload)
             client = self.service.update_client(self.client_id, update_data)

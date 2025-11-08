@@ -78,44 +78,14 @@ function EditClientForm() {
 
         // Helper function to map backend response to frontend interface
         const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
-            // Format date_of_birth for HTML date input (YYYY-MM-DD format)
+            // Backend returns date_of_birth as YYYY-MM-DD string (from Pydantic json_encoders)
+            // HTML date input needs YYYY-MM-DD format, so use it directly
             let formattedDateOfBirth = ""
             if (backendClient.date_of_birth) {
-                try {
-                    // If it's already a string in ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss)
-                    if (typeof backendClient.date_of_birth === "string") {
-                        // Handle ISO string with or without time
-                        if (backendClient.date_of_birth.includes("T")) {
-                            formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
-                        } else if (backendClient.date_of_birth.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                            // Already in YYYY-MM-DD format
-                            formattedDateOfBirth = backendClient.date_of_birth
-                        } else {
-                            // Try parsing as date
-                            const date = new Date(backendClient.date_of_birth)
-                            if (!isNaN(date.getTime())) {
-                                formattedDateOfBirth = date.toISOString().split("T")[0]
-                            }
-                        }
-                    } else if (backendClient.date_of_birth instanceof Date) {
-                        // If it's a Date object, format it
-                        formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
-                    } else {
-                        // Try to parse as date (handles date objects from database)
-                        const date = new Date(backendClient.date_of_birth)
-                        if (!isNaN(date.getTime())) {
-                            formattedDateOfBirth = date.toISOString().split("T")[0]
-                        } else {
-                            // Last resort: try string conversion
-                            const dateStr = String(backendClient.date_of_birth)
-                            if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                                formattedDateOfBirth = dateStr
-                            }
-                        }
-                    }
-                } catch (e) {
-                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
-                }
+                // Backend always returns YYYY-MM-DD format (Pydantic json_encoders)
+                const dateStr = String(backendClient.date_of_birth)
+                // Extract just the date part if it includes time (YYYY-MM-DDTHH:mm:ss)
+                formattedDateOfBirth = dateStr.split("T")[0]
             }
             
             // Parse phone number to extract area code and phone number
@@ -272,8 +242,16 @@ function EditClientForm() {
         if (!formData.dateOfBirth) {
             return "Date of birth is required"
         }
-        const birthDate = new Date(formData.dateOfBirth)
+        // Validate date format (should be YYYY-MM-DD from HTML date input)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(formData.dateOfBirth)) {
+            return "Date of birth must be in YYYY-MM-DD format"
+        }
+        const birthDate = new Date(formData.dateOfBirth + "T00:00:00") // Add time to avoid timezone issues
+        if (isNaN(birthDate.getTime())) {
+            return "Invalid date of birth"
+        }
         const today = new Date()
+        today.setHours(0, 0, 0, 0) // Reset time to midnight for accurate comparison
         if (birthDate >= today) {
             return "Date of birth must be in the past"
         }
@@ -383,10 +361,14 @@ function EditClientForm() {
         const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
         const phone = `+${areaCode} ${phoneNumber}` // Format with space
         
+        // Ensure date_of_birth is in YYYY-MM-DD format (HTML date input already gives this)
+        // HTML date input always returns YYYY-MM-DD string format
+        const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+        
         return {
             first_name: frontendData.firstName,
             last_name: frontendData.lastName,
-            date_of_birth: frontendData.dateOfBirth,
+            date_of_birth: dateOfBirth,
             gender: frontendData.gender,
             email: frontendData.email,
             phone: phone,
