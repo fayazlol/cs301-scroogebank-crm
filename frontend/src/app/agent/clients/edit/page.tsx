@@ -63,26 +63,8 @@ function EditClientForm() {
     const clientId = searchParams.get('id')
 
     const handleChange = (field: keyof ClientFormData, value: string) => {
-        if (field === "dateOfBirth") {
-            console.log("🟡 [handleChange] dateOfBirth changed:", {
-                oldValue: formData.dateOfBirth,
-                newValue: value,
-                field,
-            })
-        }
-        setFormData((prev) => {
-            const updated = { ...prev, [field]: value }
-            if (field === "dateOfBirth") {
-                console.log("🟡 [handleChange] Updated formData.dateOfBirth:", updated.dateOfBirth)
-            }
-            return updated
-        })
+        setFormData((prev) => ({ ...prev, [field]: value }))
     }
-
-    // Debug: Log formData.dateOfBirth changes
-    useEffect(() => {
-        console.log("⚪ [useEffect] formData.dateOfBirth changed:", formData.dateOfBirth, "Type:", typeof formData.dateOfBirth)
-    }, [formData.dateOfBirth])
 
     useEffect(() => {
         if (!clientId) {
@@ -97,9 +79,6 @@ function EditClientForm() {
 
         // Helper function to map backend response to frontend interface
         const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
-            console.log("🔵 [mapBackendClientToFrontend] Raw backend response:", backendClient)
-            console.log("🔵 [mapBackendClientToFrontend] date_of_birth from backend:", backendClient.date_of_birth, "Type:", typeof backendClient.date_of_birth)
-            
             // Backend returns date_of_birth as YYYY-MM-DD string (from Pydantic json_encoders)
             // HTML date input needs YYYY-MM-DD format, so use it directly
             let formattedDateOfBirth = ""
@@ -107,35 +86,22 @@ function EditClientForm() {
                 try {
                     // Backend returns YYYY-MM-DD format (Pydantic json_encoders)
                     const dateStr = String(backendClient.date_of_birth)
-                    console.log("🔵 [mapBackendClientToFrontend] dateStr after String():", dateStr)
-                    
                     // Extract just the date part if it includes time (YYYY-MM-DDTHH:mm:ss)
                     const datePart = dateStr.split("T")[0]
-                    console.log("🔵 [mapBackendClientToFrontend] datePart after split('T')[0]:", datePart)
-                    
                     // Validate it's in YYYY-MM-DD format
                     if (datePart.match(/^\d{4}-\d{2}-\d{2}$/)) {
                         formattedDateOfBirth = datePart
-                        console.log("🔵 [mapBackendClientToFrontend] ✅ Matched YYYY-MM-DD format, using:", formattedDateOfBirth)
                     } else {
-                        console.log("🔵 [mapBackendClientToFrontend] ⚠️ Did not match YYYY-MM-DD format, trying Date parse")
                         // Try to parse and reformat if needed
                         const date = new Date(dateStr)
                         if (!isNaN(date.getTime())) {
                             formattedDateOfBirth = date.toISOString().split("T")[0]
-                            console.log("🔵 [mapBackendClientToFrontend] ✅ Parsed with Date(), formatted to:", formattedDateOfBirth)
-                        } else {
-                            console.log("🔵 [mapBackendClientToFrontend] ❌ Date parse failed, dateOfBirth will be empty")
                         }
                     }
                 } catch (e) {
-                    console.error("🔵 [mapBackendClientToFrontend] ❌ Error parsing date_of_birth:", e, backendClient.date_of_birth)
+                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
                 }
-            } else {
-                console.log("🔵 [mapBackendClientToFrontend] ⚠️ date_of_birth is falsy/empty")
             }
-            
-            console.log("🔵 [mapBackendClientToFrontend] Final formattedDateOfBirth:", formattedDateOfBirth)
             
             // Parse phone number to extract area code and phone number
             // Phone numbers are stored in format: +XX YYYYYYYY (with space)
@@ -226,17 +192,10 @@ function EditClientForm() {
                 }
 
                 // Map backend response to frontend interface
-                console.log("🟢 [fetchClient] Raw API response.data:", response.data)
                 const mappedClient = mapBackendClientToFrontend(response.data)
-                console.log("🟢 [fetchClient] Mapped client data:", mappedClient)
-                console.log("🟢 [fetchClient] Mapped dateOfBirth:", mappedClient.dateOfBirth, "Type:", typeof mappedClient.dateOfBirth)
-                
                 setFormData(mappedClient)
-                console.log("🟢 [fetchClient] formData set, dateOfBirth should be:", mappedClient.dateOfBirth)
-                
                 const originalCopy = JSON.parse(JSON.stringify(mappedClient))
                 setOriginalData(originalCopy) // Deep copy for change tracking
-                console.log("🟢 [fetchClient] originalData set, dateOfBirth:", originalCopy.dateOfBirth)
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
@@ -453,23 +412,11 @@ function EditClientForm() {
         const currentDate = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0].trim() : ""
         const originalDate = original.dateOfBirth ? String(original.dateOfBirth).split("T")[0].trim() : ""
         
-        console.log("🟠 [mapFrontendClientToBackend] Date comparison:", {
-            frontendData_dateOfBirth: frontendData.dateOfBirth,
-            original_dateOfBirth: original.dateOfBirth,
-            currentDate,
-            originalDate,
-            areEqual: currentDate === originalDate,
-            currentIsEmpty: currentDate === "",
-        })
-        
         // Only send date if:
         // 1. Date changed from original
         // 2. New date is not empty (don't clear existing dates)
         if (currentDate !== originalDate && currentDate !== "") {
             updateData.date_of_birth = currentDate
-            console.log("🟠 [mapFrontendClientToBackend] ✅ Including date_of_birth in update:", currentDate)
-        } else {
-            console.log("🟠 [mapFrontendClientToBackend] ⏭️ Skipping date_of_birth (no change or empty)")
         }
         // If both are empty or same, don't include in update (no change)
         
@@ -533,18 +480,11 @@ function EditClientForm() {
                 return
             }
 
-            console.log("🟣 [onSubmit] Before mapping - formData.dateOfBirth:", formData.dateOfBirth)
-            console.log("🟣 [onSubmit] Before mapping - originalData.dateOfBirth:", originalData?.dateOfBirth)
-            
             // Map frontend data to backend format (only changed fields)
             const backendData = mapFrontendClientToBackend(formData, originalData)
             
-            console.log("🟣 [onSubmit] Backend data to send:", backendData)
-            console.log("🟣 [onSubmit] Includes date_of_birth?", 'date_of_birth' in backendData, backendData.date_of_birth)
-            
             // If no fields changed, show message and return
             if (Object.keys(backendData).length === 0) {
-                console.log("🟣 [onSubmit] ⏭️ No changes detected, returning early")
                 toast({
                     title: "No changes",
                     description: "No fields were modified.",
@@ -699,27 +639,8 @@ function EditClientForm() {
                                                 id="dateOfBirth" 
                                                 type="date" 
                                                 value={formData.dateOfBirth || ""}
-                                                onChange={(e) => {
-                                                    console.log("🔴 [dateOfBirth Input] onChange triggered:", {
-                                                        currentValue: formData.dateOfBirth,
-                                                        newValue: e.target.value,
-                                                        inputValue: e.target.value,
-                                                    })
-                                                    handleChange("dateOfBirth", e.target.value)
-                                                }}
-                                                onFocus={(e) => {
-                                                    console.log("🔴 [dateOfBirth Input] onFocus:", {
-                                                        currentValue: formData.dateOfBirth,
-                                                        inputValue: e.target.value,
-                                                    })
-                                                }}
+                                                onChange={(e) => handleChange("dateOfBirth", e.target.value)}
                                             />
-                                            {/* Debug display */}
-                                            {process.env.NODE_ENV === 'development' && (
-                                                <div className="text-xs text-gray-500 mt-1">
-                                                    Debug: formData.dateOfBirth = "{formData.dateOfBirth}" (type: {typeof formData.dateOfBirth})
-                                                </div>
-                                            )}
                                         </div>
 
                                         <div>
