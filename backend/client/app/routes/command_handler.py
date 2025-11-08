@@ -13,7 +13,13 @@ from flask import request, jsonify, g
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
-from app.exceptions.client_exceptions import ClientNotFoundError
+from app.exceptions.client_exceptions import (
+    ClientNotFoundError,
+    DuplicateEmailError,
+    DuplicatePhoneError,
+    InvalidClientDataError,
+    InvalidDateOfBirthError
+)
 
 
 class RouteCommand(ABC):
@@ -72,9 +78,19 @@ class RouteCommand(ABC):
         """
         if isinstance(error, ClientNotFoundError):
             return {'error': str(error)}, 404
-        elif isinstance(error, ValueError):
+        elif isinstance(error, DuplicateEmailError):
+            return {'error': str(error)}, 409
+        elif isinstance(error, DuplicatePhoneError):
+            return {'error': str(error)}, 409
+        elif isinstance(error, (InvalidClientDataError, InvalidDateOfBirthError, ValueError)):
             return {'error': str(error)}, 400
         else:
+            # Log unexpected errors for debugging
+            import traceback
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
+            logger.error(traceback.format_exc())
             return {'error': 'Internal server error'}, 500
 
 
@@ -84,6 +100,7 @@ class CreateClientCommand(RouteCommand):
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientCreate
         from pydantic import ValidationError
+        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
@@ -92,11 +109,27 @@ class CreateClientCommand(RouteCommand):
             if not agent_id:
                 return {'error': 'User identity is missing'}, 400
             
+            # Parse date_of_birth if it's a string
+            date_of_birth = payload.get('date_of_birth')
+            if isinstance(date_of_birth, str):
+                # Try multiple date formats
+                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
+                parsed_date = None
+                for fmt in date_formats:
+                    try:
+                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                        break
+                    except ValueError:
+                        continue
+                if parsed_date is None:
+                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
+                date_of_birth = parsed_date
+            
             client_data = ClientCreate(
                 agent_id=agent_id,
                 first_name=payload.get('first_name'),
                 last_name=payload.get('last_name'),
-                date_of_birth=payload.get('date_of_birth'),
+                date_of_birth=date_of_birth,
                 gender=payload.get('gender'),
                 email=payload.get('email'),
                 phone=payload.get('phone'),
