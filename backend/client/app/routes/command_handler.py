@@ -13,7 +13,18 @@ from flask import request, jsonify, g
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
-from app.exceptions.client_exceptions import ClientNotFoundError
+from app.exceptions.client_exceptions import (
+    ClientNotFoundError,
+    DuplicateEmailError,
+    DuplicatePhoneError,
+    InvalidClientDataError,
+    InvalidDateOfBirthError,
+    InvalidPhoneFormatError,
+    InvalidNameError,
+    InvalidPostalCodeError,
+    InvalidCountryError,
+    InvalidGenderError
+)
 
 
 class RouteCommand(ABC):
@@ -63,6 +74,7 @@ class RouteCommand(ABC):
     def _handle_error(self, error: Exception) -> tuple[Dict[str, str], int]:
         """
         Handle errors with appropriate HTTP status codes.
+        All validation errors are returned to the frontend with clear messages.
         
         Args:
             error: Exception that occurred
@@ -70,11 +82,34 @@ class RouteCommand(ABC):
         Returns:
             tuple: (error_response, status_code)
         """
+        # 404 - Not Found errors
         if isinstance(error, ClientNotFoundError):
             return {'error': str(error)}, 404
-        elif isinstance(error, ValueError):
+        
+        # 409 - Conflict errors (duplicates)
+        elif isinstance(error, (DuplicateEmailError, DuplicatePhoneError)):
+            return {'error': str(error)}, 409
+        
+        # 400 - Bad Request errors (validation failures)
+        elif isinstance(error, (
+            InvalidClientDataError,
+            InvalidDateOfBirthError,
+            InvalidPhoneFormatError,
+            InvalidNameError,
+            InvalidPostalCodeError,
+            InvalidCountryError,
+            InvalidGenderError,
+            ValueError
+        )):
             return {'error': str(error)}, 400
+        
         else:
+            # Log unexpected errors for debugging
+            import traceback
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
+            logger.error(traceback.format_exc())
             return {'error': 'Internal server error'}, 500
 
 
@@ -84,6 +119,7 @@ class CreateClientCommand(RouteCommand):
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientCreate
         from pydantic import ValidationError
+        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
@@ -92,11 +128,27 @@ class CreateClientCommand(RouteCommand):
             if not agent_id:
                 return {'error': 'User identity is missing'}, 400
             
+            # Parse date_of_birth if it's a string
+            date_of_birth = payload.get('date_of_birth')
+            if isinstance(date_of_birth, str):
+                # Try multiple date formats
+                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
+                parsed_date = None
+                for fmt in date_formats:
+                    try:
+                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                        break
+                    except ValueError:
+                        continue
+                if parsed_date is None:
+                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
+                date_of_birth = parsed_date
+            
             client_data = ClientCreate(
                 agent_id=agent_id,
                 first_name=payload.get('first_name'),
                 last_name=payload.get('last_name'),
-                date_of_birth=payload.get('date_of_birth'),
+                date_of_birth=date_of_birth,
                 gender=payload.get('gender'),
                 email=payload.get('email'),
                 phone=payload.get('phone'),
@@ -111,7 +163,29 @@ class CreateClientCommand(RouteCommand):
             return client.model_dump(), 201
             
         except ValidationError as e:
-            return {'error': 'Validation error', 'details': e.errors()}, 400
+            # Extract meaningful error messages from Pydantic ValidationError
+            # Pydantic wraps custom exceptions, so we need to extract the message from error details
+            error_messages = []
+            
+            for error in e.errors():
+                # Pydantic stores custom exception messages in the 'msg' field
+                # The message format is usually the exception message itself
+                if 'msg' in error:
+                    msg = error['msg']
+                    # Check if this looks like one of our custom error messages
+                    # Custom exceptions have descriptive messages like:
+                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
+                    error_messages.append(msg)
+                elif 'type' in error:
+                    # Fallback to error type if message not available
+                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
+                else:
+                    error_messages.append(str(error))
+            
+            # Return the first error message (most relevant)
+            # This will be the actual validation error message from our custom exceptions
+            error_message = error_messages[0] if error_messages else 'Validation error'
+            return {'error': error_message}, 400
 
 
 class GetClientCommand(RouteCommand):

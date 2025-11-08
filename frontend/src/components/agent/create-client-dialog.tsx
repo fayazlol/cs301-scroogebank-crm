@@ -25,6 +25,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     dateOfBirth: "",
     gender: "",
     email: "",
+    areaCode: "+65",
     phoneNumber: "",
     address: "",
     city: "",
@@ -41,13 +42,19 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
 
   // Helper function to map frontend data to backend request format
   const mapFrontendClientToBackend = (frontendData: typeof formData) => {
+    // Combine area code and phone number in the correct format: +areacode+phonenumber
+    // Remove any existing + from area code and add it at the start
+    const areaCode = frontendData.areaCode.replace(/^\+/, "") // Remove leading + if present
+    const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "") // Remove any non-digits
+    const phone = `+${areaCode}${phoneNumber}` // Format: +areacode+phonenumber
+    
     return {
       first_name: frontendData.firstName,
       last_name: frontendData.lastName,
       date_of_birth: frontendData.dateOfBirth,
       gender: frontendData.gender,
       email: frontendData.email,
-      phone: frontendData.phoneNumber, // Map phoneNumber to phone
+      phone: phone, // Combined format: +areacode+phonenumber
       address: frontendData.address,
       city: frontendData.city,
       state: frontendData.state,
@@ -75,6 +82,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
         dateOfBirth: "",
         gender: "",
         email: "",
+        areaCode: "+65",
         phoneNumber: "",
         address: "",
         city: "",
@@ -171,14 +179,45 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phoneNumber">Phone Number *</Label>
-              <Input
-                id="phoneNumber"
-                type="tel"
-                value={formData.phoneNumber}
-                onChange={(e) => handleChange("phoneNumber", e.target.value)}
-                required
-              />
+              <Label htmlFor="phone">Phone Number *</Label>
+              <div className="flex gap-2">
+                <div className="w-24">
+                  <Input
+                    id="areaCode"
+                    type="tel"
+                    placeholder="+65"
+                    value={formData.areaCode}
+                    onChange={(e) => {
+                      // Ensure it starts with + and only contains + and digits
+                      let value = e.target.value
+                      if (!value.startsWith("+")) {
+                        value = "+" + value.replace(/\+/g, "")
+                      }
+                      value = value.replace(/[^\d+]/g, "")
+                      handleChange("areaCode", value)
+                    }}
+                    required
+                    className="text-sm"
+                  />
+                </div>
+                <div className="flex-1">
+                  <Input
+                    id="phoneNumber"
+                    type="tel"
+                    placeholder="87422551"
+                    value={formData.phoneNumber}
+                    onChange={(e) => {
+                      // Only allow digits
+                      const value = e.target.value.replace(/\D/g, "")
+                      handleChange("phoneNumber", value)
+                    }}
+                    required
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Format: +{formData.areaCode.replace(/^\+/, "")}{formData.phoneNumber || "XXXXXXXX"}
+              </p>
             </div>
           </div>
 
