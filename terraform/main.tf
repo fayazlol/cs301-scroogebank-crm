@@ -114,7 +114,7 @@ module "alb" {
     on_unauthenticated_request = "authenticate"
     scope                      = "openid profile"
     session_cookie_name        = "AWSELBAuthSessionCookie"
-    session_timeout            = 604800
+    session_timeout            = 3600
   }
   
   lambda_integrations = {
@@ -137,7 +137,7 @@ module "alb" {
         on_unauthenticated_request = "authenticate"
         scope                      = "openid profile"
         session_cookie_name        = "AWSELBAuthSessionCookie"
-        session_timeout            = 604800
+        session_timeout            = 3600
       }
     }
     user-processor = {
@@ -147,9 +147,16 @@ module "alb" {
       priority             = 100
       cognito_auth         = null  # No auth required for user processor
     }
+    transaction-processor = {
+      lambda_arn           = module.transaction_lambda.lambda_function_arn
+      lambda_function_name = module.transaction_lambda.lambda_function_name
+      path_patterns        = ["/api/transactions", "/api/transactions/*"]
+      priority             = 101
+      cognito_auth         = null  # No auth required for transaction processor
+    }
   }
   
-  depends_on = [module.user_lambda, module.user_auth_lambda]
+  depends_on = [module.user_lambda, module.user_auth_lambda, module.transaction_lambda]
 }
 
 # ------------------------------------------------------------------------------

@@ -81,7 +81,7 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Effect = "Allow"
         Action = [
@@ -132,7 +132,19 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
         ]
         Resource = "*"
       }
-    ]
+    ],
+    var.email_queue_arn != "" ? [
+      {
+        Effect = "Allow"
+        Action = [
+          "sqs:SendMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:GetQueueUrl"
+        ]
+        Resource = var.email_queue_arn
+      }
+    ] : []
+    )
   })
 }
 

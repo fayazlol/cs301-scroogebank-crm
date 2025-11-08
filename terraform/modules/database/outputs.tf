@@ -1,3 +1,13 @@
+output "db_cluster_arn" {
+  description = "The ARN of the RDS cluster."
+  value       = aws_rds_cluster.main.arn
+}
+
+output "db_cluster_id" {
+  description = "The ID of the RDS cluster."
+  value       = aws_rds_cluster.main.id
+}
+
 output "db_cluster_endpoint" {
   description = "The connection endpoint for the RDS cluster."
   value       = aws_rds_cluster.main.endpoint
