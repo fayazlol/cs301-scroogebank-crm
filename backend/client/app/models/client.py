@@ -36,12 +36,14 @@ class ClientBase(BaseModel):
     postal_code: str = Field(..., min_length=4, max_length=10, description="Postal code of the client's address")
     
     # Validation using Strategy Pattern - delegates to validator registry
-    @validator('first_name')
+    # Using pre=True so validator runs before Pydantic's Field validation
+    # This ensures our custom error messages are used instead of generic Pydantic messages
+    @validator('first_name', pre=True)
     def validate_first_name(cls, v):
         """Validate first name"""
         return validate('first_name', v)
     
-    @validator('last_name')
+    @validator('last_name', pre=True)
     def validate_last_name(cls, v):
         """Validate last name"""
         return validate('last_name', v)
@@ -108,14 +110,15 @@ class ClientUpdate(BaseModel):
     is_active: Optional[bool] = None
     
     # Validation using registry - handles optional fields
-    @validator('first_name')
+    # Using pre=True so validator runs before Pydantic's Field validation
+    @validator('first_name', pre=True)
     def validate_first_name(cls, v):
         """Validate first name (optional)"""
         if v is None:
             return v
         return validate('first_name', v)
     
-    @validator('last_name')
+    @validator('last_name', pre=True)
     def validate_last_name(cls, v):
         """Validate last name (optional)"""
         if v is None:

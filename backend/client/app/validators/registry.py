@@ -55,6 +55,10 @@ class ValidatorRegistry:
         """Validate a field using registered validator"""
         validator = self.get_validator(field_name)
         if validator:
+            # Add field_name to context so validators can use it in error messages
+            if context is None:
+                context = {}
+            context = {**context, 'field_name': field_name}
             return validator.validate(value, context)
         return value
 

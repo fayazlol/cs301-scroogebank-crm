@@ -40,6 +40,141 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
+  // Frontend validation function
+  const validateForm = (): string | null => {
+    // First Name validation
+    if (!formData.firstName || formData.firstName.trim().length === 0) {
+      return "First name is required"
+    }
+    if (formData.firstName.trim().length < 2) {
+      return "First name should have at least 2 characters"
+    }
+    if (formData.firstName.length > 50) {
+      return "First name should have at most 50 characters"
+    }
+    if (!/^[A-Za-z\s]+$/.test(formData.firstName)) {
+      return "First name must contain only alphabetic characters and spaces"
+    }
+
+    // Last Name validation
+    if (!formData.lastName || formData.lastName.trim().length === 0) {
+      return "Last name is required"
+    }
+    if (formData.lastName.trim().length < 2) {
+      return "Last name should have at least 2 characters"
+    }
+    if (formData.lastName.length > 50) {
+      return "Last name should have at most 50 characters"
+    }
+    if (!/^[A-Za-z\s]+$/.test(formData.lastName)) {
+      return "Last name must contain only alphabetic characters and spaces"
+    }
+
+    // Date of Birth validation
+    if (!formData.dateOfBirth) {
+      return "Date of birth is required"
+    }
+    const birthDate = new Date(formData.dateOfBirth)
+    const today = new Date()
+    if (birthDate >= today) {
+      return "Date of birth must be in the past"
+    }
+    const age = today.getFullYear() - birthDate.getFullYear() - 
+                (today.getMonth() < birthDate.getMonth() || 
+                 (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate()) ? 1 : 0)
+    if (age < 18) {
+      return "Age must be at least 18 years"
+    }
+    if (age > 100) {
+      return "Age must be at most 100 years"
+    }
+
+    // Gender validation
+    if (!formData.gender) {
+      return "Gender is required"
+    }
+
+    // Email validation
+    if (!formData.email || formData.email.trim().length === 0) {
+      return "Email is required"
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email)) {
+      return "Email must be a valid email address"
+    }
+
+    // Area Code validation
+    if (!formData.areaCode || formData.areaCode.length < 2 || formData.areaCode === "+") {
+      return "Area code is required"
+    }
+
+    // Phone Number validation
+    if (!formData.phoneNumber || formData.phoneNumber.length === 0) {
+      return "Phone number is required"
+    }
+    const combinedPhone = `+${formData.areaCode.replace(/^\+/, "")}${formData.phoneNumber}`
+    if (!/^\+\d{10,15}$/.test(combinedPhone)) {
+      return "Phone number must be in format +1234567890 with 10-15 digits after +"
+    }
+
+    // Address validation
+    if (!formData.address || formData.address.trim().length === 0) {
+      return "Address is required"
+    }
+    if (formData.address.trim().length < 5) {
+      return "Address should have at least 5 characters"
+    }
+    if (formData.address.length > 100) {
+      return "Address should have at most 100 characters"
+    }
+
+    // City validation
+    if (!formData.city || formData.city.trim().length === 0) {
+      return "City is required"
+    }
+    if (formData.city.trim().length < 2) {
+      return "City should have at least 2 characters"
+    }
+    if (formData.city.length > 50) {
+      return "City should have at most 50 characters"
+    }
+
+    // State validation
+    if (!formData.state || formData.state.trim().length === 0) {
+      return "State is required"
+    }
+    if (formData.state.trim().length < 2) {
+      return "State should have at least 2 characters"
+    }
+    if (formData.state.length > 50) {
+      return "State should have at most 50 characters"
+    }
+
+    // Country validation
+    if (!formData.country || formData.country.trim().length === 0) {
+      return "Country is required"
+    }
+    if (formData.country.trim().length < 2) {
+      return "Country should have at least 2 characters"
+    }
+    if (formData.country.length > 50) {
+      return "Country should have at most 50 characters"
+    }
+
+    // Postal Code validation
+    if (!formData.postalCode || formData.postalCode.trim().length === 0) {
+      return "Postal code is required"
+    }
+    if (formData.postalCode.length < 4) {
+      return "Postal code should have at least 4 characters"
+    }
+    if (formData.postalCode.length > 10) {
+      return "Postal code should have at most 10 characters"
+    }
+
+    return null // No validation errors
+  }
+
   // Helper function to map frontend data to backend request format
   const mapFrontendClientToBackend = (frontendData: typeof formData) => {
     // Combine area code and phone number in the correct format: +areacode+phonenumber
@@ -69,6 +204,14 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     setLoading(true)
 
     try {
+      // Frontend validation
+      const validationError = validateForm()
+      if (validationError) {
+        setError(validationError)
+        setLoading(false)
+        return
+      }
+
       // Map frontend data to backend format
       const backendData = mapFrontendClientToBackend(formData)
       
@@ -94,7 +237,22 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
       onOpenChange(false)
       if (onSuccess) onSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred while creating the client")
+      let errorMessage = err instanceof Error ? err.message : "An error occurred while creating the client"
+      
+      // Convert backend field names to display-friendly format
+      // e.g., "first_name" -> "First name", "last_name" -> "Last name"
+      errorMessage = errorMessage.replace(/first_name/g, "First name")
+      errorMessage = errorMessage.replace(/last_name/g, "Last name")
+      errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
+      errorMessage = errorMessage.replace(/postal_code/g, "Postal code")
+      errorMessage = errorMessage.replace(/phone/g, "Phone number")
+      errorMessage = errorMessage.replace(/email/g, "Email")
+      errorMessage = errorMessage.replace(/address/g, "Address")
+      errorMessage = errorMessage.replace(/city/g, "City")
+      errorMessage = errorMessage.replace(/state/g, "State")
+      errorMessage = errorMessage.replace(/country/g, "Country")
+      
+      setError(errorMessage)
     } finally {
       setLoading(false)
     }
