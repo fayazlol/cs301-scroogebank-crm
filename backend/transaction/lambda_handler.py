@@ -47,32 +47,47 @@ SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
 def is_eventbridge_scheduled(event: Dict[str, Any]) -> bool:
     """Detect EventBridge / Scheduler scheduled event."""
-    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
-    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
     if not isinstance(event, dict):
         return False
+    
+    # Check for ALB/API Gateway first to avoid false positives
+    if "requestContext" in event or "httpMethod" in event:
+        return False
+    
+    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
     if event.get("detail-type") == "Scheduled Event":
         return True
+    
+    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
     source = event.get("source", "")
     if source in ("aws.scheduler", "aws.events"):
         return True
-    # CloudWatch Events / EventBridge also sometimes have "version" and "region" keys
-    return "detail" in event and ("time" in event or "id" in event)
+    
+    # CloudWatch Events / EventBridge also have "version" and "region" keys
+    # But be more specific to avoid matching other event types
+    if "detail" in event and "version" in event and source.startswith("aws."):
+        return True
+        
+    return False
 
 def is_alb_event(event: Dict[str, Any]) -> bool:
     """Detect ALB (HTTP) invocation payload shape."""
     if not isinstance(event, dict):
         return False
+    
+    # Check for HTTP method first (most reliable)
+    if "httpMethod" in event:
+        return True
+    
     # Classic ALB payloads include "requestContext": {"elb": {...}}
     rc = event.get("requestContext", {})
     if isinstance(rc, dict) and "elb" in rc:
         return True
-    # Lambda as ALB target (HTTP API) may include httpMethod or requestContext.http
-    if "httpMethod" in event:
-        return True
+    
+    # Lambda as ALB target (HTTP API) may include requestContext.http
     if isinstance(rc, dict) and "http" in rc:
         return True
-    # ALB body is usually a string and can include isBase64Encoded boolean
+    
     return False
 
 def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
@@ -105,11 +120,20 @@ def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
     ]
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
-    # 1. Determine the source type using your helper functions
-    if is_eventbridge_scheduled(event):
-        return handle_scheduled_event(event, context)
+    """Main Lambda handler - routes based on invocation source."""
+    logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
+    
+    # Check ALB first (more specific)
     if is_alb_event(event):
+        logger.info("Detected ALB invocation")
         return handle_alb_request(event, context)
+    
+    # Then check EventBridge
+    if is_eventbridge_scheduled(event):
+        logger.info("Detected EventBridge scheduled invocation")
+        return handle_scheduled_event(event, context)
+    
+    logger.warning(f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
     return _alb_response({"message": "unknown invocation source"}, 400)
 
 def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
