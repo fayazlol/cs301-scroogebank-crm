@@ -58,6 +58,7 @@ function EditClientForm() {
         country: "Singapore",
         postalCode: "",
     })
+    const [originalData, setOriginalData] = useState<ClientFormData | null>(null)
 
     const clientId = searchParams.get('id')
 
@@ -78,44 +79,14 @@ function EditClientForm() {
 
         // Helper function to map backend response to frontend interface
         const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
-            // Format date_of_birth for HTML date input (YYYY-MM-DD format)
+            // Backend returns date_of_birth as YYYY-MM-DD string (from Pydantic json_encoders)
+            // HTML date input needs YYYY-MM-DD format, so use it directly
             let formattedDateOfBirth = ""
             if (backendClient.date_of_birth) {
-                try {
-                    // If it's already a string in ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss)
-                    if (typeof backendClient.date_of_birth === "string") {
-                        // Handle ISO string with or without time
-                        if (backendClient.date_of_birth.includes("T")) {
-                            formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
-                        } else if (backendClient.date_of_birth.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                            // Already in YYYY-MM-DD format
-                            formattedDateOfBirth = backendClient.date_of_birth
-                        } else {
-                            // Try parsing as date
-                            const date = new Date(backendClient.date_of_birth)
-                            if (!isNaN(date.getTime())) {
-                                formattedDateOfBirth = date.toISOString().split("T")[0]
-                            }
-                        }
-                    } else if (backendClient.date_of_birth instanceof Date) {
-                        // If it's a Date object, format it
-                        formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
-                    } else {
-                        // Try to parse as date (handles date objects from database)
-                        const date = new Date(backendClient.date_of_birth)
-                        if (!isNaN(date.getTime())) {
-                            formattedDateOfBirth = date.toISOString().split("T")[0]
-                        } else {
-                            // Last resort: try string conversion
-                            const dateStr = String(backendClient.date_of_birth)
-                            if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                                formattedDateOfBirth = dateStr
-                            }
-                        }
-                    }
-                } catch (e) {
-                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
-                }
+                // Backend always returns YYYY-MM-DD format (Pydantic json_encoders)
+                const dateStr = String(backendClient.date_of_birth)
+                // Extract just the date part if it includes time (YYYY-MM-DDTHH:mm:ss)
+                formattedDateOfBirth = dateStr.split("T")[0]
             }
             
             // Parse phone number to extract area code and phone number
@@ -209,6 +180,7 @@ function EditClientForm() {
                 // Map backend response to frontend interface
                 const mappedClient = mapBackendClientToFrontend(response.data)
                 setFormData(mappedClient)
+                setOriginalData(mappedClient) // Store original data for change tracking
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
@@ -272,8 +244,16 @@ function EditClientForm() {
         if (!formData.dateOfBirth) {
             return "Date of birth is required"
         }
-        const birthDate = new Date(formData.dateOfBirth)
+        // Validate date format (should be YYYY-MM-DD from HTML date input)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(formData.dateOfBirth)) {
+            return "Date of birth must be in YYYY-MM-DD format"
+        }
+        const birthDate = new Date(formData.dateOfBirth + "T00:00:00") // Add time to avoid timezone issues
+        if (isNaN(birthDate.getTime())) {
+            return "Invalid date of birth"
+        }
         const today = new Date()
+        today.setHours(0, 0, 0, 0) // Reset time to midnight for accurate comparison
         if (birthDate >= today) {
             return "Date of birth must be in the past"
         }
@@ -377,25 +357,90 @@ function EditClientForm() {
     }
 
     // Helper function to map frontend data to backend request format
-    const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
-        // Combine area code and phone number in the correct format: +XX YYYYYYYY (with space)
-        const areaCode = frontendData.areaCode.replace(/^\+/, "")
-        const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-        const phone = `+${areaCode} ${phoneNumber}` // Format with space
-        
-        return {
-            first_name: frontendData.firstName,
-            last_name: frontendData.lastName,
-            date_of_birth: frontendData.dateOfBirth,
-            gender: frontendData.gender,
-            email: frontendData.email,
-            phone: phone,
-            address: frontendData.address,
-            city: frontendData.city,
-            state: frontendData.state,
-            country: frontendData.country,
-            postal_code: frontendData.postalCode,
+    // Only includes fields that have changed from the original data
+    const mapFrontendClientToBackend = (frontendData: ClientFormData, original: ClientFormData | null) => {
+        if (!original) {
+            // If no original data, send all fields (shouldn't happen, but fallback)
+            const areaCode = frontendData.areaCode.replace(/^\+/, "")
+            const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+            const phone = `+${areaCode} ${phoneNumber}`
+            const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+            
+            return {
+                first_name: frontendData.firstName,
+                last_name: frontendData.lastName,
+                date_of_birth: dateOfBirth,
+                gender: frontendData.gender,
+                email: frontendData.email,
+                phone: phone,
+                address: frontendData.address,
+                city: frontendData.city,
+                state: frontendData.state,
+                country: frontendData.country,
+                postal_code: frontendData.postalCode,
+            }
         }
+        
+        const updateData: Record<string, any> = {}
+        
+        // Compare each field and only include if changed
+        if (frontendData.firstName !== original.firstName) {
+            updateData.first_name = frontendData.firstName
+        }
+        
+        if (frontendData.lastName !== original.lastName) {
+            updateData.last_name = frontendData.lastName
+        }
+        
+        // Compare date_of_birth (normalize both to YYYY-MM-DD for comparison)
+        const currentDate = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+        const originalDate = original.dateOfBirth ? String(original.dateOfBirth).split("T")[0] : ""
+        if (currentDate !== originalDate) {
+            updateData.date_of_birth = currentDate
+        }
+        
+        if (frontendData.gender !== original.gender) {
+            updateData.gender = frontendData.gender
+        }
+        
+        if (frontendData.email !== original.email) {
+            updateData.email = frontendData.email
+        }
+        
+        // Compare phone (combine area code and number for comparison)
+        const currentAreaCode = frontendData.areaCode.replace(/^\+/, "")
+        const currentPhoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+        const currentPhone = `+${currentAreaCode} ${currentPhoneNumber}`
+        
+        const originalAreaCode = original.areaCode.replace(/^\+/, "")
+        const originalPhoneNumber = original.phoneNumber.replace(/\D/g, "")
+        const originalPhone = `+${originalAreaCode} ${originalPhoneNumber}`
+        
+        if (currentPhone !== originalPhone) {
+            updateData.phone = currentPhone
+        }
+        
+        if (frontendData.address !== original.address) {
+            updateData.address = frontendData.address
+        }
+        
+        if (frontendData.city !== original.city) {
+            updateData.city = frontendData.city
+        }
+        
+        if (frontendData.state !== original.state) {
+            updateData.state = frontendData.state
+        }
+        
+        if (frontendData.country !== original.country) {
+            updateData.country = frontendData.country
+        }
+        
+        if (frontendData.postalCode !== original.postalCode) {
+            updateData.postal_code = frontendData.postalCode
+        }
+        
+        return updateData
     }
 
     const onSubmit = async (e: React.FormEvent) => {
@@ -414,8 +459,18 @@ function EditClientForm() {
                 return
             }
 
-            // Map frontend data to backend format
-            const backendData = mapFrontendClientToBackend(formData)
+            // Map frontend data to backend format (only changed fields)
+            const backendData = mapFrontendClientToBackend(formData, originalData)
+            
+            // If no fields changed, show message and return
+            if (Object.keys(backendData).length === 0) {
+                toast({
+                    title: "No changes",
+                    description: "No fields were modified.",
+                })
+                setIsSaving(false)
+                return
+            }
             
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
