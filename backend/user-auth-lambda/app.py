@@ -140,7 +140,7 @@ def logout():
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={quote(AuthConfig.LOGOUT_URI, safe='')}"
+            f"redirect_uri={quote(AuthConfig.LOGOUT_URI, safe='')}"
         )     
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
