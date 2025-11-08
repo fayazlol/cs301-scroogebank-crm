@@ -9,6 +9,7 @@ import logging
 import os
 from typing import Optional
 import requests
+from urllib.parse import quote
 
 
 app = Flask(__name__)
@@ -139,7 +140,7 @@ def logout():
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}"
+            f"redirect_uri={AuthConfig.LOGOUT_URI}"
         )     
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
