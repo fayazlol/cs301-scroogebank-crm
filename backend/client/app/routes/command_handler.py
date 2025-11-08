@@ -160,7 +160,8 @@ class CreateClientCommand(RouteCommand):
             )
             
             client = self.service.create_client(client_data)
-            return client.model_dump(), 201
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 201
             
         except ValidationError as e:
             # Extract meaningful error messages from Pydantic ValidationError
@@ -199,7 +200,8 @@ class GetClientCommand(RouteCommand):
         client = self.service.get_client_by_id(self.client_id)
         if not client:
             return {'error': 'Client not found'}, 404
-        return client.model_dump(), 200
+        # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return client.model_dump(mode='json'), 200
 
 
 class GetAgentClientsCommand(RouteCommand):
@@ -212,7 +214,8 @@ class GetAgentClientsCommand(RouteCommand):
             return {'error': 'User identity is missing'}, 400
         
         clients = self.service.get_clients_by_agent(agent_id)
-        return [c.model_dump() for c in clients], 200
+        # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return [c.model_dump(mode='json') for c in clients], 200
 
 
 class UpdateClientCommand(RouteCommand):
@@ -262,7 +265,8 @@ class UpdateClientCommand(RouteCommand):
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            return client.model_dump(), 200
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return client.model_dump(mode='json'), 200
             
         except ValidationError as e:
             # Extract meaningful error messages from Pydantic ValidationError (same as create)
@@ -318,7 +322,8 @@ class VerifyClientCommand(RouteCommand):
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            return client.model_dump(), 200
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+        return client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
