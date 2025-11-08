@@ -386,7 +386,8 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     ALB -> Lambda HTTP handler.
     - GET /health -> health check
-    - GET /api/transactions -> returns transactions for account IDs in body
+    - GET /api/transactions -> returns all transactions
+    - POST /api/transactions -> returns transactions for account IDs in body
     """
     # Determine method/path
     method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
