@@ -11,6 +11,7 @@ Design Patterns:
 from app.services.client_service import ClientService
 from app.services.logger import ClientLogger, NullClientLogger, get_client_logger
 from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy
+from app.services.email_notifier import EmailNotifier
 
 __all__ = [
     'ClientService',
@@ -18,6 +19,7 @@ __all__ = [
     'NullClientLogger',
     'get_client_logger',
     'VerificationStrategy',
-    'DefaultVerificationStrategy'
+    'DefaultVerificationStrategy',
+    'EmailNotifier'
 ]
 

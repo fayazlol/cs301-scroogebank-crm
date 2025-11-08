@@ -1,13 +1,11 @@
 """
 Verification Strategy Pattern.
 Allows different verification methods to be used interchangeably.
+
+Note: Email notifications are handled separately by EmailNotifier service.
 """
-import os
-import json
-import boto3
 from abc import ABC, abstractmethod
 from typing import Optional, Dict, Any
-from datetime import datetime
 from app.models.client import ClientResponse
 from app.models.enums import VerificationStatus
 
@@ -77,22 +75,18 @@ class VerificationStrategy(ABC):
 
 class DefaultVerificationStrategy(VerificationStrategy):
     """
-    Default verification strategy with SQS email notification.
+    Default verification strategy.
     
-    Sends emails via SQS queue to decouple email sending from business logic.
+    Handles verification logic only. Email notifications are handled separately
+    by EmailNotifier service.
     """
-    
-    def __init__(self):
-        """Initialize SQS client and queue URL from environment"""
-        self.sqs = boto3.client('sqs', region_name=os.getenv('AWS_REGION', 'ap-southeast-1'))
-        self.email_queue_url = os.getenv('EMAIL_QUEUE_URL')
-        self.login_url = os.getenv('LOGIN_URL', 'https://crm.itsag1t3.com')
-        self.project_name = os.getenv('PROJECT_NAME', 'scrooge-crm')
-        self.environment = os.getenv('ENVIRONMENT', 'dev')
     
     def send_verification_request(self, client_id: str, client_email: str, client_name: str) -> bool:
         """
-        Send verification email via SQS queue.
+        Placeholder for verification request logic.
+        
+        Note: Email notifications are handled by EmailNotifier service,
+        not by the verification strategy.
         
         Args:
             client_id: Client identifier
@@ -100,37 +94,11 @@ class DefaultVerificationStrategy(VerificationStrategy):
             client_name: Client full name
             
         Returns:
-            bool: True if email queued successfully
+            bool: True if request processed successfully
         """
-        if not self.email_queue_url:
-            print(f"[WARNING] EMAIL_QUEUE_URL not set, skipping email")
-            return False
-        
-        try:
-            template_name = f"{self.project_name}-client-verified-{self.environment}"
-            message = {
-                'to': client_email,
-                'template': template_name,
-                'templateData': {
-                    'clientName': client_name,
-                    'accountNumber': client_id,
-                    'verifiedDate': datetime.now().strftime('%Y-%m-%d'),
-                    'loginUrl': self.login_url,
-                    'year': str(datetime.now().year)
-                }
-            }
-            
-            response = self.sqs.send_message(
-                QueueUrl=self.email_queue_url,
-                MessageBody=json.dumps(message)
-            )
-            
-            print(f"[INFO] Verification email queued for client {client_id}, MessageId: {response['MessageId']}")
-            return True
-            
-        except Exception as e:
-            print(f"[ERROR] Failed to queue verification email for client {client_id}: {str(e)}")
-            return False
+        # Email sending is handled by EmailNotifier service
+        # This method is kept for interface compatibility
+        return True
     
     def process_documents(
         self, 

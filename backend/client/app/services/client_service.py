@@ -23,7 +23,8 @@ from app.models.client import ClientCreate, ClientUpdate, ClientResponse
 from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 from app.services.logger import ClientLogger, get_client_logger
-from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy, EmailNotificationMixin
+from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy
+from app.services.email_notifier import EmailNotifier
 
 
 class ClientService:
@@ -35,7 +36,7 @@ class ClientService:
     - Delegates data access to repository
     - Delegates logging to logger
     - Delegates verification to strategy
-    - Delegates email notifications to mixin
+    - Delegates email notifications to email notifier service
     """
     
     def __init__(
@@ -43,13 +44,14 @@ class ClientService:
         session: Session,
         repository: Optional[BaseClientRepository] = None,
         logger: Optional[ClientLogger] = None,
-        verification_strategy: Optional[VerificationStrategy] = None
+        verification_strategy: Optional[VerificationStrategy] = None,
+        email_notifier: Optional[EmailNotifier] = None
     ):
         """
         Initialize client service with dependencies.
         
         Follows Dependency Inversion Principle:
-        - Accepts abstractions (BaseClientRepository, ClientLogger, VerificationStrategy)
+        - Accepts abstractions (BaseClientRepository, ClientLogger, VerificationStrategy, EmailNotifier)
         - Concrete implementations injected via dependency injection
         
         Args:
@@ -57,15 +59,14 @@ class ClientService:
             repository: Client repository (defaults to ClientRepository)
             logger: Logger instance (defaults to placeholder logger)
             verification_strategy: Verification strategy (defaults to default strategy)
+            email_notifier: Email notifier instance (defaults to new EmailNotifier)
         """
         # Dependency Injection with defaults
         self.repository = repository or ClientRepository(session)
         self.logger = logger or get_client_logger()
         self.verification_strategy = verification_strategy or DefaultVerificationStrategy()
+        self.email_notifier = email_notifier or EmailNotifier()
         self.session = session
-        
-        # Email notification mixin
-        self.email_notifier = EmailNotificationMixin()
     
     def create_client(self, client_data: ClientCreate) -> ClientResponse:
         """
@@ -274,10 +275,10 @@ class ClientService:
             status
         )
         
-        # Log action
+        # Send verification email notification
         if updated_client:
             client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
-            self.verification_strategy.send_verification_request(
+            self.email_notifier.send_verification_email(
                 client_id=updated_client.client_id,
                 client_email=updated_client.email,
                 client_name=client_full_name
