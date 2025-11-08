@@ -42,11 +42,25 @@ class EmailNotifier:
             environment: Environment name for template naming (from env if not provided)
             aws_region: AWS region for SQS client (from env if not provided)
         """
-        self.sqs = sqs_client or boto3.client('sqs', region_name=aws_region or os.getenv('AWS_REGION', 'ap-southeast-1'))
-        self.email_queue_url = email_queue_url or os.getenv('EMAIL_QUEUE_URL')
+        logger.info("=== EMAIL_NOTIFIER: Initializing EmailNotifier ===")
+        aws_region_value = aws_region or os.getenv('AWS_REGION', 'ap-southeast-1')
+        logger.info(f"=== EMAIL_NOTIFIER: AWS_REGION = {aws_region_value} ===")
+        
+        self.sqs = sqs_client or boto3.client('sqs', region_name=aws_region_value)
+        logger.info(f"=== EMAIL_NOTIFIER: SQS client created: {self.sqs} ===")
+        
+        env_email_queue_url = os.getenv('EMAIL_QUEUE_URL')
+        logger.info(f"=== EMAIL_NOTIFIER: os.getenv('EMAIL_QUEUE_URL') = {env_email_queue_url} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: email_queue_url parameter = {email_queue_url} ===")
+        
+        self.email_queue_url = email_queue_url or env_email_queue_url
+        logger.info(f"=== EMAIL_NOTIFIER: Final email_queue_url = {self.email_queue_url} ===")
+        
         self.login_url = login_url or os.getenv('LOGIN_URL', 'https://crm.itsag1t3.com')
         self.project_name = project_name or os.getenv('PROJECT_NAME', 'scrooge-crm')
         self.environment = environment or os.getenv('ENVIRONMENT', 'dev')
+        
+        logger.info(f"=== EMAIL_NOTIFIER: Configuration - login_url={self.login_url}, project_name={self.project_name}, environment={self.environment} ===")
     
     def send_welcome_email(self, client_id: str, client_email: str, client_name: str) -> bool:
         """
@@ -60,12 +74,20 @@ class EmailNotifier:
         Returns:
             bool: True if email queued successfully
         """
+        logger.info(f"=== EMAIL_NOTIFIER: send_welcome_email called for client {client_id} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL = {self.email_queue_url} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: SQS client = {self.sqs} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: project_name = {self.project_name}, environment = {self.environment} ===")
+        
         if not self.email_queue_url:
-            logger.warning("EMAIL_QUEUE_URL not set, skipping welcome email")
+            logger.warning("=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL is None or empty, skipping welcome email ===")
+            logger.warning(f"=== EMAIL_NOTIFIER: Checked os.getenv('EMAIL_QUEUE_URL') = {os.getenv('EMAIL_QUEUE_URL')} ===")
             return False
         
         try:
             template_name = f"{self.project_name}-client-welcome-{self.environment}"
+            logger.info(f"=== EMAIL_NOTIFIER: Template name: {template_name} ===")
             message = {
                 'to': client_email,
                 'template': template_name,
@@ -75,17 +97,21 @@ class EmailNotifier:
                     'year': str(datetime.now().year)
                 }
             }
+            logger.info(f"=== EMAIL_NOTIFIER: Message payload: {json.dumps(message, indent=2)} ===")
+            logger.info(f"=== EMAIL_NOTIFIER: About to call sqs.send_message with QueueUrl={self.email_queue_url} ===")
             
             response = self.sqs.send_message(
                 QueueUrl=self.email_queue_url,
                 MessageBody=json.dumps(message)
             )
             
-            logger.info(f"Welcome email queued for client {client_id}, MessageId: {response['MessageId']}")
+            logger.info(f"=== EMAIL_NOTIFIER: SQS send_message response: {response} ===")
+            logger.info(f"=== EMAIL_NOTIFIER: Welcome email queued successfully! Client: {client_id}, MessageId: {response.get('MessageId', 'N/A')} ===")
             return True
             
         except Exception as e:
-            logger.error(f"Failed to queue welcome email for client {client_id}: {str(e)}", exc_info=True)
+            logger.error(f"=== EMAIL_NOTIFIER: Exception during SQS send_message: {type(e).__name__}: {str(e)} ===", exc_info=True)
+            logger.error(f"=== EMAIL_NOTIFIER: Exception details - QueueUrl={self.email_queue_url}, Message={json.dumps(message) if 'message' in locals() else 'N/A'} ===")
             return False
     
     def send_update_email(self, client_id: str, client_email: str, client_name: str, agent_id: str) -> bool:

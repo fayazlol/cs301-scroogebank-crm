@@ -55,13 +55,16 @@ class RouteCommand(ABC):
             result = self._execute_business_logic()
             self.session.commit()
             # Send emails after successful commit (best effort - don't fail request if email fails)
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.info("=== COMMAND_HANDLER: Database commit successful, attempting to send emails ===")
             try:
+                logger.info("=== COMMAND_HANDLER: Calling _send_emails_after_commit ===")
                 self._send_emails_after_commit(result)
+                logger.info("=== COMMAND_HANDLER: _send_emails_after_commit completed ===")
             except Exception as email_error:
                 # Log email failure but don't fail the request since DB transaction already committed
-                import logging
-                logger = logging.getLogger(__name__)
-                logger.error(f"Failed to send email after commit: {str(email_error)}", exc_info=True)
+                logger.error(f"=== COMMAND_HANDLER: Failed to send email after commit: {str(email_error)} ===", exc_info=True)
             return result
         except Exception as e:
             self.session.rollback()
@@ -214,15 +217,31 @@ class CreateClientCommand(RouteCommand):
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send welcome email after successful commit"""
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info("=== CREATE_CLIENT_EMAIL: Starting email send after commit ===")
+        logger.info(f"=== CREATE_CLIENT_EMAIL: self.created_client = {self.created_client} ===")
+        
         if self.created_client:
-            from app.services.email_notifier import EmailNotifier
-            email_notifier = EmailNotifier()
-            client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
-            email_notifier.send_welcome_email(
-                client_id=self.created_client.client_id,
-                client_email=self.created_client.email,
-                client_name=client_full_name
-            )
+            logger.info(f"=== CREATE_CLIENT_EMAIL: Client exists - ID: {self.created_client.client_id}, Email: {self.created_client.email} ===")
+            try:
+                from app.services.email_notifier import EmailNotifier
+                logger.info("=== CREATE_CLIENT_EMAIL: Importing EmailNotifier ===")
+                email_notifier = EmailNotifier()
+                logger.info(f"=== CREATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
+                client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
+                logger.info(f"=== CREATE_CLIENT_EMAIL: Attempting to send welcome email to {self.created_client.email}, Name: {client_full_name} ===")
+                success = email_notifier.send_welcome_email(
+                    client_id=self.created_client.client_id,
+                    client_email=self.created_client.email,
+                    client_name=client_full_name
+                )
+                logger.info(f"=== CREATE_CLIENT_EMAIL: Welcome email send result: {success} ===")
+            except Exception as e:
+                logger.error(f"=== CREATE_CLIENT_EMAIL: Exception during email send: {str(e)} ===", exc_info=True)
+                raise
+        else:
+            logger.warning("=== CREATE_CLIENT_EMAIL: No client created (self.created_client is None), skipping email ===")
 
 
 class GetClientCommand(RouteCommand):
