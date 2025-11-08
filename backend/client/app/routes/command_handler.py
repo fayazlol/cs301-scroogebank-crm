@@ -353,16 +353,32 @@ class UpdateClientCommand(RouteCommand):
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send update email after successful commit"""
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info("=== UPDATE_CLIENT_EMAIL: Starting email send after commit ===")
+        logger.info(f"=== UPDATE_CLIENT_EMAIL: self.updated_client = {self.updated_client} ===")
+        
         if self.updated_client:
-            from app.services.email_notifier import EmailNotifier
-            email_notifier = EmailNotifier()
-            client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
-            email_notifier.send_update_email(
-                client_id=self.updated_client.client_id,
-                client_email=self.updated_client.email,
-                client_name=client_full_name,
-                agent_id=self.updated_client.agent_id
-            )
+            logger.info(f"=== UPDATE_CLIENT_EMAIL: Client exists - ID: {self.updated_client.client_id}, Email: {self.updated_client.email} ===")
+            try:
+                from app.services.email_notifier import EmailNotifier
+                logger.info("=== UPDATE_CLIENT_EMAIL: Importing EmailNotifier ===")
+                email_notifier = EmailNotifier()
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
+                client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Attempting to send update email to {self.updated_client.email}, Name: {client_full_name} ===")
+                success = email_notifier.send_update_email(
+                    client_id=self.updated_client.client_id,
+                    client_email=self.updated_client.email,
+                    client_name=client_full_name,
+                    agent_id=self.updated_client.agent_id
+                )
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Update email send result: {success} ===")
+            except Exception as e:
+                logger.error(f"=== UPDATE_CLIENT_EMAIL: Exception during email send: {str(e)} ===", exc_info=True)
+                raise
+        else:
+            logger.warning("=== UPDATE_CLIENT_EMAIL: No client updated (self.updated_client is None), skipping email ===")
 
 
 class VerifyClientCommand(RouteCommand):

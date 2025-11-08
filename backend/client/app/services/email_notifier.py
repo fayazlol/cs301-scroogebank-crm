@@ -127,12 +127,18 @@ class EmailNotifier:
         Returns:
             bool: True if email queued successfully
         """
+        logger.info(f"=== EMAIL_NOTIFIER: send_update_email called for client {client_id} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_id={agent_id} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL = {self.email_queue_url} ===")
+        
         if not self.email_queue_url:
-            logger.warning("EMAIL_QUEUE_URL not set, skipping update email")
+            logger.warning("=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL is None or empty, skipping update email ===")
+            logger.warning(f"=== EMAIL_NOTIFIER: Checked os.getenv('EMAIL_QUEUE_URL') = {os.getenv('EMAIL_QUEUE_URL')} ===")
             return False
         
         try:
             template_name = f"{self.project_name}-client-updated-{self.environment}"
+            logger.info(f"=== EMAIL_NOTIFIER: Template name: {template_name} ===")
             message = {
                 'to': client_email,
                 'template': template_name,
@@ -144,17 +150,21 @@ class EmailNotifier:
                     'year': str(datetime.now().year)
                 }
             }
+            logger.info(f"=== EMAIL_NOTIFIER: Message payload: {json.dumps(message, indent=2)} ===")
+            logger.info(f"=== EMAIL_NOTIFIER: About to call sqs.send_message with QueueUrl={self.email_queue_url} ===")
             
             response = self.sqs.send_message(
                 QueueUrl=self.email_queue_url,
                 MessageBody=json.dumps(message)
             )
             
-            logger.info(f"Update notification email queued for client {client_id}, MessageId: {response['MessageId']}")
+            logger.info(f"=== EMAIL_NOTIFIER: SQS send_message response: {response} ===")
+            logger.info(f"=== EMAIL_NOTIFIER: Update email queued successfully! Client: {client_id}, MessageId: {response.get('MessageId', 'N/A')} ===")
             return True
             
         except Exception as e:
-            logger.error(f"Failed to queue update email for client {client_id}: {str(e)}", exc_info=True)
+            logger.error(f"=== EMAIL_NOTIFIER: Exception during SQS send_message: {type(e).__name__}: {str(e)} ===", exc_info=True)
+            logger.error(f"=== EMAIL_NOTIFIER: Exception details - QueueUrl={self.email_queue_url}, Message={json.dumps(message) if 'message' in locals() else 'N/A'} ===")
             return False
     
     def send_deletion_email(self, client_id: str, client_email: str, client_name: str) -> bool:
