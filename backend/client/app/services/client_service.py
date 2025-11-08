@@ -3,17 +3,14 @@ Client Service Layer with Design Patterns and SOLID Principles.
 
 Design Patterns Used:
 - Dependency Inversion: Depends on repository abstraction
-- Strategy Pattern: Verification strategies are interchangeable
-- Template Method Pattern: Verification workflow has fixed steps
 - Null Object Pattern: Placeholder logger satisfies interface
 - Factory Pattern: Logger factory function
 
 SOLID Principles:
 - Single Responsibility: Service handles business logic only
-- Open/Closed: New verification strategies can be added without modification
 - Liskov Substitution: Repository implementations are substitutable
 - Interface Segregation: Logger interface is minimal and focused
-- Dependency Inversion: Depends on abstractions (repository, logger, strategy)
+- Dependency Inversion: Depends on abstractions (repository, logger, email_notifier)
 """
 from typing import List, Optional
 from sqlalchemy.orm import Session
@@ -23,7 +20,6 @@ from app.models.client import ClientCreate, ClientUpdate, ClientResponse
 from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 from app.services.logger import ClientLogger, get_client_logger
-from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy
 from app.services.email_notifier import EmailNotifier
 
 
@@ -35,7 +31,6 @@ class ClientService:
     - Coordinates business operations
     - Delegates data access to repository
     - Delegates logging to logger
-    - Delegates verification to strategy
     - Delegates email notifications to email notifier service
     """
     
@@ -44,27 +39,24 @@ class ClientService:
         session: Session,
         repository: Optional[BaseClientRepository] = None,
         logger: Optional[ClientLogger] = None,
-        verification_strategy: Optional[VerificationStrategy] = None,
         email_notifier: Optional[EmailNotifier] = None
     ):
         """
         Initialize client service with dependencies.
         
         Follows Dependency Inversion Principle:
-        - Accepts abstractions (BaseClientRepository, ClientLogger, VerificationStrategy, EmailNotifier)
+        - Accepts abstractions (BaseClientRepository, ClientLogger, EmailNotifier)
         - Concrete implementations injected via dependency injection
         
         Args:
             session: SQLAlchemy database session
             repository: Client repository (defaults to ClientRepository)
             logger: Logger instance (defaults to placeholder logger)
-            verification_strategy: Verification strategy (defaults to default strategy)
             email_notifier: Email notifier instance (defaults to new EmailNotifier)
         """
         # Dependency Injection with defaults
         self.repository = repository or ClientRepository(session)
         self.logger = logger or get_client_logger()
-        self.verification_strategy = verification_strategy or DefaultVerificationStrategy()
         self.email_notifier = email_notifier or EmailNotifier()
         self.session = session
     
