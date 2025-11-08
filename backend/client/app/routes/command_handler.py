@@ -225,9 +225,27 @@ class UpdateClientCommand(RouteCommand):
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
         from pydantic import ValidationError
+        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
+            
+            # Parse date_of_birth if it's a string (same as create)
+            if 'date_of_birth' in payload and isinstance(payload.get('date_of_birth'), str):
+                date_of_birth = payload.get('date_of_birth')
+                # Try multiple date formats
+                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
+                parsed_date = None
+                for fmt in date_formats:
+                    try:
+                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
+                        break
+                    except ValueError:
+                        continue
+                if parsed_date is None:
+                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
+                payload['date_of_birth'] = parsed_date
+            
             update_data = ClientUpdate(**payload)
             client = self.service.update_client(self.client_id, update_data)
             
@@ -236,7 +254,29 @@ class UpdateClientCommand(RouteCommand):
             return client.model_dump(), 200
             
         except ValidationError as e:
-            return {'error': 'Validation error', 'details': e.errors()}, 400
+            # Extract meaningful error messages from Pydantic ValidationError (same as create)
+            # Pydantic wraps custom exceptions, so we need to extract the message from error details
+            error_messages = []
+            
+            for error in e.errors():
+                # Pydantic stores custom exception messages in the 'msg' field
+                # The message format is usually the exception message itself
+                if 'msg' in error:
+                    msg = error['msg']
+                    # Check if this looks like one of our custom error messages
+                    # Custom exceptions have descriptive messages like:
+                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
+                    error_messages.append(msg)
+                elif 'type' in error:
+                    # Fallback to error type if message not available
+                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
+                else:
+                    error_messages.append(str(error))
+            
+            # Return the first error message (most relevant)
+            # This will be the actual validation error message from our custom exceptions
+            error_message = error_messages[0] if error_messages else 'Validation error'
+            return {'error': error_message}, 400
 
 
 class VerifyClientCommand(RouteCommand):
