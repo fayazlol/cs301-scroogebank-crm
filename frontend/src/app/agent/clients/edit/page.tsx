@@ -102,25 +102,56 @@ function EditClientForm() {
             }
             
             // Parse phone number to extract area code and phone number
-            let areaCode = "+65"
-            let phoneNumber = ""
-            if (backendClient.phone) {
-                const phone = backendClient.phone
-                if (phone.startsWith("+")) {
-                    // Extract area code (assume 1-3 digits after +)
-                    const match = phone.match(/^\+(\d{1,3})(\d+)$/)
-                    if (match) {
-                        areaCode = `+${match[1]}`
-                        phoneNumber = match[2]
-                    } else {
-                        // Fallback: if format doesn't match, use default
-                        areaCode = "+65"
-                        phoneNumber = phone.replace(/^\+/, "").replace(/\D/g, "")
-                    }
-                } else {
-                    phoneNumber = phone.replace(/\D/g, "")
+            // Phone numbers are stored in format: +XX YYYYYYYY (with space)
+            const parsePhoneNumber = (phone: string): { areaCode: string; phoneNumber: string } => {
+                if (!phone) {
+                    return { areaCode: "+65", phoneNumber: "" }
                 }
+
+                // Phone is stored as "+XX YYYYYYYY" with space
+                if (phone.includes(" ")) {
+                    const parts = phone.split(" ", 2)
+                    if (parts.length === 2) {
+                        const areaCode = parts[0].trim() // Should be "+XX"
+                        const phoneNumber = parts[1].trim().replace(/\D/g, "") // Remove any non-digits
+                        return { areaCode, phoneNumber }
+                    }
+                }
+                
+                // Fallback: if no space, try to parse (for backward compatibility with old data)
+                // This handles old data that might not have spaces
+                if (phone.startsWith("+")) {
+                    const digits = phone.substring(1).replace(/\D/g, "")
+                    // Try common patterns
+                    if (digits.length >= 10) {
+                        // Try 2-digit area code (most common for Singapore)
+                        if (digits.length >= 10 && digits.length <= 11) {
+                            return { areaCode: `+${digits.substring(0, 2)}`, phoneNumber: digits.substring(2) }
+                        }
+                        // Try 3-digit area code
+                        if (digits.length >= 10) {
+                            const area3 = digits.substring(0, 3)
+                            const number3 = digits.substring(3)
+                            if (number3.length >= 7 && number3.length <= 12) {
+                                return { areaCode: `+${area3}`, phoneNumber: number3 }
+                            }
+                        }
+                        // Try 1-digit area code
+                        if (digits.length >= 8) {
+                            const area1 = digits.substring(0, 1)
+                            const number1 = digits.substring(1)
+                            if (number1.length >= 7 && number1.length <= 14) {
+                                return { areaCode: `+${area1}`, phoneNumber: number1 }
+                            }
+                        }
+                    }
+                }
+                
+                // Last resort: return default
+                return { areaCode: "+65", phoneNumber: phone.replace(/\D/g, "") }
             }
+            
+            const { areaCode, phoneNumber } = parsePhoneNumber(backendClient.phone || "")
             
             return {
                 id: backendClient.client_id,
@@ -262,7 +293,10 @@ function EditClientForm() {
         if (!formData.phoneNumber || formData.phoneNumber.length === 0) {
             return "Phone number is required"
         }
-        const combinedPhone = `+${formData.areaCode.replace(/^\+/, "")}${formData.phoneNumber}`
+        // Validate phone number format (ignore spaces during validation)
+        const areaCodeDigits = formData.areaCode.replace(/^\+/, "").replace(/\D/g, "")
+        const phoneNumberDigits = formData.phoneNumber.replace(/\D/g, "")
+        const combinedPhone = `+${areaCodeDigits}${phoneNumberDigits}`
         if (!/^\+\d{10,15}$/.test(combinedPhone)) {
             return "Phone number must be in format +1234567890 with 10-15 digits after +"
         }
@@ -327,10 +361,10 @@ function EditClientForm() {
 
     // Helper function to map frontend data to backend request format
     const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
-        // Combine area code and phone number in the correct format
+        // Combine area code and phone number in the correct format: +XX YYYYYYYY (with space)
         const areaCode = frontendData.areaCode.replace(/^\+/, "")
         const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-        const phone = `+${areaCode}${phoneNumber}`
+        const phone = `+${areaCode} ${phoneNumber}` // Format with space
         
         return {
             first_name: frontendData.firstName,
@@ -574,7 +608,7 @@ function EditClientForm() {
                                                 </div>
                                             </div>
                                             <p className="text-xs text-muted-foreground mt-1">
-                                                Format: +{formData.areaCode.replace(/^\+/, "")}{formData.phoneNumber || "XXXXXXXX"}
+                                                Format: +{formData.areaCode.replace(/^\+/, "")} {formData.phoneNumber || "XXXXXXXX"}
                                             </p>
                                         </div>
                                     </div>
