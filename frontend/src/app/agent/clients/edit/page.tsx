@@ -81,23 +81,40 @@ function EditClientForm() {
             // Format date_of_birth for HTML date input (YYYY-MM-DD format)
             let formattedDateOfBirth = ""
             if (backendClient.date_of_birth) {
-                // If it's already a string in ISO format, use it directly
-                if (typeof backendClient.date_of_birth === "string") {
-                    // Extract just the date part (YYYY-MM-DD) if it includes time
-                    formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
-                } else if (backendClient.date_of_birth instanceof Date) {
-                    // If it's a Date object, format it
-                    formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
-                } else {
-                    // Try to parse and format
-                    try {
+                try {
+                    // If it's already a string in ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss)
+                    if (typeof backendClient.date_of_birth === "string") {
+                        // Handle ISO string with or without time
+                        if (backendClient.date_of_birth.includes("T")) {
+                            formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
+                        } else if (backendClient.date_of_birth.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                            // Already in YYYY-MM-DD format
+                            formattedDateOfBirth = backendClient.date_of_birth
+                        } else {
+                            // Try parsing as date
+                            const date = new Date(backendClient.date_of_birth)
+                            if (!isNaN(date.getTime())) {
+                                formattedDateOfBirth = date.toISOString().split("T")[0]
+                            }
+                        }
+                    } else if (backendClient.date_of_birth instanceof Date) {
+                        // If it's a Date object, format it
+                        formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
+                    } else {
+                        // Try to parse as date (handles date objects from database)
                         const date = new Date(backendClient.date_of_birth)
                         if (!isNaN(date.getTime())) {
                             formattedDateOfBirth = date.toISOString().split("T")[0]
+                        } else {
+                            // Last resort: try string conversion
+                            const dateStr = String(backendClient.date_of_birth)
+                            if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                                formattedDateOfBirth = dateStr
+                            }
                         }
-                    } catch (e) {
-                        console.error("Error parsing date_of_birth:", e)
                     }
+                } catch (e) {
+                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
                 }
             }
             
@@ -403,12 +420,32 @@ function EditClientForm() {
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
             if (response.error) {
-                if (response.error.includes('403') || response.error.includes('unauthorized')) {
-                    throw new Error("You are not authorized to edit this client")
-                } else if (response.error.includes('404') || response.error.includes('not found')) {
-                    throw new Error("Client not found")
+                // Extract error message from response (same pattern as create page)
+                let errorMessage = response.error
+                
+                // Handle specific error cases
+                if (errorMessage.includes('403') || errorMessage.includes('unauthorized')) {
+                    errorMessage = "You are not authorized to edit this client"
+                } else if (errorMessage.includes('404') || errorMessage.includes('not found')) {
+                    errorMessage = "Client not found"
                 }
-                throw new Error(response.error)
+                
+                // Convert backend field names to display-friendly format (same as create page)
+                // e.g., "first_name" -> "First name", "last_name" -> "Last name"
+                errorMessage = errorMessage.replace(/first_name/g, "First name")
+                errorMessage = errorMessage.replace(/last_name/g, "Last name")
+                errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
+                errorMessage = errorMessage.replace(/postal_code/g, "Postal code")
+                errorMessage = errorMessage.replace(/phone/g, "Phone number")
+                errorMessage = errorMessage.replace(/email/g, "Email")
+                errorMessage = errorMessage.replace(/address/g, "Address")
+                errorMessage = errorMessage.replace(/city/g, "City")
+                errorMessage = errorMessage.replace(/state/g, "State")
+                errorMessage = errorMessage.replace(/country/g, "Country")
+                
+                setError(errorMessage)
+                setIsSaving(false)
+                return
             }
 
             toast({
@@ -418,17 +455,10 @@ function EditClientForm() {
 
             router.push(`/agent/clients`)
         } catch (error: any) {
-            let errorMessage = "Failed to update client profile. Please try again."
-
-            if (error?.message?.includes("not found")) {
-                errorMessage = "Client not found."
-            } else if (error?.message?.includes("unauthorized") || error?.message?.includes("authorized")) {
-                errorMessage = "You are not authorized to edit this client."
-            } else if (error?.message) {
-                errorMessage = error.message
-            }
-
-            // Convert backend field names to display-friendly format
+            // Handle unexpected errors (network errors, etc.)
+            let errorMessage = error instanceof Error ? error.message : "An error occurred while updating the client"
+            
+            // Convert backend field names to display-friendly format (same as create page)
             errorMessage = errorMessage.replace(/first_name/g, "First name")
             errorMessage = errorMessage.replace(/last_name/g, "Last name")
             errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
@@ -439,7 +469,7 @@ function EditClientForm() {
             errorMessage = errorMessage.replace(/city/g, "City")
             errorMessage = errorMessage.replace(/state/g, "State")
             errorMessage = errorMessage.replace(/country/g, "Country")
-
+            
             setError(errorMessage)
         } finally {
             setIsSaving(false)
@@ -532,7 +562,7 @@ function EditClientForm() {
                                             <Input 
                                                 id="dateOfBirth" 
                                                 type="date" 
-                                                value={formData.dateOfBirth}
+                                                value={formData.dateOfBirth || ""}
                                                 onChange={(e) => handleChange("dateOfBirth", e.target.value)}
                                             />
                                         </div>
