@@ -12,7 +12,7 @@ SOLID Principles:
 - Interface Segregation: Logger interface is minimal and focused
 - Dependency Inversion: Depends on abstractions (repository, logger, email_notifier)
 """
-from typing import List, Optional
+from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 from app.repositories.base_client_repository import BaseClientRepository
 from app.repositories.client_repository import ClientRepository
@@ -85,14 +85,6 @@ class ClientService:
         # Create client via repository
         client = self.repository.create(client_data)
         
-        # Send welcome email
-        client_full_name = f"{client.first_name} {client.last_name}"
-        self.email_notifier.send_welcome_email(
-            client_id=client.client_id,
-            client_email=client.email,
-            client_name=client_full_name
-        )
-        
         # Log action (Null Object Pattern - logger is no-op if not implemented)
         self.logger.log_client_action(
             action="CREATE_CLIENT",
@@ -101,8 +93,7 @@ class ClientService:
             details={
                 "first_name": client.first_name,
                 "last_name": client.last_name,
-                "email": client.email,
-                "welcome_email_sent": True
+                "email": client.email
             }
         )
         
@@ -205,23 +196,13 @@ class ClientService:
         updated_client = self.repository.update(client_id, client_data)
         
         if updated_client:
-            # Send update notification email
-            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
-            self.email_notifier.send_update_email(
-                client_id=updated_client.client_id,
-                client_email=updated_client.email,
-                client_name=client_full_name,
-                agent_id=updated_client.agent_id
-            )
-            
             # Log action
             self.logger.log_client_action(
                 action="UPDATE_CLIENT",
                 client_id=client_id,
                 agent_id=updated_client.agent_id,
                 details={
-                    "updated_fields": client_data.dict(exclude_unset=True),
-                    "update_email_sent": True
+                    "updated_fields": client_data.dict(exclude_unset=True)
                 }
             )
         
@@ -267,16 +248,8 @@ class ClientService:
             status
         )
         
-        # Send verification email notification
         if updated_client:
-            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
-            self.email_notifier.send_verification_email(
-                client_id=updated_client.client_id,
-                client_email=updated_client.email,
-                client_name=client_full_name
-            )
-            
-            # Step f: Log action
+            # Log action
             self.logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
                 client_id=client_id,
@@ -288,7 +261,7 @@ class ClientService:
         
         return updated_client
     
-    def delete_client(self, client_id: str) -> bool:
+    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
         """
         Delete client profile (soft delete).
         
@@ -296,43 +269,40 @@ class ClientService:
         a. System receives request to delete client profile
         b. System verifies the request
         c. System deletes client profile from database (soft delete)
-        d. Deletion notification email sent to client
-        e. Log entry created
+        d. Log entry created
         
         Args:
             client_id: Unique client identifier
             
         Returns:
-            bool: True if deletion successful, False if client not found
+            Dict with client info for email notification if deletion successful, None if client not found
         """
         # Verify client exists and get their info before deletion
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
-            return False
+            return None
         
-        # Store client info for email notification
-        client_full_name = f"{existing_client.first_name} {existing_client.last_name}"
-        client_email = existing_client.email
-        agent_id = existing_client.agent_id
+        # Store client info for email notification (before deletion)
+        client_info = {
+            "client_id": client_id,
+            "client_email": existing_client.email,
+            "client_name": f"{existing_client.first_name} {existing_client.last_name}",
+            "agent_id": existing_client.agent_id
+        }
         
         # Delete client via repository (soft delete)
         success = self.repository.delete(client_id)
         
         if success:
-            # Send deletion notification email
-            self.email_notifier.send_deletion_email(
-                client_id=client_id,
-                client_email=client_email,
-                client_name=client_full_name
-            )
-            
             # Log action
             self.logger.log_client_action(
                 action="DELETE_CLIENT",
                 client_id=client_id,
-                agent_id=agent_id,
-                details={"deletion_email_sent": True}
+                agent_id=client_info["agent_id"],
+                details={}
             )
+            # Return client info for email notification
+            return client_info
         
-        return success
+        return None
     
