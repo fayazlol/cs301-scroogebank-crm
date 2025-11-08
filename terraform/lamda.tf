@@ -148,7 +148,7 @@ module "log_lambda" {
   project_name             = var.project_name
   environment              = var.environment
   lambda_name              = "log-processor"
-  lambda_handler           = "handler.lambda_handler"
+  lambda_handler           = "lambda_handler.lambda_handler"
   
   # Networking
   vpc_id                   = module.network.vpc_id
