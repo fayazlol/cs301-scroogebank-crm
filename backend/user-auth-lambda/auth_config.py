@@ -21,8 +21,9 @@ class AuthConfig:
     
     # Redirect URLs 
     REDIRECT_URI = os.getenv('OAUTH_REDIRECT_URI', 'https://crm.itsag1t3.com/authorize')
+    # After logout, redirect to Cognito login page directly to ensure fresh authentication
+    # This ensures ALB creates new session cookies for each login
     LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI','https://crm.itsag1t3.com/login')  
-
     
     # Cognito Domain
     COGNITO_DOMAIN = COGNITO_BASE_URL

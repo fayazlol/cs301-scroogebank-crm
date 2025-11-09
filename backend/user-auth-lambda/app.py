@@ -153,9 +153,10 @@ def logout():
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={quote(hosted_login_url, safe='')}"
-        )
-
+            f"logout_uri={AuthConfig.LOGOUT_URI}&"
+            f"redirect_uri={AuthConfig.LOGOUT_URI}"
+        )     
+        # Create redirect response
         response = redirect(cognito_logout_url)
         clear_auth_cookies(response)
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
