@@ -151,11 +151,7 @@ def logout():
         session.clear()      
         logger.info("User logged out successfully") 
         # Build the Cognito logout URL
-        cognito_logout_url = (
-            f"{AuthConfig.COGNITO_BASE_URL}/logout?"
-            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}"
-        )     
+        cognito_logout_url = AuthConfig.LOGOUT_URI
         # Create redirect response
         response = redirect(cognito_logout_url)
         
