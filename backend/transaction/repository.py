@@ -12,7 +12,6 @@ from botocore.exceptions import ClientError
 
 from models import Transaction
 from exceptions import DatabaseError
-from failure_tracker import failure_tracker
 
 logger = logging.getLogger(__name__)
 
@@ -312,20 +311,8 @@ class TransactionRepository:
             error_msg = f"Failed to save transaction {transaction.id}: {str(e)}"
             logger.error(f"❌ {error_msg}", exc_info=True)
             
-            failure_tracker.track_failure(
-                failure_key=f"db_save_{transaction.id}",
-                failure_type="database_save",
-                error_message=error_msg,
-                context={
-                    "transaction_id": transaction.id,
-                    "account_id": transaction.account_id,
-                    "account_id": transaction.account_id,
-                    "database_host": self.db_host,
-                    "database_name": self.db_name,
-                    "operation": "save_transaction"
-                }
-            )
-            
+            # Database errors are logged by the processor as part of file_processing_completed
+            # with records_failed count
             raise DatabaseError(f"Save failed for transaction {transaction.id}: {str(e)}")
         finally:
             if conn:
@@ -381,19 +368,8 @@ class TransactionRepository:
             error_msg = f"Failed to find transaction {transaction_id}: {str(e)}"
             logger.error(f"❌ {error_msg}", exc_info=True)
             
-            # Track persistent failure for database find operation
-            failure_tracker.track_failure(
-                failure_key=f"db_find_{transaction_id}",
-                failure_type="database_find",
-                error_message=error_msg,
-                context={
-                    "transaction_id": transaction_id,
-                    "database_host": self.db_host,
-                    "database_name": self.db_name,
-                    "operation": "find_transaction"
-                }
-            )
-            
+            # Database read errors are logged to CloudWatch
+            # No need to track for DLQ as this is a query operation
             raise DatabaseError(f"Find failed for transaction {transaction_id}: {str(e)}")
         finally:
             if conn:

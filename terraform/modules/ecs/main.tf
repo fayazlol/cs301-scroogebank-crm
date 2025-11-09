@@ -31,7 +31,7 @@ resource "aws_ecs_task_definition" "main" {
     }]
 
     # Environment variables for database and application configuration
-    environment = [
+    environment = concat([
       { name = "DB_HOST", value = var.db_endpoint },
       { name = "DB_NAME", value = var.db_name },
       { name = "DB_USER", value = var.db_username },
@@ -44,7 +44,11 @@ resource "aws_ecs_task_definition" "main" {
       { name = "COGNITO_REGION", value = var.cognito_region },
       { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
       { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id }
-    ]
+    ],
+    var.email_queue_url != "" ? [
+      { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
+    ] : []
+    )
 
     # Secrets from AWS Secrets Manager
     secrets = [

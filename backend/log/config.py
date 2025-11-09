@@ -12,7 +12,8 @@ USER_ACTIVITY_EVENTS: Set[str] = {}
 
 TRANSACTION_LOG_EVENTS: Set[str] = {
     'file_processing_completed',
-    'file_content_retrieved'
+    'file_content_retrieved',
+    'file_processing_failure'
 }
 
 APPLICATION_LOG_EVENTS: Set[str] = {

@@ -11,9 +11,25 @@ from app.exceptions.client_exceptions import (
     InvalidClientDataError
 )
 import logging
+import sys
 from sqlalchemy import text, inspect
 
+# Configure logging to output to stdout/stderr for CloudWatch
+# CloudWatch captures stdout and stderr from containers
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout)  # Output to stdout for CloudWatch
+    ],
+    force=True  # Override any existing configuration
+)
+
+# Configure Flask's logger
+logging.getLogger('werkzeug').setLevel(logging.INFO)
+
 logger = logging.getLogger(__name__)
+logger.info("=== APPLICATION: Logging configured, application starting ===")
 
 
 def _initialize_database_schema():

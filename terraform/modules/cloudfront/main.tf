@@ -5,26 +5,29 @@
 resource "aws_cloudfront_function" "spa_rewrite" {
   name    = "${var.project_name}-spa-rewrite-${var.environment}"
   runtime = "cloudfront-js-1.0"
-  comment = "Rewrite requests to support SPA routing with trailing slashes"
+  comment = "Rewrite requests to support SPA routing"
   publish = true
   code    = <<-EOT
 function handler(event) {
     var request = event.request;
     var uri = request.uri;
     
-    if (uri.startsWith('/api') || 
-        uri.startsWith('/login') || 
-        uri.startsWith('/logout') || 
-        uri.startsWith('/authorize') || 
-        uri.startsWith('/oauth2')) {
+
+    if (uri.startsWith('/api') || uri.startsWith('/login') || uri.startsWith('/logout') || uri.startsWith('/authorize') || uri.startsWith('/oauth2')) {
         return request;
     }
     
+    // If URI has a file extension, serve it as-is
+    if (uri.includes('.')) {
+        return request;
+    }
+    
+    // For directory paths (ending with /), append index.html
     if (uri.endsWith('/')) {
         request.uri += 'index.html';
-    }
-    else if (!uri.includes('.')) {
-        request.uri += '/index.html';
+    } else {
+        // For all other paths without extension, append .html
+        request.uri += '.html';
     }
     
     return request;

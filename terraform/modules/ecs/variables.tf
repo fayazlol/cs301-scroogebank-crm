@@ -121,3 +121,16 @@ variable "cognito_client_id" {
   description = "Cognito User Pool Client ID"
   type        = string
 }
+
+# --- SQS Queue Configuration ---
+variable "email_queue_url" {
+  description = "URL of the SQS queue for sending emails"
+  type        = string
+  default     = ""
+}
+
+variable "email_queue_arn" {
+  description = "ARN of the SQS queue for sending emails (for IAM permissions)"
+  type        = string
+  default     = ""
+}

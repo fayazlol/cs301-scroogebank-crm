@@ -58,6 +58,7 @@ function EditClientForm() {
         country: "Singapore",
         postalCode: "",
     })
+    const [originalData, setOriginalData] = useState<ClientFormData | null>(null)
 
     const clientId = searchParams.get('id')
 
@@ -78,26 +79,27 @@ function EditClientForm() {
 
         // Helper function to map backend response to frontend interface
         const mapBackendClientToFrontend = (backendClient: any): ClientFormData => {
-            // Format date_of_birth for HTML date input (YYYY-MM-DD format)
+            // Backend returns date_of_birth as YYYY-MM-DD string (from Pydantic json_encoders)
+            // HTML date input needs YYYY-MM-DD format, so use it directly
             let formattedDateOfBirth = ""
             if (backendClient.date_of_birth) {
-                // If it's already a string in ISO format, use it directly
-                if (typeof backendClient.date_of_birth === "string") {
-                    // Extract just the date part (YYYY-MM-DD) if it includes time
-                    formattedDateOfBirth = backendClient.date_of_birth.split("T")[0]
-                } else if (backendClient.date_of_birth instanceof Date) {
-                    // If it's a Date object, format it
-                    formattedDateOfBirth = backendClient.date_of_birth.toISOString().split("T")[0]
-                } else {
-                    // Try to parse and format
-                    try {
-                        const date = new Date(backendClient.date_of_birth)
+                try {
+                    // Backend returns YYYY-MM-DD format (Pydantic json_encoders)
+                    const dateStr = String(backendClient.date_of_birth)
+                    // Extract just the date part if it includes time (YYYY-MM-DDTHH:mm:ss)
+                    const datePart = dateStr.split("T")[0]
+                    // Validate it's in YYYY-MM-DD format
+                    if (datePart.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                        formattedDateOfBirth = datePart
+                    } else {
+                        // Try to parse and reformat if needed
+                        const date = new Date(dateStr)
                         if (!isNaN(date.getTime())) {
                             formattedDateOfBirth = date.toISOString().split("T")[0]
                         }
-                    } catch (e) {
-                        console.error("Error parsing date_of_birth:", e)
                     }
+                } catch (e) {
+                    console.error("Error parsing date_of_birth:", e, backendClient.date_of_birth)
                 }
             }
             
@@ -192,6 +194,8 @@ function EditClientForm() {
                 // Map backend response to frontend interface
                 const mappedClient = mapBackendClientToFrontend(response.data)
                 setFormData(mappedClient)
+                const originalCopy = JSON.parse(JSON.stringify(mappedClient))
+                setOriginalData(originalCopy) // Deep copy for change tracking
             } catch (error: any) {
                 let errorMessage = "Failed to load client data. Please try again."
 
@@ -255,8 +259,16 @@ function EditClientForm() {
         if (!formData.dateOfBirth) {
             return "Date of birth is required"
         }
-        const birthDate = new Date(formData.dateOfBirth)
+        // Validate date format (should be YYYY-MM-DD from HTML date input)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(formData.dateOfBirth)) {
+            return "Date of birth must be in YYYY-MM-DD format"
+        }
+        const birthDate = new Date(formData.dateOfBirth + "T00:00:00") // Add time to avoid timezone issues
+        if (isNaN(birthDate.getTime())) {
+            return "Invalid date of birth"
+        }
         const today = new Date()
+        today.setHours(0, 0, 0, 0) // Reset time to midnight for accurate comparison
         if (birthDate >= today) {
             return "Date of birth must be in the past"
         }
@@ -360,25 +372,96 @@ function EditClientForm() {
     }
 
     // Helper function to map frontend data to backend request format
-    const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
-        // Combine area code and phone number in the correct format: +XX YYYYYYYY (with space)
-        const areaCode = frontendData.areaCode.replace(/^\+/, "")
-        const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-        const phone = `+${areaCode} ${phoneNumber}` // Format with space
-        
-        return {
-            first_name: frontendData.firstName,
-            last_name: frontendData.lastName,
-            date_of_birth: frontendData.dateOfBirth,
-            gender: frontendData.gender,
-            email: frontendData.email,
-            phone: phone,
-            address: frontendData.address,
-            city: frontendData.city,
-            state: frontendData.state,
-            country: frontendData.country,
-            postal_code: frontendData.postalCode,
+    // Only includes fields that have changed from the original data
+    const mapFrontendClientToBackend = (frontendData: ClientFormData, original: ClientFormData | null) => {
+        if (!original) {
+            // If no original data, send all fields (shouldn't happen, but fallback)
+            const areaCode = frontendData.areaCode.replace(/^\+/, "")
+            const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+            const phone = `+${areaCode} ${phoneNumber}`
+            const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+            
+            return {
+                first_name: frontendData.firstName,
+                last_name: frontendData.lastName,
+                date_of_birth: dateOfBirth,
+                gender: frontendData.gender,
+                email: frontendData.email,
+                phone: phone,
+                address: frontendData.address,
+                city: frontendData.city,
+                state: frontendData.state,
+                country: frontendData.country,
+                postal_code: frontendData.postalCode,
+            }
         }
+        
+        const updateData: Record<string, any> = {}
+        
+        // Compare each field and only include if changed
+        if (frontendData.firstName !== original.firstName) {
+            updateData.first_name = frontendData.firstName
+        }
+        
+        if (frontendData.lastName !== original.lastName) {
+            updateData.last_name = frontendData.lastName
+        }
+        
+        // Compare date_of_birth (normalize both to YYYY-MM-DD for comparison)
+        // Only include if date actually changed and is not empty
+        const currentDate = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0].trim() : ""
+        const originalDate = original.dateOfBirth ? String(original.dateOfBirth).split("T")[0].trim() : ""
+        
+        // Only send date if:
+        // 1. Date changed from original
+        // 2. New date is not empty (don't clear existing dates)
+        if (currentDate !== originalDate && currentDate !== "") {
+            updateData.date_of_birth = currentDate
+        }
+        // If both are empty or same, don't include in update (no change)
+        
+        if (frontendData.gender !== original.gender) {
+            updateData.gender = frontendData.gender
+        }
+        
+        if (frontendData.email !== original.email) {
+            updateData.email = frontendData.email
+        }
+        
+        // Compare phone (combine area code and number for comparison)
+        const currentAreaCode = frontendData.areaCode.replace(/^\+/, "")
+        const currentPhoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+        const currentPhone = `+${currentAreaCode} ${currentPhoneNumber}`
+        
+        const originalAreaCode = original.areaCode.replace(/^\+/, "")
+        const originalPhoneNumber = original.phoneNumber.replace(/\D/g, "")
+        const originalPhone = `+${originalAreaCode} ${originalPhoneNumber}`
+        
+        if (currentPhone !== originalPhone) {
+            updateData.phone = currentPhone
+        }
+        
+        if (frontendData.address !== original.address) {
+            updateData.address = frontendData.address
+        }
+        
+        if (frontendData.city !== original.city) {
+            updateData.city = frontendData.city
+        }
+        
+        if (frontendData.state !== original.state) {
+            updateData.state = frontendData.state
+        }
+        
+        if (frontendData.country !== original.country) {
+            updateData.country = frontendData.country
+        }
+        
+        if (frontendData.postalCode !== original.postalCode) {
+            updateData.postal_code = frontendData.postalCode
+        }
+        
+        return updateData
     }
 
     const onSubmit = async (e: React.FormEvent) => {
@@ -397,18 +480,48 @@ function EditClientForm() {
                 return
             }
 
-            // Map frontend data to backend format
-            const backendData = mapFrontendClientToBackend(formData)
+            // Map frontend data to backend format (only changed fields)
+            const backendData = mapFrontendClientToBackend(formData, originalData)
+            
+            // If no fields changed, show message and return
+            if (Object.keys(backendData).length === 0) {
+                toast({
+                    title: "No changes",
+                    description: "No fields were modified.",
+                })
+                setIsSaving(false)
+                return
+            }
             
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 
             if (response.error) {
-                if (response.error.includes('403') || response.error.includes('unauthorized')) {
-                    throw new Error("You are not authorized to edit this client")
-                } else if (response.error.includes('404') || response.error.includes('not found')) {
-                    throw new Error("Client not found")
+                // Extract error message from response (same pattern as create page)
+                let errorMessage = response.error
+                
+                // Handle specific error cases
+                if (errorMessage.includes('403') || errorMessage.includes('unauthorized')) {
+                    errorMessage = "You are not authorized to edit this client"
+                } else if (errorMessage.includes('404') || errorMessage.includes('not found')) {
+                    errorMessage = "Client not found"
                 }
-                throw new Error(response.error)
+                
+                // Convert backend field names to display-friendly format (same as create page)
+                // e.g., "first_name" -> "First name", "last_name" -> "Last name"
+                errorMessage = errorMessage.replace(/first_name/g, "First name")
+                errorMessage = errorMessage.replace(/last_name/g, "Last name")
+                errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
+                errorMessage = errorMessage.replace(/postal_code/g, "Postal code")
+                errorMessage = errorMessage.replace(/phone/g, "Phone number")
+                errorMessage = errorMessage.replace(/email/g, "Email")
+                errorMessage = errorMessage.replace(/address/g, "Address")
+                errorMessage = errorMessage.replace(/city/g, "City")
+                errorMessage = errorMessage.replace(/state/g, "State")
+                errorMessage = errorMessage.replace(/country/g, "Country")
+                
+                setError(errorMessage)
+                setIsSaving(false)
+                return
             }
 
             toast({
@@ -418,17 +531,10 @@ function EditClientForm() {
 
             router.push(`/agent/clients`)
         } catch (error: any) {
-            let errorMessage = "Failed to update client profile. Please try again."
-
-            if (error?.message?.includes("not found")) {
-                errorMessage = "Client not found."
-            } else if (error?.message?.includes("unauthorized") || error?.message?.includes("authorized")) {
-                errorMessage = "You are not authorized to edit this client."
-            } else if (error?.message) {
-                errorMessage = error.message
-            }
-
-            // Convert backend field names to display-friendly format
+            // Handle unexpected errors (network errors, etc.)
+            let errorMessage = error instanceof Error ? error.message : "An error occurred while updating the client"
+            
+            // Convert backend field names to display-friendly format (same as create page)
             errorMessage = errorMessage.replace(/first_name/g, "First name")
             errorMessage = errorMessage.replace(/last_name/g, "Last name")
             errorMessage = errorMessage.replace(/date_of_birth/g, "Date of birth")
@@ -439,7 +545,7 @@ function EditClientForm() {
             errorMessage = errorMessage.replace(/city/g, "City")
             errorMessage = errorMessage.replace(/state/g, "State")
             errorMessage = errorMessage.replace(/country/g, "Country")
-
+            
             setError(errorMessage)
         } finally {
             setIsSaving(false)
@@ -532,7 +638,7 @@ function EditClientForm() {
                                             <Input 
                                                 id="dateOfBirth" 
                                                 type="date" 
-                                                value={formData.dateOfBirth}
+                                                value={formData.dateOfBirth || ""}
                                                 onChange={(e) => handleChange("dateOfBirth", e.target.value)}
                                             />
                                         </div>
