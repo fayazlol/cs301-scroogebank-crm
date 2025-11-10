@@ -18,12 +18,11 @@ interface Message {
 }
 
 export function ChatbotWidget() {
-  const { user } = useAuth()  
+  const { user } = useAuth()
+  const userId = user?.id
   const { messages, setMessages, isOpen, setIsOpen, clearMessages } = useChatbotStorage(userId)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
-
-  const userId = user?.id
 
   // DEBUG: Log to see if userId changes
   useEffect(() => {
@@ -47,26 +46,40 @@ export function ChatbotWidget() {
     }
 
     setMessages((prev) => [...prev, userMessage])
+    const userInput = input // Save input before clearing
     setInput("")
     setLoading(true)
 
     try {
-      const response = await fetch("/api/chatbot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: input }),
-      })
+      // MOCK RESPONSE - No API call
+      await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate delay
 
-      const data = await response.json()
+      const mockReply = `You said: "${userInput}". This is a mock response from the chatbot. Replace this with actual AI integration later.`
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: data.reply || "Sorry, I couldn't process that request.",
+        content: mockReply,
         timestamp: new Date(),
       }
 
       setMessages((prev) => [...prev, assistantMessage])
+
+      // REAL API CALL - Uncomment when ready to test API
+      // const response = await fetch("/api/chatbot", {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify({ message: userInput }),
+      // })
+      // const data = await response.json()
+      // const assistantMessage: Message = {
+      //   id: (Date.now() + 1).toString(),
+      //   role: "assistant",
+      //   content: data.reply || "Sorry, I couldn't process that request.",
+      //   timestamp: new Date(),
+      // }
+      // setMessages((prev) => [...prev, assistantMessage])
+
     } catch (error) {
       console.error("Chatbot error:", error)
       const errorMessage: Message = {
