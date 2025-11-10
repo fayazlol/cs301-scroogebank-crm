@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { useState } from "react"
+import { useState, useEffect, useRef } from "react"
 
 interface Message {
   id: string
@@ -20,9 +20,18 @@ interface Message {
 export function ChatbotWidget() {
   const { user } = useAuth()
   const userId = user?.id
-  const { messages, setMessages, isOpen, setIsOpen, clearMessages } = useChatbotStorage(userId)
+  const { messages, setMessages, isOpen, setIsOpen } = useChatbotStorage(userId)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Auto-scroll to bottom when messages change or chat opens
+  useEffect(() => {
+    if (isOpen && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" })
+    }
+  }, [messages, isOpen, loading])
 
   if (!user) {
     return null
@@ -85,19 +94,9 @@ export function ChatbotWidget() {
 
       {/* Chat Window */}
       {isOpen && (
-        <Card className="fixed bottom-6 right-6 w-96 h-[500px] shadow-2xl z-50 flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">Chat Assistant</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearMessages}
-                className="h-6 text-xs"
-              >
-                Clear
-              </Button>
-            </div>
+        <Card className="fixed bottom-6 right-6 w-96 h-[600px] shadow-2xl z-50 flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b">
+            <CardTitle className="text-lg">Chat Assistant</CardTitle>
             <Button
               variant="ghost"
               size="icon"
@@ -108,8 +107,8 @@ export function ChatbotWidget() {
             </Button>
           </CardHeader>
 
-          <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-            <ScrollArea className="flex-1 px-4">
+          <CardContent className="flex-1 flex flex-col p-0 min-h-0">
+            <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
               <div className="space-y-4 py-4">
                 {messages.map((message) => (
                   <div
@@ -118,25 +117,25 @@ export function ChatbotWidget() {
                       message.role === "user" ? "flex-row-reverse" : ""
                     }`}
                   >
-                    <Avatar className="h-8 w-8">
+                    <Avatar className="h-8 w-8 flex-shrink-0">
                       <AvatarFallback>
                         {message.role === "user" ? "U" : "AI"}
                       </AvatarFallback>
                     </Avatar>
                     <div
-                      className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                      className={`rounded-lg px-4 py-2 max-w-[80%] break-words ${
                         message.role === "user"
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted"
                       }`}
                     >
-                      <p className="text-sm">{message.content}</p>
+                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
                     </div>
                   </div>
                 ))}
                 {loading && (
                   <div className="flex gap-3">
-                    <Avatar className="h-8 w-8">
+                    <Avatar className="h-8 w-8 flex-shrink-0">
                       <AvatarFallback>AI</AvatarFallback>
                     </Avatar>
                     <div className="rounded-lg px-4 py-2 bg-muted">
@@ -144,10 +143,12 @@ export function ChatbotWidget() {
                     </div>
                   </div>
                 )}
+                {/* Invisible div to scroll to */}
+                <div ref={messagesEndRef} />
               </div>
             </ScrollArea>
 
-            <div className="border-t p-4">
+            <div className="border-t p-4 bg-background">
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -160,6 +161,7 @@ export function ChatbotWidget() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Type your message..."
                   disabled={loading}
+                  className="flex-1"
                 />
                 <Button type="submit" size="icon" disabled={loading || !input.trim()}>
                   <Send className="h-4 w-4" />

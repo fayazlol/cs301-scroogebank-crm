@@ -8,7 +8,6 @@ interface Message {
 }
 
 const STORAGE_KEY = "chatbot-messages"
-const CHAT_OPEN_KEY = "chatbot-is-open"
 
 const getDefaultMessages = (): Message[] => [
   {
@@ -23,7 +22,6 @@ export function useChatbotStorage(userId: string | undefined) {
   const previousUserId = useRef<string | undefined>(undefined)
   
   const storageKey = userId ? `${STORAGE_KEY}-${userId}` : STORAGE_KEY
-  const openKey = userId ? `${CHAT_OPEN_KEY}-${userId}` : CHAT_OPEN_KEY
 
   const [messages, setMessages] = useState<Message[]>(getDefaultMessages)
   const [isOpen, setIsOpen] = useState(false)
@@ -51,6 +49,7 @@ export function useChatbotStorage(userId: string | undefined) {
       } else {
         setMessages(getDefaultMessages())
       }
+
       setIsOpen(false)
     } catch (error) {
       console.error("Failed to load chat messages:", error)
@@ -67,7 +66,7 @@ export function useChatbotStorage(userId: string | undefined) {
     localStorage.setItem(storageKey, JSON.stringify(messages))
   }, [messages, storageKey, userId])
 
-  // Close chat on navigation (when component unmounts/remounts)
+  // Close chat on navigation
   useEffect(() => {
     setIsOpen(false)
   }, [])
@@ -76,27 +75,17 @@ export function useChatbotStorage(userId: string | undefined) {
   useEffect(() => {
     if (!userId && previousUserId.current && typeof window !== "undefined") {
       const oldStorageKey = `${STORAGE_KEY}-${previousUserId.current}`
-      const oldOpenKey = `${CHAT_OPEN_KEY}-${previousUserId.current}`
       localStorage.removeItem(oldStorageKey)
-      localStorage.removeItem(oldOpenKey)
       setMessages(getDefaultMessages())
       setIsOpen(false)
       previousUserId.current = undefined
     }
   }, [userId])
 
-  const clearMessages = () => {
-    setMessages(getDefaultMessages())
-    if (typeof window !== "undefined" && userId) {
-      localStorage.removeItem(storageKey)
-    }
-  }
-
   return {
     messages,
     setMessages,
     isOpen,
     setIsOpen,
-    clearMessages,
   }
 }
