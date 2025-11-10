@@ -147,9 +147,24 @@ module "alb" {
       priority             = 100
       cognito_auth         = null  # No auth required for user processor
     }
+    assistant-chatbot = {
+      lambda_arn           = module.assistant_lambda.lambda_function_arn
+      lambda_function_name = module.assistant_lambda.lambda_function_name
+      path_patterns        = ["/api/assistant/*", "/api/assistant"]
+      priority             = 95
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 604800
+      }
+    }
   }
   
-  depends_on = [module.user_lambda, module.user_auth_lambda]
+  depends_on = [module.user_lambda, module.user_auth_lambda, module.assistant_lambda]
 }
 
 # ------------------------------------------------------------------------------
