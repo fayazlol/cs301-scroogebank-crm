@@ -1,7 +1,7 @@
 "use client"
 
 import { useAuth } from "@/components/auth/auth-provider"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { MessageCircle, X, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -29,6 +29,13 @@ export function ChatbotWidget() {
   ])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+
+  // DEBUG: for testing
+  useEffect(() => {
+    console.log("ChatbotWidget mounted")
+    console.log("User:", user)
+  }, [user])
+
 
   // Don't render if user is not logged in
   if (!user) {
@@ -88,6 +95,7 @@ export function ChatbotWidget() {
         <Button
           onClick={() => setIsOpen(true)}
           className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50"
+          style={{ zIndex: 9999 }} // Testing
           size="icon"
         >
           <MessageCircle className="h-6 w-6" />
