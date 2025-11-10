@@ -51,6 +51,15 @@ def debug_headers():
         'all_headers': headers
     }), 200
 
+@accounts_bp.route('/debug/session', methods=['GET'])
+def debug_session():
+    """Debug endpoint to show Flask session data (REMOVE IN PRODUCTION!)"""
+    from flask import session as flask_session
+    return jsonify({
+        'session_data': dict(flask_session),
+        'cookies': dict(request.cookies)
+    }), 200
+
 @accounts_bp.route('/', methods=['POST'])
 @require_agent_or_admin
 def create_account():

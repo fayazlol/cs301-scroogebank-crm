@@ -49,6 +49,14 @@ def create_app():
     settings = get_settings()
     app.config['DEBUG'] = settings.DEBUG
     
+    # Set Flask secret key for session management
+    # Must be the same as user-auth-lambda for session compatibility
+    import os
+    secret_key = os.getenv('FLASK_SECRET_KEY', 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2')
+    if not secret_key:
+        raise ValueError("FLASK_SECRET_KEY environment variable must be set for session management")
+    app.config['SECRET_KEY'] = secret_key
+    
     # Enable CORS
     # For local development, allow requests from the frontend dev server and
     # support credentials so cookies can be used for authentication.
