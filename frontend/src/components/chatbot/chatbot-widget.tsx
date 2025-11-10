@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 
 interface Message {
   id: string
@@ -18,10 +18,18 @@ interface Message {
 }
 
 export function ChatbotWidget() {
-  const { user } = useAuth()
-  const { messages, setMessages, isOpen, setIsOpen, clearMessages } = useChatbotStorage(user?.id)
+  const { user } = useAuth()  
+  const { messages, setMessages, isOpen, setIsOpen, clearMessages } = useChatbotStorage(userId)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+
+  const userId = user?.id
+
+  // DEBUG: Log to see if userId changes
+  useEffect(() => {
+    console.log("ChatbotWidget - userId:", userId)
+    console.log("ChatbotWidget - messages length:", messages.length)
+  }, [userId, messages.length])
 
   // Don't render if user is not logged in
   if (!user) {
@@ -43,7 +51,6 @@ export function ChatbotWidget() {
     setLoading(true)
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch("/api/chatbot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

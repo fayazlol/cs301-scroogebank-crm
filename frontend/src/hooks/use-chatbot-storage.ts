@@ -20,9 +20,17 @@ const getDefaultMessages = (): Message[] => [
 ]
 
 export function useChatbotStorage(userId: string | undefined) {
-  // Create user-specific storage keys
+  // DEBUG
+  useEffect(() => {
+    console.log("useChatbotStorage - userId:", userId)
+  }, [userId])
+
+  // Create user-specific storage keys (always include userId if available)
   const storageKey = userId ? `${STORAGE_KEY}-${userId}` : STORAGE_KEY
   const openKey = userId ? `${CHAT_OPEN_KEY}-${userId}` : CHAT_OPEN_KEY
+
+  // DEBUG
+  console.log("Storage keys:", { storageKey, openKey })
 
   // Load messages from localStorage
   const [messages, setMessages] = useState<Message[]>(() => {
@@ -30,6 +38,8 @@ export function useChatbotStorage(userId: string | undefined) {
     
     try {
       const stored = localStorage.getItem(storageKey)
+      console.log("Loading from localStorage:", storageKey, stored) // DEBUG
+      
       if (stored) {
         const parsed = JSON.parse(stored)
         // Convert timestamp strings back to Date objects
@@ -55,6 +65,7 @@ export function useChatbotStorage(userId: string | undefined) {
   // Persist messages to localStorage whenever they change
   useEffect(() => {
     if (messages.length > 0 && typeof window !== "undefined") {
+      console.log("Saving to localStorage:", storageKey, messages.length, "messages") // DEBUG
       localStorage.setItem(storageKey, JSON.stringify(messages))
     }
   }, [messages, storageKey])
@@ -69,6 +80,7 @@ export function useChatbotStorage(userId: string | undefined) {
   // Clear messages when user logs out
   useEffect(() => {
     if (!userId && typeof window !== "undefined") {
+      console.log("Clearing localStorage (no userId)") // DEBUG
       localStorage.removeItem(storageKey)
       localStorage.removeItem(openKey)
       setMessages(getDefaultMessages())
