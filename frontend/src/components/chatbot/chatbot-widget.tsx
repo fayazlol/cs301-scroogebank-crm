@@ -1,13 +1,14 @@
 "use client"
 
 import { useAuth } from "@/components/auth/auth-provider"
-import { useEffect, useState } from "react"
+import { useChatbotStorage } from "@/hooks/use-chatbot-storage"
 import { MessageCircle, X, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { useState } from "react"
 
 interface Message {
   id: string
@@ -18,24 +19,9 @@ interface Message {
 
 export function ChatbotWidget() {
   const { user } = useAuth()
-  const [isOpen, setIsOpen] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      role: "assistant",
-      content: "Hi! I'm your Scrooge CRM assistant. How can I help you today?",
-      timestamp: new Date(),
-    },
-  ])
+  const { messages, setMessages, isOpen, setIsOpen, clearMessages } = useChatbotStorage(user?.id)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
-
-  // DEBUG: for testing
-  useEffect(() => {
-    console.log("ChatbotWidget mounted")
-    console.log("User:", user)
-  }, [user])
-
 
   // Don't render if user is not logged in
   if (!user) {
@@ -95,7 +81,6 @@ export function ChatbotWidget() {
         <Button
           onClick={() => setIsOpen(true)}
           className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50"
-          style={{ zIndex: 9999 }} // Testing
           size="icon"
         >
           <MessageCircle className="h-6 w-6" />
@@ -106,7 +91,17 @@ export function ChatbotWidget() {
       {isOpen && (
         <Card className="fixed bottom-6 right-6 w-96 h-[500px] shadow-2xl z-50 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <CardTitle className="text-lg">Chat Assistant</CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-lg">Chat Assistant</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearMessages}
+                className="h-6 text-xs"
+              >
+                Clear
+              </Button>
+            </div>
             <Button
               variant="ghost"
               size="icon"
