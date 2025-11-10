@@ -1,5 +1,5 @@
-from flask import Blueprint, request, jsonify, g
-from app.api.decorators import require_auth, decode_alb_header, extract_alb_token, TokenPayload
+from flask import Blueprint, request, jsonify, g, session
+from app.api.decorators import require_auth, TokenPayload
 
 health_bp = Blueprint('health', __name__)
 
@@ -13,31 +13,17 @@ def health_check():
 
 @health_bp.route('/auth/validate-jwt', methods=['POST'])
 def validate_jwt():
-    """Validate JWT token"""
-    # Try to extract token from ALB headers first
-    token, error, status_code = extract_alb_token()
+    """Validate Flask session from request"""
+    user_data = session.get('user')
     
-    # If no ALB token, check Authorization header
-    if not token:
-        auth_header = request.headers.get('Authorization')
-        if not auth_header or not auth_header.startswith('Bearer '):
-            return jsonify({
-                'valid': False,
-                'message': 'Missing or invalid Authorization header'
-            }), 400
-        token = auth_header[7:]
-    
-    # Decode the token
-    decoded = decode_alb_header(token)
-    
-    if not decoded:
+    if not user_data:
         return jsonify({
             'valid': False,
-            'message': 'Invalid or expired token'
-        }), 200
+            'message': 'No session found'
+        }), 401
     
-    # Create TokenPayload from decoded token
-    token_payload = TokenPayload(decoded)
+    # Create TokenPayload from session data
+    token_payload = TokenPayload(user_data)
     
     return jsonify({
         'valid': True,
