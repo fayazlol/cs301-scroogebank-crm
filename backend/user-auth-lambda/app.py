@@ -114,6 +114,7 @@ def authorize():
         user_dict['group'] = user.role  # Add this line
         session['user'] = user_dict
         
+        
         logger.info(f"User authenticated successfully: {user.email}")
         
         redirect_url = 'https://crm.itsag1t3.com/'

@@ -102,6 +102,8 @@ resource "aws_ecs_service" "main" {
   # Health check grace period to give container time to start
   health_check_grace_period_seconds = 120
 
+  depends_on = [aws_lb_listener_rule.main]
+
   # Ignore changes to desired_count since auto scaling will manage it
   lifecycle {
     ignore_changes = [desired_count]
