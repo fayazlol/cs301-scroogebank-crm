@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 
 interface Message {
   id: string
@@ -20,6 +20,8 @@ const getDefaultMessages = (): Message[] => [
 ]
 
 export function useChatbotStorage(userId: string | undefined) {
+  const previousUserId = useRef<string | undefined>(undefined)
+  
   // Create user-specific storage keys
   const storageKey = userId ? `${STORAGE_KEY}-${userId}` : STORAGE_KEY
   const openKey = userId ? `${CHAT_OPEN_KEY}-${userId}` : CHAT_OPEN_KEY
@@ -28,11 +30,28 @@ export function useChatbotStorage(userId: string | undefined) {
   console.log("Storage keys:", { storageKey, openKey })
 
   // Load messages from localStorage
-  const [messages, setMessages] = useState<Message[]>(() => {
-    console.log("Initializing messages state...")
+  const [messages, setMessages] = useState<Message[]>(getDefaultMessages)
+  const [isOpen, setIsOpen] = useState(false)
+
+  // Load messages when userId becomes available or changes
+  useEffect(() => {
+    if (!userId) {
+      console.log("No userId yet, waiting...")
+      return
+    }
+
+    // Only reload if userId actually changed
+    if (previousUserId.current === userId) {
+      console.log("UserId unchanged, skipping reload")
+      return
+    }
+
+    console.log("UserId changed from", previousUserId.current, "to", userId)
+    previousUserId.current = userId
+
     if (typeof window === "undefined") {
       console.log("Window is undefined (SSR)")
-      return getDefaultMessages()
+      return
     }
     
     try {
@@ -44,70 +63,69 @@ export function useChatbotStorage(userId: string | undefined) {
         const parsed = JSON.parse(stored)
         console.log("Parsed messages:", parsed.length, "messages")
         // Convert timestamp strings back to Date objects
-        return parsed.map((msg: any) => ({
+        const loadedMessages = parsed.map((msg: any) => ({
           ...msg,
           timestamp: new Date(msg.timestamp),
         }))
+        setMessages(loadedMessages)
       } else {
         console.log("No stored messages found, using defaults")
+        setMessages(getDefaultMessages())
       }
+
+      // Load open state
+      const storedOpen = localStorage.getItem(openKey)
+      console.log("Loading isOpen state:", storedOpen)
+      setIsOpen(storedOpen === "true")
     } catch (error) {
       console.error("Failed to load chat messages:", error)
+      setMessages(getDefaultMessages())
     }
-    
-    return getDefaultMessages()
-  })
-
-  // Load chat open state
-  const [isOpen, setIsOpen] = useState(() => {
-    if (typeof window === "undefined") return false
-    const stored = localStorage.getItem(openKey)
-    console.log("Loading isOpen state:", stored)
-    return stored === "true"
-  })
-
-  // Log when messages change
-  useEffect(() => {
-    console.log("Messages state changed:", messages.length, "messages")
-    console.log("Current messages:", messages)
-  }, [messages])
+  }, [userId, storageKey, openKey])
 
   // Persist messages to localStorage whenever they change
   useEffect(() => {
-    if (messages.length > 0 && typeof window !== "undefined") {
-      console.log("Saving to localStorage:", storageKey)
-      console.log("Saving", messages.length, "messages")
-      localStorage.setItem(storageKey, JSON.stringify(messages))
-      
-      // Verify it was saved
-      const verification = localStorage.getItem(storageKey)
-      console.log("✔️ Verification - Data in localStorage:", verification ? "exists" : "missing")
+    if (!userId || messages.length === 0 || typeof window === "undefined") {
+      return
     }
-  }, [messages, storageKey])
+
+    console.log("Saving to localStorage:", storageKey)
+    console.log("Saving", messages.length, "messages")
+    localStorage.setItem(storageKey, JSON.stringify(messages))
+    
+    // Verify it was saved
+    const verification = localStorage.getItem(storageKey)
+    console.log("✔️ Verification - Data in localStorage:", verification ? "exists" : "missing")
+  }, [messages, storageKey, userId])
 
   // Persist chat open state
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      console.log("Saving isOpen state:", isOpen)
-      localStorage.setItem(openKey, isOpen.toString())
+    if (!userId || typeof window === "undefined") {
+      return
     }
-  }, [isOpen, openKey])
+
+    console.log("Saving isOpen state:", isOpen)
+    localStorage.setItem(openKey, isOpen.toString())
+  }, [isOpen, openKey, userId])
 
   // Clear messages when user logs out
   useEffect(() => {
-    if (!userId && typeof window !== "undefined") {
-      console.log("Clearing localStorage (no userId)")
-      localStorage.removeItem(storageKey)
-      localStorage.removeItem(openKey)
+    if (!userId && previousUserId.current && typeof window !== "undefined") {
+      console.log("User logged out, clearing localStorage")
+      const oldStorageKey = `${STORAGE_KEY}-${previousUserId.current}`
+      const oldOpenKey = `${CHAT_OPEN_KEY}-${previousUserId.current}`
+      localStorage.removeItem(oldStorageKey)
+      localStorage.removeItem(oldOpenKey)
       setMessages(getDefaultMessages())
       setIsOpen(false)
+      previousUserId.current = undefined
     }
-  }, [userId, storageKey, openKey])
+  }, [userId])
 
   const clearMessages = () => {
     console.log("Manual clear messages")
     setMessages(getDefaultMessages())
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && userId) {
       localStorage.removeItem(storageKey)
     }
   }
