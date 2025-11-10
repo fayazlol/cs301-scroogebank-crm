@@ -6,6 +6,7 @@ on:
             - main
             - zy-lambda-staging
             - YSL-31-Staging
+            - YSL-35
         paths:
             - "backend/log/**"
             - "backend/transaction/**"

@@ -103,7 +103,7 @@ def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
     }
 
 def get_transaction_components():
-    """Lazily initialize and return (repo, service, processor).""" 
+    """Lazily initialize and return (repo, service, processor)."""
     global repo, service, processor, sqs_logger
     if service is None:
         repo = TransactionRepository()
