@@ -23,7 +23,6 @@ export function ChatbotWidget() {
   const { messages, setMessages, isOpen, setIsOpen } = useChatbotStorage(userId)
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
-  const scrollAreaRef = useRef<HTMLDivElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // Auto-scroll to bottom when messages change or chat opens
@@ -95,7 +94,8 @@ export function ChatbotWidget() {
       {/* Chat Window */}
       {isOpen && (
         <Card className="fixed bottom-6 right-6 w-96 h-[600px] shadow-2xl z-50 flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b">
+          {/* Header */}
+          <CardHeader className="flex-shrink-0 flex flex-row items-center justify-between space-y-0 pb-3 border-b">
             <CardTitle className="text-lg">Chat Assistant</CardTitle>
             <Button
               variant="ghost"
@@ -107,8 +107,9 @@ export function ChatbotWidget() {
             </Button>
           </CardHeader>
 
-          <CardContent className="flex-1 flex flex-col p-0 min-h-0">
-            <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
+          {/* Messages */}
+          <div className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full px-4">
               <div className="space-y-4 py-4">
                 {messages.map((message) => (
                   <div
@@ -143,32 +144,32 @@ export function ChatbotWidget() {
                     </div>
                   </div>
                 )}
-                {/* Invisible div to scroll to */}
                 <div ref={messagesEndRef} />
               </div>
             </ScrollArea>
+          </div>
 
-            <div className="border-t p-4 bg-background">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  handleSend()
-                }}
-                className="flex gap-2"
-              >
-                <Input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Type your message..."
-                  disabled={loading}
-                  className="flex-1"
-                />
-                <Button type="submit" size="icon" disabled={loading || !input.trim()}>
-                  <Send className="h-4 w-4" />
-                </Button>
-              </form>
-            </div>
-          </CardContent>
+          {/* Input */}
+          <div className="flex-shrink-0 border-t p-4 bg-background">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleSend()
+              }}
+              className="flex gap-2"
+            >
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Type your message..."
+                disabled={loading}
+                className="flex-1"
+              />
+              <Button type="submit" size="icon" disabled={loading || !input.trim()}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
         </Card>
       )}
     </>
