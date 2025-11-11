@@ -139,7 +139,7 @@ def logout():
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"redirect_uri={quote(AuthConfig.REDIRECT_URI)}&"
+            f"redirect_uri={AuthConfig.LOGOUT_URI}&"
             f"response_type=code&"
             f"scope=openid+profile"
         )     
