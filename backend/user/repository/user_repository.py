@@ -80,10 +80,18 @@ class UserRepository(BaseUserRepository):
     """create methods"""
 
     def create_user(self, user: User) -> User:
-        """Create a new user in Cognito User Pool"""
+        """
+        Create a new user in Cognito User Pool with invite flow.
+        
+        Cognito will:
+        - Generate a temporary password
+        - Send welcome email with temporary password
+        - Set user status to FORCE_CHANGE_PASSWORD (user must change password on first login)
+        """
         
         try:
-            # Create user in Cognito
+            # Create user in Cognito with invite email
+            # MessageAction='WELCOME' sends invite email with temporary password
             response = self.cognito_client.admin_create_user(
                 UserPoolId=self.user_pool_id,
                 Username=user.username,
@@ -93,7 +101,7 @@ class UserRepository(BaseUserRepository):
                     {'Name': 'family_name', 'Value': user.family_name},
                     {'Name': 'email_verified', 'Value': 'true'}
                 ],
-                MessageAction='SUPPRESS'  # Don't send welcome email
+                MessageAction='WELCOME'  # Send invite email with temporary password
             )
             
             # Get the created user's sub (ID) from attributes

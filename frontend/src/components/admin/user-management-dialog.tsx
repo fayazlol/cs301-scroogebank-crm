@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { apiClient } from "@/lib/api-client"
 import { getUser } from "@/lib/auth"
 
@@ -27,6 +27,7 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<"admin" | "agent">("agent")
   const [error, setError] = useState("")
+  const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // NOTE; THis is to prevent non-root admin having option to create admin user (dont wait for backend to show failure)
@@ -53,6 +54,9 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
         throw new Error(response.error)
       }
 
+      // Show success message
+      setSuccess(true)
+      
       // Reset form
       setUsername("")
       setGivenName("")
@@ -60,8 +64,12 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
       setEmail("")
       setRole("agent")
 
-      if (onSuccess) onSuccess()
-      onOpenChange(false)
+      // Close dialog after showing success message
+      setTimeout(() => {
+        if (onSuccess) onSuccess()
+        onOpenChange(false)
+        setSuccess(false)
+      }, 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
     } finally {
@@ -74,10 +82,21 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create New User</DialogTitle>
-          <DialogDescription>Enter the required details</DialogDescription>
+          <DialogDescription>
+            Enter the required details. The user will receive an invite email with a temporary password.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {success && (
+            <Alert className="bg-green-50 border-green-200">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-800">
+                User created successfully! An invite email with a temporary password has been sent.
+                The user must change their password on first login.
+              </AlertDescription>
+            </Alert>
+          )}
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
