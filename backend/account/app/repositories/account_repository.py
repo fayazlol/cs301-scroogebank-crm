@@ -5,6 +5,7 @@ from uuid import uuid4
 import random
 from app.database.models import AccountORM
 from app.models.account import AccountCreate, AccountDB
+from app.cache.cache_decorators import cache_result, invalidate_cache
 
 class AccountRepository:
     """Repository for account data access"""
@@ -27,6 +28,7 @@ class AccountRepository:
         # If no more IDs can be generated :(
         raise ValueError("Unable to generate unique account ID - all combinations may be exhausted")
     
+    @invalidate_cache("accounts:by_id:*", "accounts:by_client:*", "accounts:agent:*")
     def create(self, account_data: AccountCreate, preferred_username: str) -> AccountDB:
         """Create new account"""
         account_id = self._generate_unique_account_id()
@@ -49,6 +51,7 @@ class AccountRepository:
         
         return self._to_model(account)
     
+    @cache_result("accounts:by_id", ttl=300)
     def get_by_id(self, account_id: str) -> Optional[AccountDB]:
         """Get account by ID"""
         account = self.session.query(AccountORM).filter(
@@ -60,6 +63,7 @@ class AccountRepository:
         
         return self._to_model(account) if account else None
     
+    @cache_result("accounts:by_client", ttl=300)
     def get_by_client_id(self, client_id: str) -> Optional[AccountDB]:
         """Get account by client ID"""
         account = self.session.query(AccountORM).filter(
@@ -71,6 +75,7 @@ class AccountRepository:
         
         return self._to_model(account) if account else None
     
+    @cache_result("accounts:agent", ttl=180)
     def get_by_agent(self, preferred_username: str) -> List[AccountDB]:
         """Get all accounts created by specific agent"""
         accounts = self.session.query(AccountORM).filter(
@@ -90,6 +95,7 @@ class AccountRepository:
         
         return [self._to_model(acc) for acc in accounts]
     
+    @invalidate_cache("accounts:by_id:*", "accounts:by_client:*", "accounts:agent:*")
     def delete(self, account_id: str) -> bool:
         """Soft delete account"""
         result = self.session.query(AccountORM).filter(
