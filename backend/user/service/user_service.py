@@ -4,20 +4,23 @@ from repository import UserRepository
 from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
 from service.base_user_service import BaseUserService
 from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+from service.validators import UserValidator
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
     
-    def __init__(self, user_repository: UserRepository, access_policy: Optional[UserAccessPolicy] = None):
+    def __init__(self, user_repository: UserRepository, access_policy: Optional[UserAccessPolicy] = None, validator: Optional[UserValidator] = None):
         """
         Initialize the user service with a repository
         
         Args:
             user_repository: Repository implementation for user operations
             access_policy: Policy object encapsulating business rules (DI-friendly)
+            validator: Validator for input validation (DI-friendly)
         """
         self.user_repository = user_repository
         self.access_policy = access_policy or DefaultUserAccessPolicy()
+        self.validator = validator or UserValidator()
 
 
 
@@ -64,7 +67,7 @@ class UserService(BaseUserService):
                 raise UserAlreadyExistsError(f"User with email '{user.email}' already exists")
             
             # Validate user data
-            self._validate_user_data(user)
+            self.validator.validate_user_data(user)
             
             # Create user via repository
             return self.user_repository.create_user(user)
@@ -94,7 +97,7 @@ class UserService(BaseUserService):
                     raise UserAlreadyExistsError(f"User with email '{user_data['email']}' already exists")
             
             # Validate update data
-            self._validate_update_data(user_data)
+            self.validator.validate_update_data(user_data)
             
             # Update user via repository
             return self.user_repository.update_user(username, user_data)
@@ -170,37 +173,6 @@ class UserService(BaseUserService):
 
     """private helper methods"""
     
-    def _validate_user_data(self, user: User) -> None:
-        """Validate user data before creation"""
-        if not user.given_name or not user.given_name.strip():
-            raise InvalidUserDataError("Given name is required")
-        
-        if not user.family_name or not user.family_name.strip():
-            raise InvalidUserDataError("Family name is required")
-        
-        if not user.email or '@' not in user.email:
-            raise InvalidUserDataError("Valid email address is required")
-        
-        if not user.username or not user.username.strip():
-            raise InvalidUserDataError("Username is required")
-        
-        if not user.role or user.role not in ['admin', 'agent']:
-            raise InvalidUserDataError("Role must be 'admin' or 'agent'")
-
-    def _validate_update_data(self, user_data: Dict[str, Any]) -> None:
-        """Validate update data"""
-        if 'given_name' in user_data and (not user_data['given_name'] or not user_data['given_name'].strip()):
-            raise InvalidUserDataError("Given name cannot be empty")
-        
-        if 'family_name' in user_data and (not user_data['family_name'] or not user_data['family_name'].strip()):
-            raise InvalidUserDataError("Family name cannot be empty")
-        
-        if 'email' in user_data and (not user_data['email'] or '@' not in user_data['email']):
-            raise InvalidUserDataError("Valid email address is required")
-        
-        if 'role' in user_data and user_data['role'] not in ['admin', 'agent']:
-            raise InvalidUserDataError("Role must be 'admin' or 'agent'")
-
     def _username_exists(self, username: str) -> bool:
         return self.user_repository.get_user_by_username(username) is not None
 

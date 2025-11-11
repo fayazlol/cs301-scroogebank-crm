@@ -97,6 +97,8 @@ def update_user(username: str):
         return jsonify(updated.dict()), 200
     except UserNotFoundError as e:
         return jsonify({"error": str(e)}), 404
+    except UserAlreadyExistsError as e:
+        return jsonify({"error": str(e)}), 409
     except InvalidUserDataError as e:
         return jsonify({"error": str(e)}), 400
     except Exception as e:

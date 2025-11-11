@@ -1,5 +1,5 @@
 from typing import Protocol
-from model import User
+from model import User, UserRole
 from exceptions import CannotDeleteUserError, InvalidUserDataError
 
 
@@ -26,14 +26,13 @@ class DefaultUserAccessPolicy:
     """
 
     ROOT_ADMIN_USERNAME = "RootAdmin"
-    ADMIN_ROLE = "admin"
 
     def assert_can_create(self, user: User) -> None:
-        if user.role == self.ADMIN_ROLE and user.username != self.ROOT_ADMIN_USERNAME:
+        if user.role == UserRole.ADMIN.value and user.username != self.ROOT_ADMIN_USERNAME:
             raise InvalidUserDataError("Only 'RootAdmin' account is permitted with admin role")
 
     def assert_can_disable(self, user: User) -> None:
-        if user.role == self.ADMIN_ROLE and user.username == self.ROOT_ADMIN_USERNAME:
+        if user.role == UserRole.ADMIN.value and user.username == self.ROOT_ADMIN_USERNAME:
             raise CannotDeleteUserError("Cannot delete root admin user")
 
 
