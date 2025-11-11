@@ -3,18 +3,21 @@ from model import User, UserRole
 from repository import UserRepository
 from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
 from service.base_user_service import BaseUserService
+from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
     
-    def __init__(self, user_repository: UserRepository):
+    def __init__(self, user_repository: UserRepository, access_policy: Optional[UserAccessPolicy] = None):
         """
         Initialize the user service with a repository
         
         Args:
             user_repository: Repository implementation for user operations
+            access_policy: Policy object encapsulating business rules (DI-friendly)
         """
         self.user_repository = user_repository
+        self.access_policy = access_policy or DefaultUserAccessPolicy()
 
 
 
@@ -49,14 +52,15 @@ class UserService(BaseUserService):
     def create_user(self, user: User) -> User:
         """Create a new user in the system"""
         try:
+            # Business rules
+            self.access_policy.assert_can_create(user)
+            
             # Business validation: Check if user already exists
-            existing_user = self.user_repository.get_user_by_username(user.username)
-            if existing_user:
+            if self._username_exists(user.username):
                 raise UserAlreadyExistsError(f"User with username '{user.username}' already exists")
             
             # Business validation: Check if email already exists
-            existing_email = self.user_repository.get_user_by_email(user.email)
-            if existing_email:
+            if self._email_exists(user.email):
                 raise UserAlreadyExistsError(f"User with email '{user.email}' already exists")
             
             # Validate user data
@@ -108,14 +112,13 @@ class UserService(BaseUserService):
     def disable_user(self, username: str) -> User:
         """Disable a user account (soft delete)"""
         try:
-            # Check if user exists first
+            # Check existence
             user = self.user_repository.get_user_by_username(username)
             if not user:
                 raise UserNotFoundError(f"User with username {username} not found")
             
-            # Check if this is a root admin (cannot be deleted)
-            if user.role == 'admin' and username == 'RootAdmin':
-                raise CannotDeleteUserError(f"Cannot delete root admin user")
+            # Business rules
+            self.access_policy.assert_can_disable(user)
             
             # Disable user via repository
             return self.user_repository.disable_user(username)
@@ -197,3 +200,9 @@ class UserService(BaseUserService):
         
         if 'role' in user_data and user_data['role'] not in ['admin', 'agent']:
             raise InvalidUserDataError("Role must be 'admin' or 'agent'")
+
+    def _username_exists(self, username: str) -> bool:
+        return self.user_repository.get_user_by_username(username) is not None
+
+    def _email_exists(self, email: str) -> bool:
+        return self.user_repository.get_user_by_email(email) is not None
