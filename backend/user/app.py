@@ -1,0 +1,101 @@
+"""
+Flask app for User Service routes, to run on Lambda via awsgi.
+Mirrors the existing business logic (service + repository), without decorators for now.
+"""
+from typing import Any, Dict
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+from repository import UserRepository
+from service import UserService
+from model import User
+from exceptions import (
+    UserNotFoundError,
+    InvalidUserDataError,
+    UserAlreadyExistsError,
+    CannotDeleteUserError,
+)
+
+# App setup
+app = Flask(__name__)
+CORS(app)
+
+# Dependencies
+user_repository = UserRepository()
+user_service = UserService(user_repository)
+
+
+def _json_body() -> Dict[str, Any]:
+    data = request.get_json(silent=True) or {}
+    return data
+
+
+@app.route("/api/users", methods=["GET"])
+def get_all_users():
+    try:
+        users = user_service.get_all_users()
+        return jsonify([u.dict() for u in users]), 200
+    except Exception as e:
+        return jsonify({"error": "Failed to retrieve users", "message": str(e)}), 500
+
+
+@app.route("/api/users/<username>", methods=["GET"])
+def get_user_by_username(username: str):
+    try:
+        user = user_service.get_user_by_username(username)
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+        return jsonify(user.dict()), 200
+    except Exception as e:
+        return jsonify({"error": "Failed to retrieve user", "message": str(e)}), 500
+
+
+@app.route("/api/users", methods=["POST"])
+def create_user():
+    try:
+        body = _json_body()
+        user = User(**body)
+        created = user_service.create_user(user)
+        return jsonify(created.dict()), 201
+    except UserAlreadyExistsError as e:
+        return jsonify({"error": str(e)}), 409
+    except InvalidUserDataError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": "Failed to create user", "message": str(e)}), 500
+
+
+@app.route("/api/users/<username>", methods=["PUT"])
+def update_user(username: str):
+    try:
+        body = _json_body()
+        updated = user_service.update_user(username, body)
+        return jsonify(updated.dict()), 200
+    except UserNotFoundError as e:
+        return jsonify({"error": str(e)}), 404
+    except InvalidUserDataError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": "Failed to update user", "message": str(e)}), 500
+
+
+@app.route("/api/users/<username>", methods=["DELETE"])
+def disable_user(username: str):
+    try:
+        disabled = user_service.disable_user(username)
+        return jsonify(disabled.dict()), 200
+    except UserNotFoundError as e:
+        return jsonify({"error": str(e)}), 404
+    except CannotDeleteUserError as e:
+        return jsonify({"error": str(e)}), 403
+    except Exception as e:
+        return jsonify({"error": "Failed to disable user", "message": str(e)}), 500
+
+
+# Optional: health
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"}), 200
+
+
