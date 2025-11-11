@@ -16,10 +16,29 @@ from exceptions import (
     UserAlreadyExistsError,
     CannotDeleteUserError,
 )
+from decorators import require_admin
 
 # App setup
 app = Flask(__name__)
-CORS(app)
+# Set Flask secret key for session management
+# Must be the same as user-auth-lambda for session compatibility
+import os
+secret_key = os.getenv('FLASK_SECRET_KEY')
+if not secret_key:
+    raise ValueError("FLASK_SECRET_KEY environment variable must be set for session management")
+app.config['SECRET_KEY'] = secret_key
+
+# Enable CORS
+# For local development, allow requests from the frontend dev server and
+# support credentials so cookies can be used for authentication.
+# In production, replace the origin with your deployed frontend domain.
+CORS(app, resources={
+    r"/*": {
+        "origins": "https://crm.itsag1t3.com",
+        "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
+    }
+}, supports_credentials=True)
 
 # Dependencies
 user_repository = UserRepository()
@@ -32,6 +51,7 @@ def _json_body() -> Dict[str, Any]:
 
 
 @app.route("/api/users", methods=["GET"])
+@require_admin
 def get_all_users():
     try:
         users = user_service.get_all_users()
@@ -41,6 +61,7 @@ def get_all_users():
 
 
 @app.route("/api/users/<username>", methods=["GET"])
+@require_admin
 def get_user_by_username(username: str):
     try:
         user = user_service.get_user_by_username(username)
@@ -52,6 +73,7 @@ def get_user_by_username(username: str):
 
 
 @app.route("/api/users", methods=["POST"])
+@require_admin
 def create_user():
     try:
         body = _json_body()
@@ -67,6 +89,7 @@ def create_user():
 
 
 @app.route("/api/users/<username>", methods=["PUT"])
+@require_admin
 def update_user(username: str):
     try:
         body = _json_body()
@@ -81,6 +104,7 @@ def update_user(username: str):
 
 
 @app.route("/api/users/<username>", methods=["DELETE"])
+@require_admin
 def disable_user(username: str):
     try:
         disabled = user_service.disable_user(username)
