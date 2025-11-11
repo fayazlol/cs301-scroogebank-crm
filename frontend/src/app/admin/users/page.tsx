@@ -30,6 +30,7 @@ interface BackendUser {
 // Frontend user interface
 interface User {
   id: string
+  username: string // Store username separately for API calls
   name: string
   email: string
   role: string
@@ -66,6 +67,7 @@ export default function ManageUsersPage() {
         // Map backend format to frontend format
         const mappedUsers: User[] = response.data.map((backendUser) => ({
           id: backendUser.id || backendUser.username,
+          username: backendUser.username, // Store actual username for API calls
           name: `${backendUser.given_name} ${backendUser.family_name}`,
           email: backendUser.email,
           role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
@@ -189,17 +191,40 @@ export default function ManageUsersPage() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                       <DropdownMenuItem
-                                        onClick={() => {
-                                          const backend = {
-                                            id: user.id,
-                                            username: user.id, // we used username as id mapping above
-                                            given_name: user.name.split(" ")[0] || "",
-                                            family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                            email: user.email,
-                                            role: user.role.toLowerCase(),
-                                          } as BackendUser
-                                          setSelectedUser(backend)
-                                          setEditUserOpen(true)
+                                        onClick={async () => {
+                                          // Fetch full user data to get all fields including username
+                                          try {
+                                            const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
+                                            if (response.data) {
+                                              setSelectedUser(response.data)
+                                              setEditUserOpen(true)
+                                            } else {
+                                              // Fallback: reconstruct from available data
+                                              const backend = {
+                                                id: user.id,
+                                                username: user.username,
+                                                given_name: user.name.split(" ")[0] || "",
+                                                family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                                email: user.email,
+                                                role: user.role.toLowerCase(),
+                                              } as BackendUser
+                                              setSelectedUser(backend)
+                                              setEditUserOpen(true)
+                                            }
+                                          } catch (err) {
+                                            console.error("Failed to fetch user details:", err)
+                                            // Fallback: use stored username
+                                            const backend = {
+                                              id: user.id,
+                                              username: user.username,
+                                              given_name: user.name.split(" ")[0] || "",
+                                              family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                              email: user.email,
+                                              role: user.role.toLowerCase(),
+                                            } as BackendUser
+                                            setSelectedUser(backend)
+                                            setEditUserOpen(true)
+                                          }
                                         }}
                                       >
                                         Edit User
