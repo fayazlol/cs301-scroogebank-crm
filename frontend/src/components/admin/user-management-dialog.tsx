@@ -35,12 +35,35 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
   const currentUser = typeof window !== "undefined" ? getUser() : null
   const isRootAdmin = currentUser?.username === "RootAdmin"
 
+  const isValidEmail = (value: string) => {
+    // simple, fast email check
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+  }
+
+  const validateForm = (): string | null => {
+    if (!username.trim()) return "Username is required"
+    if (!givenName.trim()) return "First name is required"
+    if (!familyName.trim()) return "Last name is required"
+    if (!email.trim()) return "Email is required"
+    if (!isValidEmail(email.trim())) return "Enter a valid email address"
+    if (role !== "agent" && role !== "admin") return "Role must be Agent or Administrator"
+    if (role === "admin" && !isRootAdmin) return "Only RootAdmin can create Administrator users"
+    return null
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setLoading(true)
 
     try {
+      // Client-side validation to save network calls
+      const validationError = validateForm()
+      if (validationError) {
+        setError(validationError)
+        return
+      }
+
       // Align payload to backend User model
       const response = await apiClient.post("/api/users", {
         username,
