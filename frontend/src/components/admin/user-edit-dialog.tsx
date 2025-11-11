@@ -176,10 +176,12 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
               Cancel
             </Button>
-            <Button type="button" variant="destructive" onClick={handleDisable} disabled={disabling} className="cursor-pointer ml-auto">
-              {disabling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Disable
-            </Button>
+            {username !== "RootAdmin" && (
+              <Button type="button" variant="destructive" onClick={handleDisable} disabled={disabling} className="cursor-pointer ml-auto">
+                {disabling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Disable
+              </Button>
+            )}
           </div>
         </form>
       </DialogContent>

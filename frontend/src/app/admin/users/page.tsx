@@ -229,9 +229,11 @@ export default function ManageUsersPage() {
                                       >
                                         Edit User
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem>
-                                        {user.status === "Active" ? "Disable User" : "Enable User"}
-                                      </DropdownMenuItem>
+                                      {user.username !== "RootAdmin" && (
+                                        <DropdownMenuItem>
+                                          {user.status === "Active" ? "Disable User" : "Enable User"}
+                                        </DropdownMenuItem>
+                                      )}
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </TableCell>
