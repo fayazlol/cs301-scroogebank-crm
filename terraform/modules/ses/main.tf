@@ -373,6 +373,78 @@ This is an automated message. Please do not reply to this email.
 EOT
 }
 
+resource "aws_ses_template" "client_verification_rejected" {
+  name    = "${var.project_name}-client-verification-rejected-${var.environment}"
+  subject = "Your Client Profile Verification Has Been Rejected"
+  html    = <<-EOT
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background-color: #f44336; color: white; padding: 20px; text-align: center; }
+    .content { background-color: #f9f9f9; padding: 30px; }
+    .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }
+    .alert { background-color: #ffebee; border-left: 4px solid #f44336; padding: 12px; margin: 15px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Verification Rejected</h1>
+    </div>
+    <div class="content">
+      <h2>Hello {{clientName}},</h2>
+      <p>We regret to inform you that your client profile verification has been rejected.</p>
+      <div class="alert">
+        <strong>Notice:</strong> Your client profile verification request could not be approved at this time.
+      </div>
+      <p><strong>Client Profile Details:</strong></p>
+      <ul>
+        <li>Client Name: {{clientName}}</li>
+        <li>Client Profile ending in: {{clientProfileLast4}}</li>
+        <li>Rejection Date: {{rejectedDate}}</li>
+        <li>Reviewed By: {{agentName}}</li>
+      </ul>
+      <p><em>For security, we only display the last 4 digits of your client profile number.</em></p>
+      <p>If you have any questions about this decision or need assistance with resubmitting your verification, please contact {{agentName}} or our support team.</p>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
+    </div>
+    <div class="footer">
+      <p>This is an automated message. Please do not reply to this email.</p>
+      <p>&copy; {{year}} ${var.project_name}. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+EOT
+  text    = <<-EOT
+Hello {{clientName}},
+
+We regret to inform you that your client profile verification has been rejected.
+
+Notice: Your client profile verification request could not be approved at this time.
+
+Client Profile Details:
+- Client Name: {{clientName}}
+- Client Profile ending in: {{clientProfileLast4}}
+- Rejection Date: {{rejectedDate}}
+- Reviewed By: {{agentName}}
+
+For security, we only display the last 4 digits of your client profile number.
+
+If you have any questions about this decision or need assistance with resubmitting your verification, please contact {{agentName}} or our support team.
+
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
+
+This is an automated message. Please do not reply to this email.
+
+© {{year}} ${var.project_name}. All rights reserved.
+EOT
+}
+
 resource "aws_ses_template" "client_deleted" {
   name    = "${var.project_name}-client-deleted-${var.environment}"
   subject = "Your Client Profile Has Been Deactivated"

@@ -263,4 +263,50 @@ class EmailNotifier:
         except Exception as e:
             logger.error(f"Failed to queue verification email for client {client_id}: {str(e)}", exc_info=True)
             return False
+    
+    def send_verification_rejected_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
+        """
+        Send rejection email when client verification is rejected.
+        
+        Args:
+            client_id: Client identifier
+            client_email: Client email address
+            client_name: Client full name
+            agent_name: Name of the agent who rejected the verification
+            
+        Returns:
+            bool: True if email queued successfully
+        """
+        if not self.email_queue_url:
+            logger.warning("EMAIL_QUEUE_URL not set, skipping verification rejection email")
+            return False
+        
+        try:
+            # Extract last 4 digits of client_id for security
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            
+            template_name = f"{self.project_name}-client-verification-rejected-{self.environment}"
+            message = {
+                'to': client_email,
+                'template': template_name,
+                'templateData': {
+                    'clientName': client_name,
+                    'clientProfileLast4': client_profile_last4,
+                    'agentName': agent_name,
+                    'rejectedDate': datetime.now().strftime('%Y-%m-%d'),
+                    'year': str(datetime.now().year)
+                }
+            }
+            
+            response = self.sqs.send_message(
+                QueueUrl=self.email_queue_url,
+                MessageBody=json.dumps(message)
+            )
+            
+            logger.info(f"Verification rejection email queued for client {client_id}, MessageId: {response['MessageId']}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to queue verification rejection email for client {client_id}: {str(e)}", exc_info=True)
+            return False
 

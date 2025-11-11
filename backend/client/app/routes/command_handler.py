@@ -461,6 +461,7 @@ class VerifyClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.verified_client = None
+        self.verification_status = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
@@ -483,8 +484,9 @@ class VerifyClientCommand(RouteCommand):
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            # Store client for email sending after commit
+            # Store client and status for email sending after commit
             self.verified_client = client
+            self.verification_status = status
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
             return client.model_dump(mode='json'), 200
             
@@ -493,17 +495,28 @@ class VerifyClientCommand(RouteCommand):
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification email after successful commit"""
-        if self.verified_client:
+        if self.verified_client and self.verification_status:
             from app.services.email_notifier import EmailNotifier
+            from app.models.enums import VerificationStatus
             email_notifier = EmailNotifier()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
             agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
-            email_notifier.send_verification_email(
-                client_id=self.verified_client.client_id,
-                client_email=self.verified_client.email,
-                client_name=client_full_name,
-                agent_name=agent_name
-            )
+            
+            # Send appropriate email based on verification status
+            if self.verification_status == VerificationStatus.VERIFIED:
+                email_notifier.send_verification_email(
+                    client_id=self.verified_client.client_id,
+                    client_email=self.verified_client.email,
+                    client_name=client_full_name,
+                    agent_name=agent_name
+                )
+            elif self.verification_status == VerificationStatus.REJECTED:
+                email_notifier.send_verification_rejected_email(
+                    client_id=self.verified_client.client_id,
+                    client_email=self.verified_client.email,
+                    client_name=client_full_name,
+                    agent_name=agent_name
+                )
 
 
 class DeleteClientCommand(RouteCommand):
