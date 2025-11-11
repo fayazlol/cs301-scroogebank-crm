@@ -42,6 +42,10 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
 
   const validateForm = (): string | null => {
     if (!username.trim()) return "Username is required"
+    // Cognito username rules: 1–128 chars; allowed A–Z a–z 0–9 _ + = , . @ -
+    if (!/^[A-Za-z0-9_+=,.@-]{1,128}$/.test(username.trim())) {
+      return "Username must be 1–128 chars and only letters, numbers, _ + = , . @ - (no spaces)."
+    }
     if (!givenName.trim()) return "First name is required"
     if (!familyName.trim()) return "Last name is required"
     if (!email.trim()) return "Email is required"

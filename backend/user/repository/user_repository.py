@@ -62,12 +62,17 @@ class UserRepository(BaseUserRepository):
         """Retrieve user by their email address"""
 
         try:
-            response = self.cognito_client.admin_get_user(
+            # Use ListUsers with filter on email; AdminGetUser requires Username, not email
+            response = self.cognito_client.list_users(
                 UserPoolId=self.user_pool_id,
-                Username=email.lower()
+                Filter=f'email = "{email.lower()}"',
+                Limit=1
             )
-            
-            return self._cognito_response_to_user(response)
+            users = response.get('Users', [])
+            if not users:
+                return None
+            # Convert from list_users format
+            return self._cognito_user_data_to_user(users[0])
             
         except ClientError as e:
             if e.response['Error']['Code'] == 'UserNotFoundException':

@@ -65,6 +65,12 @@ class UsernameValidator(Validator):
     def _validate_username(self, username: Optional[str]) -> None:
         if not username or not username.strip():
             raise InvalidUserDataError("Username is required")
+        # Enforce Cognito username rules: 1-128 chars, allowed: letters, numbers, plus, equals, comma, period, at, hyphen, underscore
+        # Reference pattern in AWS docs: [\\w+=,.@-]+
+        import re
+        pattern = re.compile(r'^[A-Za-z0-9_+=,.@-]{1,128}$')
+        if not pattern.match(username):
+            raise InvalidUserDataError("Username may contain letters, numbers, _ + = , . @ - and be 1-128 characters, with no spaces")
 
 
 class RoleValidator(Validator):
