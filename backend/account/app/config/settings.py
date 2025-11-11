@@ -25,7 +25,7 @@ class Settings:
     DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')  # Not used - ECS handles secret fetch
     
     # Redis Configuration - From ECS environment
-    REDIS_HOST: str = os.getenv('REDIS_HOST', '')
+    REDIS_HOST: str = os.getenv('REDIS_HOST', 'scrooge-crm-user-redis-dev.zbyxus.0001.apse1.cache.amazonaws.com')
     REDIS_PORT: int = int(os.getenv('REDIS_PORT', 6379))
     
     # CORS Configuration
