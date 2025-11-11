@@ -25,6 +25,7 @@ interface BackendUser {
   family_name: string
   email: string
   role: string
+  enabled?: boolean
 }
 
 // Frontend user interface
@@ -71,7 +72,7 @@ export default function ManageUsersPage() {
           name: `${backendUser.given_name} ${backendUser.family_name}`,
           email: backendUser.email,
           role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
-          status: "Active", // Default to Active since backend doesn't provide disabled status in User model
+          status: backendUser.enabled !== false ? "Active" : "Disabled", // Use enabled field from backend
         }))
         setUsers(mappedUsers)
       }
@@ -298,6 +299,7 @@ export default function ManageUsersPage() {
             family_name: selectedUser.family_name,
             email: selectedUser.email,
             role: (selectedUser.role as any) || "agent",
+            enabled: selectedUser.enabled,
           } : null}
           onOpenChange={(open) => {
             setEditUserOpen(open)

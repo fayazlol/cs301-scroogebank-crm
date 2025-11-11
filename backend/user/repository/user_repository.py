@@ -246,6 +246,9 @@ class UserRepository(BaseUserRepository):
         # Get user's role from groups
         role = self._get_user_role(response['Username'])
         
+        # Get enabled status from Cognito response
+        enabled = response.get('Enabled', True)
+        
         return User(
             id=attributes.get('sub', ''),
             username=response['Username'],
@@ -253,6 +256,7 @@ class UserRepository(BaseUserRepository):
             family_name=attributes.get('family_name', ''),
             email=attributes.get('email', ''),
             role=role,
+            enabled=enabled,
         )
     
     def _cognito_user_data_to_user(self, user_data: Dict) -> Optional[User]:
@@ -263,6 +267,9 @@ class UserRepository(BaseUserRepository):
             # Get user's role from groups
             role = self._get_user_role(user_data['Username'])
             
+            # Get enabled status from Cognito response
+            enabled = user_data.get('Enabled', True)
+            
             return User(
                 id=attributes.get('sub', ''),
                 username=user_data['Username'],
@@ -270,6 +277,7 @@ class UserRepository(BaseUserRepository):
                 family_name=attributes.get('family_name', ''),
                 email=attributes.get('email', ''),
                 role=role,
+                enabled=enabled,
             )
         except Exception:
             return None

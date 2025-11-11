@@ -8,6 +8,7 @@ class User(BaseModel):
 
     # Optional fields
     id: Optional[str] = Field(None, description="Cognito user ID (sub)")
+    enabled: Optional[bool] = Field(True, description="Whether the user account is enabled")
     
     # Required fields
     username: str = Field(None, max_length=128, description="User's username")

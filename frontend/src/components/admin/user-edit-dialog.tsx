@@ -19,6 +19,7 @@ export interface EditableUser {
   family_name: string
   email: string
   role: "admin" | "agent" | string
+  enabled?: boolean
 }
 
 interface UserEditDialogProps {
@@ -42,6 +43,7 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
   const isRootAdmin = currentUser?.username === "RootAdmin"
 
   const username = user?.username ?? ""
+  const isDisabled = user?.enabled === false
 
   useMemo(() => {
     if (user) {
@@ -139,50 +141,94 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
             <Input id="username" value={username} disabled className="bg-muted" />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="givenName">First Name</Label>
-              <Input id="givenName" value={givenName} onChange={(e) => setGivenName(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="familyName">Last Name</Label>
-              <Input id="familyName" value={familyName} onChange={(e) => setFamilyName(e.target.value)} required />
-            </div>
-          </div>
+           {isDisabled && (
+             <Alert>
+               <AlertCircle className="h-4 w-4" />
+               <AlertDescription>
+                 This user account is disabled and cannot be modified.
+               </AlertDescription>
+             </Alert>
+           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
+           <div className="grid grid-cols-2 gap-4">
+             <div className="space-y-2">
+               <Label htmlFor="givenName">First Name</Label>
+               <Input 
+                 id="givenName" 
+                 value={givenName} 
+                 onChange={(e) => setGivenName(e.target.value)} 
+                 required 
+                 disabled={username === "RootAdmin" || isDisabled}
+                 className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
+               />
+             </div>
+             <div className="space-y-2">
+               <Label htmlFor="familyName">Last Name</Label>
+               <Input 
+                 id="familyName" 
+                 value={familyName} 
+                 onChange={(e) => setFamilyName(e.target.value)} 
+                 required 
+                 disabled={username === "RootAdmin" || isDisabled}
+                 className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
+               />
+             </div>
+           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="role">Role</Label>
-            <Select value={role} onValueChange={(value: "admin" | "agent") => setRole(value)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="agent">Agent</SelectItem>
-                {isRootAdmin && <SelectItem value="admin">Administrator</SelectItem>}
-              </SelectContent>
-            </Select>
-          </div>
+           <div className="space-y-2">
+             <Label htmlFor="email">Email</Label>
+             <Input 
+               id="email" 
+               type="email" 
+               value={email} 
+               onChange={(e) => setEmail(e.target.value)} 
+               required 
+               disabled={username === "RootAdmin" || isDisabled}
+               className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
+             />
+             {username === "RootAdmin" && (
+               <p className="text-xs text-muted-foreground">
+                 RootAdmin account cannot be modified for security reasons.
+               </p>
+             )}
+           </div>
 
-          <div className="flex gap-3 pt-2">
-            <Button type="submit" disabled={saving} className="cursor-pointer">
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save
-            </Button>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            {username !== "RootAdmin" && (
-              <Button type="button" variant="destructive" onClick={handleDisable} disabled={disabling} className="cursor-pointer ml-auto">
-                {disabling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Disable
-              </Button>
-            )}
-          </div>
+           <div className="space-y-2">
+             <Label htmlFor="role">Role</Label>
+             <Select 
+               value={role} 
+               onValueChange={(value: "admin" | "agent") => setRole(value)}
+               disabled={username === "RootAdmin" || isDisabled}
+             >
+               <SelectTrigger className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}>
+                 <SelectValue />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="agent">Agent</SelectItem>
+                 {isRootAdmin && <SelectItem value="admin">Administrator</SelectItem>}
+               </SelectContent>
+             </Select>
+           </div>
+
+           <div className="flex gap-3 pt-2">
+             <Button 
+               type="submit" 
+               disabled={saving || username === "RootAdmin" || isDisabled} 
+               className="cursor-pointer"
+             >
+               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+               Save
+             </Button>
+             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
+               Cancel
+             </Button>
+             {username !== "RootAdmin" && (
+               <Button type="button" variant="destructive" onClick={handleDisable} disabled={disabling} className="cursor-pointer ml-auto">
+                 {disabling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                 Disable
+               </Button>
+             )}
+           </div>
         </form>
       </DialogContent>
     </Dialog>

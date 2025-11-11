@@ -90,6 +90,9 @@ class UserService(BaseUserService):
             if not existing_user:
                 raise UserNotFoundError(f"User with username '{username}' not found")
             
+            # Business rules (check after fetching user to get enabled status)
+            self.access_policy.assert_can_update(existing_user)
+            
             # Business validation: Check if email is being changed and already exists
             if 'email' in user_data and user_data['email'] != existing_user.email:
                 email_user = self.user_repository.get_user_by_email(user_data['email'])
