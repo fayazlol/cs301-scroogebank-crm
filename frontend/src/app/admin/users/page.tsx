@@ -8,9 +8,13 @@ import { UserPlus, MoreHorizontal, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Filter } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { UserManagementDialog } from "@/components/admin/user-management-dialog"
 import { UserEditDialog } from "@/components/admin/user-edit-dialog"
@@ -48,6 +52,8 @@ export default function ManageUsersPage() {
   const [error, setError] = useState<string | null>(null)
   const [editUserOpen, setEditUserOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<BackendUser | null>(null)
+  const [roleFilter, setRoleFilter] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<string | null>(null)
 
   useEffect(() => {
     fetchUsers()
@@ -118,13 +124,77 @@ export default function ManageUsersPage() {
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
-                        placeholder="Search by name or email..."
+                        placeholder="Search by name, email, or username..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-9"
                       />
                     </div>
-                    <Button variant="outline">Filter</Button>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className="gap-2">
+                          <Filter className="h-4 w-4" />
+                          Filter
+                          {(roleFilter || statusFilter) && (
+                            <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                              {(roleFilter ? 1 : 0) + (statusFilter ? 1 : 0)}
+                            </span>
+                          )}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-64" align="end">
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-medium">Filters</h4>
+                            {(roleFilter || statusFilter) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setRoleFilter(null)
+                                  setStatusFilter(null)
+                                }}
+                                className="h-8 px-2 text-xs"
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-sm font-medium">Role</Label>
+                            <Select
+                              value={roleFilter || "all"}
+                              onValueChange={(value) => setRoleFilter(value === "all" ? null : value)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">All Roles</SelectItem>
+                                <SelectItem value="Admin">Administrator</SelectItem>
+                                <SelectItem value="Agent">Agent</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-sm font-medium">Status</Label>
+                            <Select
+                              value={statusFilter || "all"}
+                              onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">All Status</SelectItem>
+                                <SelectItem value="Active">Active</SelectItem>
+                                <SelectItem value="Disabled">Disabled</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </div>
 
                   {/* Loading State */}
@@ -149,6 +219,7 @@ export default function ManageUsersPage() {
                         <TableHeader>
                           <TableRow>
                             <TableHead>Name</TableHead>
+                            <TableHead>Username</TableHead>
                             <TableHead>Email</TableHead>
                             <TableHead>Role</TableHead>
                             <TableHead>Status</TableHead>
@@ -158,16 +229,28 @@ export default function ManageUsersPage() {
                         <TableBody>
                           {users
                             .filter((user) => {
-                              if (!searchQuery) return true
-                              const query = searchQuery.toLowerCase()
-                              return (
-                                user.name.toLowerCase().includes(query) ||
-                                user.email.toLowerCase().includes(query)
-                              )
+                              // Search filter
+                              if (searchQuery) {
+                                const query = searchQuery.toLowerCase()
+                                const matchesSearch =
+                                  user.name.toLowerCase().includes(query) ||
+                                  user.email.toLowerCase().includes(query) ||
+                                  user.username.toLowerCase().includes(query)
+                                if (!matchesSearch) return false
+                              }
+                              
+                              // Role filter
+                              if (roleFilter && user.role !== roleFilter) return false
+                              
+                              // Status filter
+                              if (statusFilter && user.status !== statusFilter) return false
+                              
+                              return true
                             })
                             .map((user) => (
                               <TableRow key={user.id}>
                                 <TableCell className="font-medium">{user.name}</TableCell>
+                                <TableCell className="font-mono text-sm">{user.username}</TableCell>
                                 <TableCell>{user.email}</TableCell>
                                 <TableCell>{user.role}</TableCell>
                                 <TableCell>
@@ -241,15 +324,26 @@ export default function ManageUsersPage() {
                               </TableRow>
                             ))}
                           {users.filter((user) => {
-                            if (!searchQuery) return true
-                            const query = searchQuery.toLowerCase()
-                            return (
-                              user.name.toLowerCase().includes(query) ||
-                              user.email.toLowerCase().includes(query)
-                            )
-                          }).length === 0 && (
+                              // Search filter
+                              if (searchQuery) {
+                                const query = searchQuery.toLowerCase()
+                                const matchesSearch =
+                                  user.name.toLowerCase().includes(query) ||
+                                  user.email.toLowerCase().includes(query) ||
+                                  user.username.toLowerCase().includes(query)
+                                if (!matchesSearch) return false
+                              }
+                              
+                              // Role filter
+                              if (roleFilter && user.role !== roleFilter) return false
+                              
+                              // Status filter
+                              if (statusFilter && user.status !== statusFilter) return false
+                              
+                              return true
+                            }).length === 0 && (
                             <TableRow>
-                              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                 No users found
                               </TableCell>
                             </TableRow>
