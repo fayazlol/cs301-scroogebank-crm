@@ -1,9 +1,3 @@
-"""
-Cache decorators for repository methods.
-
-Simple decorators to cache GET operations and invalidate cache on write operations.
-"""
-
 from functools import wraps
 from typing import Callable, List
 import logging
@@ -29,19 +23,18 @@ def cache_result(key_prefix: str, ttl: int = 300):
         @wraps(func)
         def wrapper(*args, **kwargs):
             # Build cache key from function arguments
-            # args[0] is 'self', args[1] is typically the ID
+            # args[0] is 'self', args[1] is ID
             cache_key_parts = [key_prefix]
             if len(args) > 1:
-                cache_key_parts.append(str(args[1]))  # Add first argument (usually ID)
+                cache_key_parts.append(str(args[1])) 
             cache_key = ":".join(cache_key_parts)
             
-            # Try to get from cache
             redis_client = get_redis_client()
             cached_value = redis_client.get(cache_key)
             
             if cached_value is not None:
+                # Cache Hit - if finds key
                 logger.debug(f"Cache HIT: {cache_key}")
-                # Convert dict back to the model type if needed
                 return cached_value
             
             # Cache miss - call the actual function
@@ -56,7 +49,6 @@ def cache_result(key_prefix: str, ttl: int = 300):
                 elif hasattr(result, 'dict'):
                     cache_data = result.dict()
                 elif isinstance(result, list):
-                    # Handle list of models
                     cache_data = [
                         item.model_dump() if hasattr(item, 'model_dump') else 
                         item.dict() if hasattr(item, 'dict') else item

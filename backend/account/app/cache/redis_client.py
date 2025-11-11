@@ -1,10 +1,3 @@
-"""
-Redis Cache Client for Account Service
-
-Simple Redis client wrapper for caching account data.
-Handles connection management and provides basic get/set/delete operations.
-"""
-
 import redis
 import json
 import logging
@@ -25,59 +18,39 @@ def _json_serializer(obj):
     raise TypeError(f"Type {type(obj)} not serializable")
 
 
-class RedisClient:
-    """
-    Redis client wrapper for caching operations.
-    
-    Features:
-    - Connection pooling
-    - Automatic JSON serialization/deserialization
-    - Graceful degradation (returns None on errors, doesn't crash)
-    - TTL support
-    """
-    
+class RedisClient:  
     def __init__(self):
-        """Initialize Redis connection pool"""
         settings = get_settings()
         self._client = None
         
-        # Only initialize if Redis host is configured
         if settings.REDIS_HOST:
             try:
                 self._client = redis.Redis(
                     host=settings.REDIS_HOST,
                     port=settings.REDIS_PORT,
-                    decode_responses=True,  # Automatically decode bytes to strings
-                    socket_connect_timeout=2,  # 2 second connection timeout
+                    decode_responses=True, 
+                    socket_connect_timeout=2, 
                     socket_timeout=2,  # 2 second read/write timeout
                     retry_on_timeout=True,
-                    health_check_interval=30  # Check connection health every 30s
+                    health_check_interval=30  
                 )
                 # Test connection
                 self._client.ping()
-                msg = f"✓ Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}"
+                msg = f"Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}"
                 logger.info(msg)
-                print(msg)  # Ensure it appears in CloudWatch
+                print(msg)  
             except Exception as e:
-                msg = f"Redis connection failed: {e}. Caching disabled."
+                msg = f"Redis connection failed: {e}"
                 logger.warning(msg)
-                print(msg)  # Ensure it appears in CloudWatch
+                print(msg)  
                 self._client = None
         else:
-            msg = "Redis not configured. Caching disabled."
+            msg = "Redis not configured"
             logger.info(msg)
-            print(msg)  # Ensure it appears in CloudWatch
-    
+            print(msg) 
+
+#get cached values   
     def get(self, key: str) -> Optional[Any]:
-        """
-        Get value from cache.
-        
-        Args:
-            key: Cache key
-            
-        Returns:
-            Cached value (deserialized from JSON) or None if not found/error
-        """
         if not self._client:
             return None
         
@@ -93,19 +66,9 @@ class RedisClient:
             logger.warning(msg)
             print(f"[REDIS ERROR] {msg}")
             return None
-    
-    def set(self, key: str, value: Any, ttl: int = 300) -> bool:
-        """
-        Set value in cache with TTL.
         
-        Args:
-            key: Cache key
-            value: Value to cache (will be JSON serialized)
-            ttl: Time-to-live in seconds (default: 5 minutes)
-            
-        Returns:
-            True if successful, False otherwise
-        """
+ #set values in cache      
+    def set(self, key: str, value: Any, ttl: int = 300) -> bool:
         if not self._client:
             return False
         
@@ -119,17 +82,9 @@ class RedisClient:
             logger.warning(msg)
             print(f"[REDIS ERROR] {msg}")
             return False
-    
-    def delete(self, key: str) -> bool:
-        """
-        Delete key from cache.
         
-        Args:
-            key: Cache key to delete
-            
-        Returns:
-            True if successful, False otherwise
-        """
+#delete values in cache   
+    def delete(self, key: str) -> bool:
         if not self._client:
             return False
         
@@ -142,17 +97,9 @@ class RedisClient:
             logger.warning(msg)
             print(f"[REDIS ERROR] {msg}")
             return False
-    
+
+#delete based on patter matching (e.g., "accounts:agent:*"), returns number of keys   
     def delete_pattern(self, pattern: str) -> int:
-        """
-        Delete all keys matching a pattern.
-        
-        Args:
-            pattern: Redis key pattern (e.g., "accounts:agent:*")
-            
-        Returns:
-            Number of keys deleted
-        """
         if not self._client:
             return 0
         
@@ -180,18 +127,10 @@ class RedisClient:
         except:
             return False
 
-
 # Global Redis client instance
 _redis_client = None
 
-
 def get_redis_client() -> RedisClient:
-    """
-    Get global Redis client instance (singleton pattern).
-    
-    Returns:
-        RedisClient instance
-    """
     global _redis_client
     if _redis_client is None:
         _redis_client = RedisClient()
