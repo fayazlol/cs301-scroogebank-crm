@@ -76,7 +76,7 @@ def create_app():
     # support credentials so cookies can be used for authentication.
     # In production, replace the origin with your deployed frontend domain.
     import os
-    secret_key = os.getenv('FLASK_SECRET_KEY', 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2')
+    secret_key = os.getenv('FLASK_SECRET_KEY')
     if not secret_key:
         raise ValueError("FLASK_SECRET_KEY environment variable must be set for session management")
     app.config['SECRET_KEY'] = secret_key

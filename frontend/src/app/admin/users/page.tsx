@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/dist/client/components/navigation"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
@@ -14,72 +14,69 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { UserManagementDialog } from "@/components/admin/user-management-dialog"
 import { RoleGuard } from "@/components/auth/role-guard"
+import { apiClient } from "@/lib/api-client"
 
-// Placeholder data for CRM users
-const users = [
-  {
-    id: 1,
-    name: "Sarah Johnson",
-    email: "sarah.johnson@company.com",
-    role: "Admin",
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Michael Chen",
-    email: "michael.chen@company.com",
-    role: "Agent",
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Emily Rodriguez",
-    email: "emily.rodriguez@company.com",
-    role: "Agent",
-    status: "Disabled",
-  },
-  {
-    id: 4,
-    name: "David Thompson",
-    email: "david.thompson@company.com",
-    role: "Admin",
-    status: "Active",
-  },
-  {
-    id: 5,
-    name: "Jessica Williams",
-    email: "jessica.williams@company.com",
-    role: "Agent",
-    status: "Active",
-  },
-  {
-    id: 6,
-    name: "Robert Martinez",
-    email: "robert.martinez@company.com",
-    role: "Agent",
-    status: "Disabled",
-  },
-  {
-    id: 7,
-    name: "Amanda Foster",
-    email: "amanda.foster@company.com",
-    role: "Admin",
-    status: "Active",
-  },
-  {
-    id: 8,
-    name: "Christopher Lee",
-    email: "christopher.lee@company.com",
-    role: "Agent",
-    status: "Active",
-  },
-]
+// Backend user interface
+interface BackendUser {
+  id?: string
+  username: string
+  given_name: string
+  family_name: string
+  email: string
+  role: string
+}
+
+// Frontend user interface
+interface User {
+  id: string
+  name: string
+  email: string
+  role: string
+  status: string
+}
 
 export default function ManageUsersPage() {
   const router = useRouter()
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [showUserDialog, setShowUserDialog] = useState(false)
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
+
+  const fetchUsers = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const response = await apiClient.get<BackendUser[]>("/api/users")
+      
+      if (response.error) {
+        setError(response.error)
+        return
+      }
+
+      if (response.data) {
+        // Map backend format to frontend format
+        const mappedUsers: User[] = response.data.map((backendUser) => ({
+          id: backendUser.id || backendUser.username,
+          name: `${backendUser.given_name} ${backendUser.family_name}`,
+          email: backendUser.email,
+          role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
+          status: "Active", // Default to Active since backend doesn't provide disabled status in User model
+        }))
+        setUsers(mappedUsers)
+      }
+    } catch (err) {
+      console.error("Failed to fetch users:", err)
+      setError("Failed to load users. Please try again later.")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <RoleGuard requiredRole="admin">
@@ -124,60 +121,100 @@ export default function ManageUsersPage() {
                     <Button variant="outline">Filter</Button>
                   </div>
 
+                  {/* Loading State */}
+                  {loading && (
+                    <div className="text-center py-8 text-muted-foreground">Loading users...</div>
+                  )}
+
+                  {/* Error State */}
+                  {error && !loading && (
+                    <div className="text-center py-8">
+                      <p className="text-destructive mb-4">{error}</p>
+                      <Button onClick={fetchUsers} variant="outline">
+                        Retry
+                      </Button>
+                    </div>
+                  )}
+
                   {/* Data Table */}
-                  <div className="rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Email</TableHead>
-                          <TableHead>Role</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="w-[70px]">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {users.map((user) => (
-                          <TableRow key={user.id}>
-                            <TableCell className="font-medium">{user.name}</TableCell>
-                            <TableCell>{user.email}</TableCell>
-                            <TableCell>{user.role}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={user.status === "Active" ? "default" : "secondary"}
-                                className={
-                                  user.status === "Active"
-                                    ? "bg-green-100 text-green-700 hover:bg-green-100"
-                                    : "bg-red-100 text-red-700 hover:bg-red-100"
-                                }
-                              >
-                                {user.status}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                    <span className="sr-only">Open menu</span>
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => router.push(`/admin/users/${user.id}/edit`)}>
-                                    Edit User
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem>
-                                    {user.status === "Active" ? "Disable User" : "Enable User"}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem>Reset Password</DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </TableCell>
+                  {!loading && !error && (
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="w-[70px]">Actions</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                        </TableHeader>
+                        <TableBody>
+                          {users
+                            .filter((user) => {
+                              if (!searchQuery) return true
+                              const query = searchQuery.toLowerCase()
+                              return (
+                                user.name.toLowerCase().includes(query) ||
+                                user.email.toLowerCase().includes(query)
+                              )
+                            })
+                            .map((user) => (
+                              <TableRow key={user.id}>
+                                <TableCell className="font-medium">{user.name}</TableCell>
+                                <TableCell>{user.email}</TableCell>
+                                <TableCell>{user.role}</TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant={user.status === "Active" ? "default" : "secondary"}
+                                    className={
+                                      user.status === "Active"
+                                        ? "bg-green-100 text-green-700 hover:bg-green-100"
+                                        : "bg-red-100 text-red-700 hover:bg-red-100"
+                                    }
+                                  >
+                                    {user.status}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="ghost" size="icon">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                        <span className="sr-only">Open menu</span>
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem onClick={() => router.push(`/admin/users/${user.id}/edit`)}>
+                                        Edit User
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        {user.status === "Active" ? "Disable User" : "Enable User"}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>Reset Password</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          {users.filter((user) => {
+                            if (!searchQuery) return true
+                            const query = searchQuery.toLowerCase()
+                            return (
+                              user.name.toLowerCase().includes(query) ||
+                              user.email.toLowerCase().includes(query)
+                            )
+                          }).length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                No users found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -201,7 +238,14 @@ export default function ManageUsersPage() {
           </main>
         </div>
 
-        <UserManagementDialog open={showUserDialog} onOpenChange={setShowUserDialog} />
+        <UserManagementDialog 
+          open={showUserDialog} 
+          onOpenChange={setShowUserDialog}
+          onSuccess={() => {
+            fetchUsers()
+            setShowUserDialog(false)
+          }}
+        />
       </div>
     </RoleGuard>
   )
