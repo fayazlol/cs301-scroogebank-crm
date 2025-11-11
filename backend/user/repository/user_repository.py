@@ -271,7 +271,8 @@ class UserRepository(BaseUserRepository):
             
             # Return the first group as role, convert to lowercase
             role = groups[0].lower()
-            if role not in ['admin', 'agent']:
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if role not in valid_roles:
                 raise InvalidUserDataError(f"User {username} has invalid role: {role}")
             
             return role
@@ -283,8 +284,9 @@ class UserRepository(BaseUserRepository):
         """Add user to appropriate Cognito group"""
         try:
             # Validate role
-            if role not in ['admin', 'agent']:
-                raise InvalidUserDataError(f"Invalid role: {role}. Must be 'admin' or 'agent'")
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if role not in valid_roles:
+                raise InvalidUserDataError(f"Invalid role: {role}. Must be '{UserRole.ADMIN.value}' or '{UserRole.AGENT.value}'")
             
             # Convert role to capitalized group name for Cognito
             group_name = role.capitalize()
@@ -303,8 +305,9 @@ class UserRepository(BaseUserRepository):
         """Update user's role by changing their group membership"""
         try:
             # Validate role
-            if new_role not in ['admin', 'agent']:
-                raise InvalidUserDataError(f"Invalid role: {new_role}. Must be 'admin' or 'agent'")
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if new_role not in valid_roles:
+                raise InvalidUserDataError(f"Invalid role: {new_role}. Must be '{UserRole.ADMIN.value}' or '{UserRole.AGENT.value}'")
             
             # Get current groups
             response = self.cognito_client.admin_list_groups_for_user(
