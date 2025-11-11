@@ -96,7 +96,7 @@ class UserRepository(BaseUserRepository):
         
         try:
             # Create user in Cognito with invite email
-            # MessageAction='WELCOME' sends invite email with temporary password
+            # If MessageAction isn't set, Cognito defaults to sending welcome message via email
             response = self.cognito_client.admin_create_user(
                 UserPoolId=self.user_pool_id,
                 Username=user.username,
@@ -106,7 +106,8 @@ class UserRepository(BaseUserRepository):
                     {'Name': 'family_name', 'Value': user.family_name},
                     {'Name': 'email_verified', 'Value': 'true'}
                 ],
-                MessageAction='WELCOME'  # Send invite email with temporary password
+                DesiredDeliveryMediums=['EMAIL']  # Send welcome message via email
+                # MessageAction not specified = default behavior (sends welcome message with temp password)
             )
             
             # Get the created user's sub (ID) from attributes
