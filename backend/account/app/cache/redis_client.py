@@ -55,12 +55,18 @@ class RedisClient:
                 )
                 # Test connection
                 self._client.ping()
-                logger.info(f"✓ Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+                msg = f"✓ Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}"
+                logger.info(msg)
+                print(msg)  # Ensure it appears in CloudWatch
             except Exception as e:
-                logger.warning(f"Redis connection failed: {e}. Caching disabled.")
+                msg = f"Redis connection failed: {e}. Caching disabled."
+                logger.warning(msg)
+                print(msg)  # Ensure it appears in CloudWatch
                 self._client = None
         else:
-            logger.info("Redis not configured. Caching disabled.")
+            msg = "Redis not configured. Caching disabled."
+            logger.info(msg)
+            print(msg)  # Ensure it appears in CloudWatch
     
     def get(self, key: str) -> Optional[Any]:
         """
@@ -78,10 +84,14 @@ class RedisClient:
         try:
             value = self._client.get(key)
             if value:
+                print(f"[REDIS] Cache HIT: {key}")
                 return json.loads(value)
+            print(f"[REDIS] Cache MISS: {key}")
             return None
         except Exception as e:
-            logger.warning(f"Redis GET error for key '{key}': {e}")
+            msg = f"Redis GET error for key '{key}': {e}"
+            logger.warning(msg)
+            print(f"[REDIS ERROR] {msg}")
             return None
     
     def set(self, key: str, value: Any, ttl: int = 300) -> bool:
@@ -102,9 +112,12 @@ class RedisClient:
         try:
             serialized = json.dumps(value, default=_json_serializer)
             self._client.setex(key, ttl, serialized)
+            print(f"[REDIS] Cache SET: {key} (TTL: {ttl}s)")
             return True
         except Exception as e:
-            logger.warning(f"Redis SET error for key '{key}': {e}")
+            msg = f"Redis SET error for key '{key}': {e}"
+            logger.warning(msg)
+            print(f"[REDIS ERROR] {msg}")
             return False
     
     def delete(self, key: str) -> bool:
@@ -122,9 +135,12 @@ class RedisClient:
         
         try:
             self._client.delete(key)
+            print(f"[REDIS] Cache DELETE: {key}")
             return True
         except Exception as e:
-            logger.warning(f"Redis DELETE error for key '{key}': {e}")
+            msg = f"Redis DELETE error for key '{key}': {e}"
+            logger.warning(msg)
+            print(f"[REDIS ERROR] {msg}")
             return False
     
     def delete_pattern(self, pattern: str) -> int:
@@ -143,10 +159,14 @@ class RedisClient:
         try:
             keys = self._client.keys(pattern)
             if keys:
-                return self._client.delete(*keys)
+                deleted = self._client.delete(*keys)
+                print(f"[REDIS] Cache INVALIDATED: {pattern} ({deleted} keys deleted)")
+                return deleted
             return 0
         except Exception as e:
-            logger.warning(f"Redis DELETE_PATTERN error for pattern '{pattern}': {e}")
+            msg = f"Redis DELETE_PATTERN error for pattern '{pattern}': {e}"
+            logger.warning(msg)
+            print(f"[REDIS ERROR] {msg}")
             return 0
     
     def is_connected(self) -> bool:
