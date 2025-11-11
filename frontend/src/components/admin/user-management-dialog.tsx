@@ -20,11 +20,12 @@ interface UserManagementDialogProps {
 }
 
 export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserManagementDialogProps) {
-  const [firstName, setFirstName] = useState("")
-  const [lastName, setLastName] = useState("")
+  // Backend expects: username, given_name, family_name, email, role
+  const [username, setUsername] = useState("")
+  const [givenName, setGivenName] = useState("")
+  const [familyName, setFamilyName] = useState("")
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<"admin" | "agent">("agent")
-  const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -39,12 +40,13 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
     setLoading(true)
 
     try {
+      // Align payload to backend User model
       const response = await apiClient.post("/api/users", {
-        firstName,
-        lastName,
+        username,
+        given_name: givenName,
+        family_name: familyName,
         email,
         role,
-        password,
       })
 
       if (response.error) {
@@ -52,11 +54,11 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
       }
 
       // Reset form
-      setFirstName("")
-      setLastName("")
+      setUsername("")
+      setGivenName("")
+      setFamilyName("")
       setEmail("")
       setRole("agent")
-      setPassword("")
 
       if (onSuccess) onSuccess()
       onOpenChange(false)
@@ -83,15 +85,20 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
             </Alert>
           )}
 
+          <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="firstName">First Name</Label>
-              <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+              <Label htmlFor="givenName">First Name</Label>
+              <Input id="givenName" value={givenName} onChange={(e) => setGivenName(e.target.value)} required />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="lastName">Last Name</Label>
-              <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+              <Label htmlFor="familyName">Last Name</Label>
+              <Input id="familyName" value={familyName} onChange={(e) => setFamilyName(e.target.value)} required />
             </div>
           </div>
 
@@ -111,17 +118,6 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
                 {isRootAdmin && <SelectItem value="admin">Administrator</SelectItem>}
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>
