@@ -24,6 +24,10 @@ class Settings:
     USE_IAM_AUTH: bool = os.getenv('USE_IAM_AUTH', 'False').lower() == 'true'
     DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')
     
+    # Redis Cache Configuration
+    REDIS_HOST: Optional[str] = os.getenv('REDIS_HOST')
+    REDIS_PORT: int = int(os.getenv('REDIS_PORT', '6379'))
+    
     APP_NAME: str = "Client Service"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = os.getenv('DEBUG', 'False').lower() == 'true'
