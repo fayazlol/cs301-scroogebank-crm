@@ -142,7 +142,7 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
           </div>
 
            {isDisabled && (
-             <Alert>
+             <Alert variant="destructive">
                <AlertCircle className="h-4 w-4" />
                <AlertDescription>
                  This user account is disabled and cannot be modified.
@@ -187,9 +187,12 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
                className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
              />
              {username === "RootAdmin" && (
-               <p className="text-xs text-muted-foreground">
-                 RootAdmin account cannot be modified for security reasons.
-               </p>
+               <Alert variant="destructive" className="mt-2">
+                 <AlertCircle className="h-4 w-4" />
+                 <AlertDescription>
+                   RootAdmin account cannot be modified for security reasons.
+                 </AlertDescription>
+               </Alert>
              )}
            </div>
 
@@ -223,9 +226,15 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
                Cancel
              </Button>
              {username !== "RootAdmin" && (
-               <Button type="button" variant="destructive" onClick={handleDisable} disabled={disabling} className="cursor-pointer ml-auto">
+               <Button 
+                 type="button" 
+                 variant="destructive" 
+                 onClick={handleDisable} 
+                 disabled={disabling || isDisabled} 
+                 className="cursor-pointer ml-auto"
+               >
                  {disabling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                 Disable
+                 {isDisabled ? "Disabled" : "Disable"}
                </Button>
              )}
            </div>
