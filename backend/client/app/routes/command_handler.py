@@ -64,6 +64,38 @@ class RouteCommand(ABC):
         
         return agent_name
     
+    def _format_updated_fields(self, field_names: list) -> list:
+        """
+        Format field names from snake_case to readable format.
+        
+        Args:
+            field_names: List of field names in snake_case
+            
+        Returns:
+            List of formatted field names (e.g., "first_name" -> "First Name")
+        """
+        field_mapping = {
+            'first_name': 'First Name',
+            'last_name': 'Last Name',
+            'date_of_birth': 'Date of Birth',
+            'gender': 'Gender',
+            'email': 'Email',
+            'phone': 'Phone',
+            'address': 'Address',
+            'city': 'City',
+            'state': 'State',
+            'country': 'Country',
+            'postal_code': 'Postal Code',
+            'verification_status': 'Verification Status',
+            'is_active': 'Account Status'
+        }
+        
+        formatted = []
+        for field in field_names:
+            formatted.append(field_mapping.get(field, field.replace('_', ' ').title()))
+        
+        return formatted
+    
     def execute(self) -> tuple[Any, int]:
         """
         Template method that handles common concerns.
@@ -307,6 +339,7 @@ class UpdateClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.updated_client = None
+        self.updated_fields = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
@@ -344,6 +377,9 @@ class UpdateClientCommand(RouteCommand):
                         payload['date_of_birth'] = parsed_date
             
             update_data = ClientUpdate(**payload)
+            # Store updated fields for email notification
+            self.updated_fields = list(update_data.dict(exclude_unset=True).keys())
+            
             client = self.service.update_client(self.client_id, update_data)
             
             if not client:
@@ -398,12 +434,17 @@ class UpdateClientCommand(RouteCommand):
                 agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
                 
+                # Format updated fields for display
+                updated_attributes = self._format_updated_fields(self.updated_fields) if self.updated_fields else []
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Updated fields: {self.updated_fields}, Formatted: {updated_attributes} ===")
+                
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Attempting to send update email to {self.updated_client.email}, Name: {client_full_name} ===")
                 success = email_notifier.send_update_email(
                     client_id=self.updated_client.client_id,
                     client_email=self.updated_client.email,
                     client_name=client_full_name,
-                    agent_name=agent_name
+                    agent_name=agent_name,
+                    updated_attributes=updated_attributes
                 )
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Update email send result: {success} ===")
             except Exception as e:

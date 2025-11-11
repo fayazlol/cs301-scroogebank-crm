@@ -112,7 +112,7 @@ class EmailNotifier:
             logger.error(f"=== EMAIL_NOTIFIER: Exception details - QueueUrl={self.email_queue_url}, Message={json.dumps(message) if 'message' in locals() else 'N/A'} ===")
             return False
     
-    def send_update_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
+    def send_update_email(self, client_id: str, client_email: str, client_name: str, agent_name: str, updated_attributes: list = None) -> bool:
         """
         Send notification email when client information is updated.
         
@@ -121,12 +121,13 @@ class EmailNotifier:
             client_email: Client email address
             client_name: Client full name
             agent_name: Name of the agent who made the update
+            updated_attributes: List of formatted attribute names that were updated (e.g., ["First Name", "Email"])
             
         Returns:
             bool: True if email queued successfully
         """
         logger.info(f"=== EMAIL_NOTIFIER: send_update_email called for client {client_id} ===")
-        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_name={agent_name} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_name={agent_name}, updated_attributes={updated_attributes} ===")
         logger.info(f"=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL = {self.email_queue_url} ===")
         
         if not self.email_queue_url:
@@ -137,6 +138,11 @@ class EmailNotifier:
         try:
             template_name = f"{self.project_name}-client-updated-{self.environment}"
             logger.info(f"=== EMAIL_NOTIFIER: Template name: {template_name} ===")
+            
+            # Format updated attributes for template
+            updated_attrs_list = updated_attributes if updated_attributes else []
+            updated_attrs_text = ', '.join(updated_attrs_list) if updated_attrs_list else 'account information'
+            
             message = {
                 'to': client_email,
                 'template': template_name,
@@ -144,6 +150,8 @@ class EmailNotifier:
                     'clientName': client_name,
                     'updateDate': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
                     'agentName': agent_name,
+                    'updatedAttributes': updated_attrs_list,
+                    'updatedAttributesText': updated_attrs_text,
                     'year': str(datetime.now().year)
                 }
             }
@@ -183,7 +191,7 @@ class EmailNotifier:
         
         try:
             # Extract last 4 digits of client_id for security
-            account_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
             
             template_name = f"{self.project_name}-client-deleted-{self.environment}"
             message = {
@@ -191,7 +199,7 @@ class EmailNotifier:
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
-                    'accountLast4': account_last4,
+                    'clientProfileLast4': client_profile_last4,
                     'agentName': agent_name,
                     'deleteDate': datetime.now().strftime('%Y-%m-%d'),
                     'year': str(datetime.now().year)
@@ -229,7 +237,7 @@ class EmailNotifier:
         
         try:
             # Extract last 4 digits of client_id for security
-            account_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
             
             template_name = f"{self.project_name}-client-verified-{self.environment}"
             message = {
@@ -237,7 +245,7 @@ class EmailNotifier:
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
-                    'accountLast4': account_last4,
+                    'clientProfileLast4': client_profile_last4,
                     'agentName': agent_name,
                     'verifiedDate': datetime.now().strftime('%Y-%m-%d'),
                     'year': str(datetime.now().year)
