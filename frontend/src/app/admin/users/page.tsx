@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { UserManagementDialog } from "@/components/admin/user-management-dialog"
+import { UserEditDialog } from "@/components/admin/user-edit-dialog"
 import { RoleGuard } from "@/components/auth/role-guard"
 import { apiClient } from "@/lib/api-client"
 
@@ -43,6 +44,8 @@ export default function ManageUsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [editUserOpen, setEditUserOpen] = useState(false)
+  const [selectedUser, setSelectedUser] = useState<BackendUser | null>(null)
 
   useEffect(() => {
     fetchUsers()
@@ -185,13 +188,25 @@ export default function ManageUsersPage() {
                                       </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
-                                      <DropdownMenuItem onClick={() => router.push(`/admin/users/${user.id}/edit`)}>
+                                      <DropdownMenuItem
+                                        onClick={() => {
+                                          const backend = {
+                                            id: user.id,
+                                            username: user.id, // we used username as id mapping above
+                                            given_name: user.name.split(" ")[0] || "",
+                                            family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                            email: user.email,
+                                            role: user.role.toLowerCase(),
+                                          } as BackendUser
+                                          setSelectedUser(backend)
+                                          setEditUserOpen(true)
+                                        }}
+                                      >
                                         Edit User
                                       </DropdownMenuItem>
                                       <DropdownMenuItem>
                                         {user.status === "Active" ? "Disable User" : "Enable User"}
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem>Reset Password</DropdownMenuItem>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </TableCell>
@@ -244,6 +259,28 @@ export default function ManageUsersPage() {
           onSuccess={() => {
             fetchUsers()
             setShowUserDialog(false)
+          }}
+        />
+
+        <UserEditDialog
+          open={editUserOpen}
+          user={selectedUser ? {
+            id: selectedUser.id,
+            username: selectedUser.username || selectedUser.id || "",
+            given_name: selectedUser.given_name,
+            family_name: selectedUser.family_name,
+            email: selectedUser.email,
+            role: (selectedUser.role as any) || "agent",
+          } : null}
+          onOpenChange={(open) => {
+            setEditUserOpen(open)
+            if (!open) setSelectedUser(null)
+          }}
+          onSaved={() => {
+            fetchUsers()
+          }}
+          onDisabled={() => {
+            fetchUsers()
           }}
         />
       </div>
