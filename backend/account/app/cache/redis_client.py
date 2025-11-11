@@ -9,9 +9,20 @@ import redis
 import json
 import logging
 from typing import Optional, Any
+from datetime import date, datetime
+from decimal import Decimal
 from app.config.settings import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+def _json_serializer(obj):
+    """Custom JSON serializer for objects not serializable by default json module"""
+    if isinstance(obj, (date, datetime)):
+        return obj.isoformat()
+    if isinstance(obj, Decimal):
+        return str(obj)
+    raise TypeError(f"Type {type(obj)} not serializable")
 
 
 class RedisClient:
@@ -89,7 +100,7 @@ class RedisClient:
             return False
         
         try:
-            serialized = json.dumps(value)
+            serialized = json.dumps(value, default=_json_serializer)
             self._client.setex(key, ttl, serialized)
             return True
         except Exception as e:
