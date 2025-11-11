@@ -454,39 +454,63 @@ class UpdateClientCommand(RouteCommand):
             logger.warning("=== UPDATE_CLIENT_EMAIL: No client updated (self.updated_client is None), skipping email ===")
 
 
+class VerificationCommandFactory:
+    """
+    Factory for creating verification command instances.
+    
+    Follows Factory Pattern to create appropriate command based on verification status.
+    Maintains Single Responsibility Principle by separating command creation logic.
+    """
+    
+    @staticmethod
+    def create(client_id: str, status: str) -> RouteCommand:
+        """
+        Create appropriate verification command based on status.
+        
+        Args:
+            client_id: Client identifier
+            status: Verification status ("Verified" or "Rejected")
+            
+        Returns:
+            RouteCommand: Appropriate command instance
+            
+        Raises:
+            ValueError: If status is invalid
+        """
+        from app.models.enums import VerificationStatus
+        
+        try:
+            verification_status = VerificationStatus(status)
+        except ValueError:
+            raise ValueError(f'Invalid status: {status}. Must be "Verified" or "Rejected"')
+        
+        if verification_status == VerificationStatus.VERIFIED:
+            return VerifyClientCommand(client_id)
+        elif verification_status == VerificationStatus.REJECTED:
+            return RejectClientVerificationCommand(client_id)
+        else:
+            raise ValueError(f'Unsupported verification status: {status}')
+
+
 class VerifyClientCommand(RouteCommand):
-    """Command for updating client verification status"""
+    """Command for verifying client identity (Verified status)"""
     
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
         self.verified_client = None
-        self.verification_status = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
-        from pydantic import ValidationError
         
         try:
-            payload = request.get_json() or {}
-            status_str = payload.get('status')
-            
-            if not status_str:
-                return {'error': 'Status is required. Must be "Verified" or "Rejected"'}, 400
-            
-            # Convert string to enum
-            try:
-                status = VerificationStatus(status_str)
-            except ValueError:
-                return {'error': f'Invalid status: {status_str}. Must be "Verified" or "Rejected"'}, 400
-            
-            client = self.service.update_verification_status(self.client_id, status)
+            client = self.service.update_verification_status(self.client_id, VerificationStatus.VERIFIED)
             
             if not client:
                 return {'error': 'Client not found'}, 404
-            # Store client and status for email sending after commit
+            
+            # Store client for email sending after commit
             self.verified_client = client
-            self.verification_status = status
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
             return client.model_dump(mode='json'), 200
             
@@ -494,29 +518,60 @@ class VerifyClientCommand(RouteCommand):
             return {'error': str(e)}, 400
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
-        """Send verification email after successful commit"""
-        if self.verified_client and self.verification_status:
+        """Send verification success email after successful commit"""
+        if self.verified_client:
             from app.services.email_notifier import EmailNotifier
-            from app.models.enums import VerificationStatus
             email_notifier = EmailNotifier()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
             agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
             
-            # Send appropriate email based on verification status
-            if self.verification_status == VerificationStatus.VERIFIED:
-                email_notifier.send_verification_email(
-                    client_id=self.verified_client.client_id,
-                    client_email=self.verified_client.email,
-                    client_name=client_full_name,
-                    agent_name=agent_name
-                )
-            elif self.verification_status == VerificationStatus.REJECTED:
-                email_notifier.send_verification_rejected_email(
-                    client_id=self.verified_client.client_id,
-                    client_email=self.verified_client.email,
-                    client_name=client_full_name,
-                    agent_name=agent_name
-                )
+            email_notifier.send_verification_email(
+                client_id=self.verified_client.client_id,
+                client_email=self.verified_client.email,
+                client_name=client_full_name,
+                agent_name=agent_name
+            )
+
+
+class RejectClientVerificationCommand(RouteCommand):
+    """Command for rejecting client verification (Rejected status)"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+        self.rejected_client = None
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        from app.models.enums import VerificationStatus
+        
+        try:
+            client = self.service.update_verification_status(self.client_id, VerificationStatus.REJECTED)
+            
+            if not client:
+                return {'error': 'Client not found'}, 404
+            
+            # Store client for email sending after commit
+            self.rejected_client = client
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 200
+            
+        except ValueError as e:
+            return {'error': str(e)}, 400
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send verification rejection email after successful commit"""
+        if self.rejected_client:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            client_full_name = f"{self.rejected_client.first_name} {self.rejected_client.last_name}"
+            agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
+            
+            email_notifier.send_verification_rejected_email(
+                client_id=self.rejected_client.client_id,
+                client_email=self.rejected_client.email,
+                client_name=client_full_name,
+                agent_name=agent_name
+            )
 
 
 class DeleteClientCommand(RouteCommand):
