@@ -1,12 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Eye, Edit, Trash2, CheckCircle, XCircle, Camera } from "lucide-react"
-import { getUser } from "@/lib/auth"
-import { useRouter } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,20 +10,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-
-interface Client {
-  id: string
-  firstName: string
-  lastName: string
-  email: string
-  phoneNumber: string
-  verificationStatus: "Pending" | "Verified" | "Rejected"
-  accountCount: number
-}
+import { getUser } from "@/lib/auth"
+import { fetchClientsForAgent, deleteClient, type ClientModel } from "@/lib/clients-service"
+import { CheckCircle, Edit, Eye, Trash2, XCircle } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 
 export function ClientList() {
-  const [clients, setClients] = useState<Client[]>([])
+  const [clients, setClients] = useState<ClientModel[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteClientId, setDeleteClientId] = useState<string | null>(null)
   const router = useRouter()
@@ -41,12 +32,12 @@ export function ClientList() {
 
   const fetchClients = async () => {
     try {
-      const user = getUser()
-      const response = await fetch(`/api/clients?agentId=${user?.id}`)
-      const data = await response.json()
-      setClients(data)
+      setLoading(true)
+      const clientsData = await fetchClientsForAgent()
+      setClients(clientsData)
     } catch (error) {
       console.error("Failed to fetch clients:", error)
+      setClients([])
     } finally {
       setLoading(false)
     }
@@ -54,7 +45,7 @@ export function ClientList() {
 
   const handleDelete = async (clientId: string) => {
     try {
-      await fetch(`/api/clients/${clientId}`, { method: "DELETE" })
+      await deleteClient(clientId)
       await fetchClients()
     } catch (error) {
       console.error("Failed to delete client:", error)
@@ -120,18 +111,13 @@ export function ClientList() {
                     <TableCell>{client.accountCount}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        {client.verificationStatus === "Pending" && (
-                          <Button variant="ghost" size="sm">
-                            <Camera className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/${client.id}`)}>
+                        <Button variant="ghost" size="sm" onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}>
                           <Eye className="h-4 w-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => router.push(`/agent/clients/${client.id}/edit`)}
+                          onClick={() => router.push(`/agent/clients/edit?id=${client.id}`)}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -153,12 +139,17 @@ export function ClientList() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the client profile and all associated accounts.
+              The client profile will no longer be accessible, but will be kept for compliance and auditing purposes. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteClientId && handleDelete(deleteClientId)}>Delete</AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => deleteClientId && handleDelete(deleteClientId)}
+              className="font-semibold px-6 py-2.5 rounded-md shadow hover:shadow-lg transform hover:scale-[1.02] transition-all duration-150"
+            >
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

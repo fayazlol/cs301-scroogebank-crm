@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/header"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Sidebar } from "@/components/layout/sidebar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatDistanceToNow } from "date-fns"
 import { getUser } from "@/lib/auth"
@@ -29,7 +30,54 @@ export default function ActivityPage() {
   const [filter, setFilter] = useState<string>("all")
 
   useEffect(() => {
-    fetchActivities()
+    // fetchActivities()
+    setActivities([
+  {
+    id: "1",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Create" as const,
+    attribute: "Client Profile",
+    beforeValue: "",
+    afterValue: "Alice Johnson",
+    dateTime: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+  },
+  {
+    id: "2",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Update" as const,
+    attribute: "Address",
+    beforeValue: "123 Old St",
+    afterValue: "123 Orchard Road",
+    dateTime: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+  },
+  {
+    id: "3",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Create" as const,
+    attribute: "Account",
+    beforeValue: "",
+    afterValue: "Savings Account",
+    dateTime: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+  },
+  {
+    id: "4",
+    agentId: "2",
+    agentName: "John Agent",
+    clientId: "C001",
+    action: "Read" as const,
+    attribute: "Client Profile",
+    beforeValue: "",
+    afterValue: "",
+    dateTime: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+  },
+]) // Placeholder until API is ready
+    setLoading(false)
   }, [])
 
   const fetchActivities = async () => {

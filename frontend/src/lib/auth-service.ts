@@ -1,11 +1,15 @@
+import config from "./config"
 
 export interface User {
   email: string
   family_name?: string
   given_name?: string
-  sub: string
+  sub?: string
+  id?: string
   preferred_username?: string
+  username?: string
   group?: string
+  role?: string
 }
 
 export interface AuthResponse {
@@ -14,7 +18,7 @@ export interface AuthResponse {
 }
 
 class AuthService {
-  private backendUrl = 'http://localhost:5234'
+  private backendUrl = config.backendUrl
   private authCheckPromise: Promise<AuthResponse> | null = null
 
   /*Check if user is authenticated by calling frontend API*/
@@ -35,7 +39,7 @@ class AuthService {
 
   private async performAuthCheck(): Promise<AuthResponse> {
     try {
-      const response = await fetch('http://localhost:5234/api/auth/status', {
+      const response = await fetch(`${this.backendUrl}/api/auth/status`, {
         method: 'GET',
         credentials: 'include', 
         headers: {
@@ -130,8 +134,10 @@ class AuthService {
    * Check if user has required role
    */
   hasRole(user: User | null, requiredRole: 'admin' | 'agent'): boolean {
-    if (!user || !user.group) return false
-    return user.group.toLowerCase() === requiredRole.toLowerCase()
+    if (!user) return false
+    const role = user.group || user.role
+    if (!role) return false
+    return role.toLowerCase() === requiredRole.toLowerCase()
   }
 }
 

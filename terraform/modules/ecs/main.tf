@@ -1,23 +1,8 @@
 # -----------------------------------------------------------------------------
 # ECR (Elastic Container Registry) REPOSITORY
-# A private Docker image registry to store your application's container images.
 # -----------------------------------------------------------------------------
-resource "aws_ecr_repository" "main" {
+data "aws_ecr_repository" "main" {
   name = "${var.project_name}-app-${var.environment}"
-
-  # can enable if we can afford, its like 0.09 per image scanned
-  # image_scanning_configuration {
-  #   scan_on_push = true
-  # }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-
-  tags = {
-    Name        = "${var.project_name}-app-${var.environment}"
-    Environment = var.environment
-  }
 }
 
 # -----------------------------------------------------------------------------
@@ -36,7 +21,7 @@ resource "aws_ecs_task_definition" "main" {
 
   container_definitions = jsonencode([{
     name      = "${var.project_name}-container"
-    image     = "${aws_ecr_repository.main.repository_url}:latest"
+    image     = "${data.aws_ecr_repository.main.repository_url}:latest"
     essential = true
     
     portMappings = [{
@@ -46,15 +31,24 @@ resource "aws_ecs_task_definition" "main" {
     }]
 
     # Environment variables for database and application configuration
-    environment = [
+    environment = concat([
       { name = "DB_HOST", value = var.db_endpoint },
       { name = "DB_NAME", value = var.db_name },
       { name = "DB_USER", value = var.db_username },
       { name = "DB_PORT", value = "5432" },
+      { name = "PORT", value = tostring(var.container_port) },
       { name = "REDIS_HOST", value = var.redis_endpoint },
       { name = "REDIS_PORT", value = tostring(var.redis_port) },
-      { name = "ENVIRONMENT", value = var.environment }
-    ]
+      { name = "ENVIRONMENT", value = var.environment },
+      { name = "DB_SECRET_ARN", value = var.db_password_secret_arn },
+      { name = "COGNITO_REGION", value = var.cognito_region },
+      { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
+      { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id }
+    ],
+    var.email_queue_url != "" ? [
+      { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
+    ] : []
+    )
 
     # Secrets from AWS Secrets Manager
     secrets = [
@@ -91,7 +85,8 @@ resource "aws_ecs_service" "main" {
   cluster         = var.ecs_cluster_name
   task_definition = aws_ecs_task_definition.main.arn
   launch_type     = "FARGATE"
-  desired_count   = 2 
+  desired_count   = 2
+  enable_execute_command = true 
 
   network_configuration {
     subnets         = var.private_subnet_ids
@@ -106,6 +101,8 @@ resource "aws_ecs_service" "main" {
 
   # Health check grace period to give container time to start
   health_check_grace_period_seconds = 120
+
+  depends_on = [aws_lb_listener_rule.main]
 
   # Ignore changes to desired_count since auto scaling will manage it
   lifecycle {

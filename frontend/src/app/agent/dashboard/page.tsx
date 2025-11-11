@@ -4,13 +4,11 @@ import { useEffect, useState } from "react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Users, UserPlus, Building2, Activity } from "lucide-react"
-import { ClientList } from "@/components/agent/client-list"
+import { Users, Building2, Activity } from "lucide-react"
 import { ActivityLog } from "@/components/agent/activity-log"
-import { CreateClientDialog } from "@/components/agent/create-client-dialog"
 import { getUser } from "@/lib/auth"
 import { RoleGuard } from "@/components/auth/role-guard"
+import { apiClient } from "@/lib/api-client"
 
 interface DashboardStats {
   totalClients: number
@@ -26,19 +24,25 @@ export default function AgentDashboard() {
     pendingVerifications: 0,
     recentActivities: 0,
   })
-    const [setShowClientDialog] = useState(false)
-    const [refreshKey] = useState(0)
 
   useEffect(() => {
-    fetchStats()
-  }, [refreshKey])
+    // Placeholder stats until API is implemented
+    setStats({
+      totalClients: 10,
+      totalAccounts: 5,
+      pendingVerifications: 2,
+      recentActivities: 15,
+    })
+    // fetchStats()
+  }, [])
 
   const fetchStats = async () => {
     try {
       const user = getUser()
-      const response = await fetch(`/api/agent/stats?agentId=${user?.id}`)
-      const data = await response.json()
-      setStats(data)
+      const response = await apiClient.get<DashboardStats>(`/api/agent/stats?agentId=${user?.id}`)
+      if (response.data) {
+        setStats(response.data)
+      }
     } catch (error) {
       console.error("Failed to fetch stats:", error)
     }

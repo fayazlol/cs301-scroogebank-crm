@@ -1,5 +1,18 @@
 import { User, authService } from './auth-service'
 
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null
+  const encodedName = `${encodeURIComponent(name)}=`
+  const parts = document.cookie.split(';')
+  for (const part of parts) {
+    const trimmed = part.trim()
+    if (trimmed.startsWith(encodedName)) {
+      return decodeURIComponent(trimmed.substring(encodedName.length))
+    }
+  }
+  return null
+}
+
 // Frontend User interface 
 export interface FrontendUser {
   id: string
@@ -12,13 +25,18 @@ export interface FrontendUser {
 
 // Convert backend User in users/models.py to FrontendUser interface
 export function userToFrontendUser(user: User): FrontendUser {
+  // Normalize Cognito and backend-specific keys so UI always has a consistent shape
+  const id = user.sub || user.id || ''
+  const role = (user.group || user.role || 'agent').toLowerCase() as 'admin' | 'agent'
+  const username = user.preferred_username || user.username || ''
+
   return {
-    id: user.sub,
+    id,
     email: user.email,
     firstName: user.given_name || '',
     lastName: user.family_name || '',
-    role: user.group?.toLowerCase() as "admin" | "agent" || 'agent',
-    username: user.preferred_username || ''
+    role,
+    username
   }
 }
 
@@ -37,7 +55,7 @@ export function getUser(): FrontendUser | null {
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null
-  return localStorage.getItem("token")
+  return readCookie('cognito_access_token_client') || readCookie('cognito_access_token')
 }
 
 export function logout() {
@@ -77,7 +95,8 @@ export async function checkAuthAndRedirect(): Promise<void> {
       localStorage.setItem('user', JSON.stringify(userData))
       
       // Redirect based on user group
-      const dashboardUrl = authService.getDashboardUrl(user.group)
+  const dashboardRole = user.group || user.role
+  const dashboardUrl = authService.getDashboardUrl(dashboardRole?.toLowerCase())
       window.location.href = dashboardUrl
     } else {
       // Not authenticated, redirect to login

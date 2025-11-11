@@ -105,6 +105,58 @@ module "alb" {
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
   acm_certificate_arn   = module.acm_alb.certificate_arn
+  
+  # Default Cognito auth for HTTPS listener default action
+  default_cognito_auth = {
+    user_pool_arn              = module.cognito.user_pool_arn
+    user_pool_client_id        = module.cognito.user_pool_client_id
+    user_pool_domain           = module.cognito.user_pool_domain
+    on_unauthenticated_request = "authenticate"
+    scope                      = "openid profile"
+    session_cookie_name        = "AWSELBAuthSessionCookie"
+    session_timeout            = 3600
+  }
+  
+  lambda_integrations = {
+    user-auth-status = {
+      lambda_arn           = module.user_auth_lambda.lambda_function_arn
+      lambda_function_name = module.user_auth_lambda.lambda_function_name
+      path_patterns        = ["/oauth2/idpresponse*", "/api/auth/status*"]
+      priority             = 89
+      cognito_auth         = null
+    }
+    user-auth = {
+      lambda_arn           = module.user_auth_lambda.lambda_function_arn
+      lambda_function_name = module.user_auth_lambda.lambda_function_name
+      path_patterns        = ["/authorize", "/auth/*", "/login*", "/logout*"]
+      priority             = 90
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 3600
+      }
+    }
+    user-processor = {
+      lambda_arn           = module.user_lambda.lambda_function_arn
+      lambda_function_name = module.user_lambda.lambda_function_name
+      path_patterns        = ["/api/users", "/api/users/*"]
+      priority             = 100
+      cognito_auth         = null  # No auth required for user processor
+    }
+    transaction-processor = {
+      lambda_arn           = module.transaction_lambda.lambda_function_arn
+      lambda_function_name = module.transaction_lambda.lambda_function_name
+      path_patterns        = ["/api/transactions", "/api/transactions/*"]
+      priority             = 101
+      cognito_auth         = null  # No auth required for transaction processor
+    }
+  }
+  
+  depends_on = [module.user_lambda, module.user_auth_lambda, module.transaction_lambda]
 }
 
 # ------------------------------------------------------------------------------
@@ -133,9 +185,60 @@ module "cognito" {
 
   project_name            = var.project_name
   environment             = var.environment
+  domain_name             = var.domain_name
   frontend_callback_urls  = var.cognito_callback_urls
   frontend_logout_urls    = var.cognito_logout_urls
   documents_bucket_arn    = module.s3.bucket_arns["documents"]
+}
+
+# ------------------------------------------------------------------------------
+# EMAIL SERVICE (SES)
+# Amazon Simple Email Service for sending verification emails
+# ------------------------------------------------------------------------------
+module "ses" {
+  source = "./modules/ses"
+
+  project_name          = var.project_name
+  environment           = var.environment
+  domain_name           = var.domain_name
+  from_email            = "noreply@${var.domain_name}"
+  route53_zone_id       = aws_route53_zone.main.zone_id
+  create_configuration_set = true
+
+  tags = {
+    Service = "Email"
+  }
+}
+
+# ------------------------------------------------------------------------------
+# EMAIL QUEUE (SQS)
+# Queue for decoupled email sending pattern
+# ------------------------------------------------------------------------------
+module "email_queue" {
+  source = "./modules/sqs"
+
+  project_name = var.project_name
+  environment  = var.environment
+  queue_name   = "${var.project_name}-email-queue-${var.environment}"
+
+  # Queue configuration for email sending
+  visibility_timeout_seconds = 300   # 5 minutes (Lambda timeout + buffer)
+  message_retention_seconds  = 345600 # 4 days
+  receive_wait_time_seconds  = 10    # Long polling enabled
+  max_message_size           = 262144 # 256 KB
+
+  # Dead letter queue for failed email sends
+  enable_dlq                    = true
+  max_receive_count             = 3
+  dlq_message_retention_seconds = 1209600 # 14 days
+
+  enable_encryption = true
+
+  create_queue_policy = true
+  allowed_sender_arns = [
+    module.ecs_services["client"].task_role_arn,
+    module.ecs_services["account"].task_role_arn,
+  ]
 }
 
 # ------------------------------------------------------------------------------
@@ -153,6 +256,37 @@ module "s3" {
       is_website = false
     }
   }
+}
+
+# ------------------------------------------------------------------------------
+# S3 BUCKET POLICY FOR CLOUDFRONT ACCESS
+# Applied separately to avoid circular dependency (CloudFront needs S3, S3 policy needs CloudFront ARN)
+# ------------------------------------------------------------------------------
+resource "aws_s3_bucket_policy" "cloudfront_access" {
+  bucket = module.s3.bucket_ids["frontend"]
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Sid       = "AllowCloudFrontServicePrincipal",
+      Effect    = "Allow",
+      Principal = {
+        Service = "cloudfront.amazonaws.com"
+      },
+      Action    = "s3:GetObject",
+      Resource  = "${module.s3.bucket_arns["frontend"]}/*",
+      Condition = {
+        StringEquals = {
+          "AWS:SourceArn" = module.cloudfront.distribution_arn
+        }
+      }
+    }]
+  })
+
+  depends_on = [
+    module.cloudfront,
+    module.s3
+  ]
 }
 
 

@@ -43,7 +43,14 @@ export function Header() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="text-destructive cursor-pointer">
+            <DropdownMenuItem 
+              onClick={() => {
+                sessionStorage.clear()
+                localStorage.clear()
+                window.location.href = 'https://crm.itsag1t3.com/logout'
+              }} 
+              className="text-destructive cursor-pointer"
+            >
               <LogOut className="h-4 w-4 mr-2" />
               Sign Out
             </DropdownMenuItem>

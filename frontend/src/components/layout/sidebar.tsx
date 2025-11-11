@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { LayoutDashboard, Users, Activity, ArrowRightLeft, Settings } from "lucide-react"
+import { LayoutDashboard, Users, ArrowRightLeft, CreditCard, ListChecks } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 
 export function Sidebar() {
@@ -28,7 +28,7 @@ export function Sidebar() {
       label: "View Transactions",
       icon: ArrowRightLeft,
       href: "/admin/transactions",
-    }
+    },
   ]
 
   const agentRoutes = [
@@ -41,7 +41,17 @@ export function Sidebar() {
       label: "Clients",
       icon: Users,
       href: "/agent/clients",
-    }
+    },
+    {
+      label: "Accounts",
+      icon: CreditCard,
+      href: "/agent/accounts",
+    },
+    {
+      label: "Transactions",
+      icon: ListChecks,
+      href: "/agent/transactions",
+    },
   ]
 
   const routes = user.role === "admin" ? adminRoutes : agentRoutes

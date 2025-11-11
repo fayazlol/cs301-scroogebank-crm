@@ -9,7 +9,8 @@ dependency-reduced-pom.xml
 buildNumber.properties
 .mvn/timing.properties
 .mvn/wrapper/maven-wrapper.jar
-
+backend/user/user-auth-lambda 
+#fayaz 28 october
 # Spring Boot
 *.jar
 *.war
@@ -135,3 +136,5 @@ SFTP_LAMBDA_DEPLOYMENT_GUIDE.md
 Project Architecture-Combined Architecture.drawio.png
 terraform/NETWORK_ARCHITECTURE.md
 terraform/COGNITO_AUTHENTICATION_GUIDE.md
+backend/COGNITO_JWT_VALIDATION.md
+FRONTEND_API_GUIDE.md

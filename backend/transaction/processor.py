@@ -27,7 +27,6 @@ from models import Transaction
 from service import TransactionService
 from exceptions import SFTPConnectionError
 from sqs_logger import initialize_sqs_logger
-from failure_tracker import failure_tracker
 
 # Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)
@@ -106,7 +105,6 @@ class TransactionProcessor:
             sqs_logger.log_file_processing_event(
                 event_type="file_content_retrieved",
                 filename=filename,
-                file_size=len(file_content),
                 message=f"Retrieved file content from SFTP: {filename}",
                 metadata={
                     "remote_path": remote_path,
@@ -156,16 +154,22 @@ class TransactionProcessor:
             error_msg = f"Failed to process SFTP file {remote_path}: {str(e)}"
             logger.error(error_msg, exc_info=True)
             
-            failure_tracker.track_failure(
-                failure_key=f"sftp_file_{filename}",
-                failure_type="sftp_file_processing",
-                error_message=error_msg,
-                context={
+            # Log failure event to SQS for DynamoDB storage
+            # DLQ will only be used if SQS queue is unavailable
+            sqs_logger = initialize_sqs_logger()
+            sqs_logger.log_file_processing_event(
+                event_type="file_processing_failure",
+                filename=filename,
+                message=error_msg,
+                metadata={
                     "remote_path": remote_path,
                     "host": host,
                     "username": username,
-                    "port": port
-                }
+                    "port": port,
+                    "error_type": type(e).__name__,
+                    "error_details": str(e)
+                },
+                level="ERROR"
             )
             
             raise SFTPConnectionError(f"SFTP processing failed: {str(e)}")
@@ -259,17 +263,23 @@ class TransactionProcessor:
             error_msg = f"Failed to list SFTP directory {remote_dir}: {str(e)}"
             logger.error(error_msg, exc_info=True)
             
-            failure_tracker.track_failure(
-                failure_key=f"sftp_list_{host}_{remote_dir}",
-                failure_type="sftp_directory_listing",
-                error_message=error_msg,
-                context={
+            # Log failure event to SQS for DynamoDB storage
+            # DLQ will only be used if SQS queue is unavailable
+            sqs_logger = initialize_sqs_logger()
+            sqs_logger.log_file_processing_event(
+                event_type="file_processing_failure",
+                filename=f"directory_listing_{remote_dir}",
+                message=error_msg,
+                metadata={
                     "host": host,
                     "remote_dir": remote_dir,
                     "username": username,
                     "port": port,
-                    "pattern": pattern
-                }
+                    "pattern": pattern,
+                    "error_type": type(e).__name__,
+                    "error_details": str(e)
+                },
+                level="ERROR"
             )
             
             raise SFTPConnectionError(f"SFTP listing failed: {str(e)}")
@@ -299,9 +309,10 @@ class TransactionProcessor:
             
             for idx, record in enumerate(data, start=1):
                 try:
-                    # Add auto-generated ID if not present
+                    # Add auto-generated ID if not present, using account_id
                     if 'id' not in record:
-                        record['id'] = f"{record['client_id']}_{record['date']}_{idx}"
+                        id_prefix = record.get('account_id') or 'unknown'
+                        record['id'] = f"{id_prefix}_{record['date']}_{idx}"
                     
                     transaction = Transaction(**record)
                     transactions.append(transaction)
@@ -333,8 +344,6 @@ class TransactionProcessor:
                 saved.append(saved_tx)
                 logger.debug(f"✓ Saved transaction {transaction.id}")
                 
-                failure_tracker.clear_success(f"transaction_{transaction.id}")
-                
             except Exception as e:
                 error_msg = f"Failed to save transaction {transaction.id}: {str(e)}"
                 
@@ -346,21 +355,8 @@ class TransactionProcessor:
                 
                 logger.error(f"✗ {error_msg}", exc_info=True)
                 failed.append(transaction)
-                
-                failure_tracker.track_failure(
-                    failure_key=f"transaction_{transaction.id}",
-                    failure_type="transaction_save",
-                    error_message=error_msg,
-                    context={
-                        "transaction_id": transaction.id,
-                        "client_id": transaction.client_id,
-                        "transaction_type": transaction.transaction,
-                        "amount": float(transaction.amount),
-                        "date": transaction.date,
-                        "status": transaction.status
-                    }
-                )
                 # Continue processing other transactions even if one fails
+                # Note: Transaction-level failures are logged in aggregate by file_processing_completed event
         
         logger.info(f"✅ Processing complete: {len(saved)} saved, {len(skipped)} skipped, {len(failed)} failed out of {len(transactions)} total")
         sys.stdout.flush()

@@ -40,6 +40,33 @@ variable "db_password" {
   sensitive   = true
 }
 
+# Database configuration for each microservice
+variable "databases" {
+  description = "Map of databases to create, one per microservice"
+  type = map(object({
+    db_name             = string
+    enable_redis        = bool
+    enable_read_replica = bool
+  }))
+  default = {
+    user = {
+      db_name             = "userservice"
+      enable_redis        = true
+      enable_read_replica = true
+    }
+    client = {
+      db_name             = "clientservice"
+      enable_redis        = true
+      enable_read_replica = true
+    }
+    transaction = {
+      db_name             = "transactionservice"
+      enable_redis        = false
+      enable_read_replica = true
+    }
+  }
+}
+
 variable "domain_name" {
   description = "The custom domain name for the application (e.g., crm.yourdomain.com)."
   type        = string
@@ -56,6 +83,12 @@ variable "cognito_logout_urls" {
   description = "List of allowed logout URLs for Cognito authentication"
   type        = list(string)
   default     = []
+}
+
+variable "flask_secret_key" {
+  description = "Secret key for Flask session encryption in user-auth Lambda. Must be a secure random string."
+  type        = string
+  sensitive   = true
 }
 
 # SFTP Lambda configuration
@@ -89,7 +122,7 @@ variable "task_memory" {
 variable "microservices" {
   description = "A map of microservices to deploy, with their specific configurations."
   type = map(object({
-    path_pattern     = string
+    path_pattern     = any  # Can be string or list(string)
     container_port   = number
     container_image  = string
     task_cpu         = string
@@ -98,20 +131,20 @@ variable "microservices" {
   }))
   default = {
     "client" = {
-      path_pattern    = "/client/*"
+      path_pattern    = ["/api/clients", "/api/clients/*"]
       container_port  = 8080
       container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest" 
       task_cpu        = "256"
       task_memory     = "512"
-      priority        = 100
+      priority        = 87
     },
     "account" = {
-      path_pattern    = "/account/*"
+      path_pattern    = ["/api/accounts", "/api/accounts/*"]
       container_port  = 8081
       container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
       task_cpu        = "256"
       task_memory     = "512"
-      priority        = 200
+      priority        = 88
     }
   }
 }

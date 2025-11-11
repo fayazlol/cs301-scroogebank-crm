@@ -6,16 +6,15 @@ import json
 import logging
 import os
 import sys
-from typing import Dict, Any
-from datetime import datetime, timezone, timedelta
+from typing import Dict, Any, List
+from datetime import date, datetime, timezone, timedelta
 import boto3
 
 from service import TransactionService
 from repository import TransactionRepository
 from processor import TransactionProcessor
-from sqs_logger import initialize_sqs_logger
-from failure_tracker import failure_tracker
-# retrigger lamda.yml workflow to deploy changes.
+from sqs_logger import initialize_sqs_logger, SQSLogger
+
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
@@ -35,16 +34,108 @@ for handler in logger.handlers:
 
 logger.info("Lambda function initialized - logging configured")
 
-# set up connectivity to RDS  
-repo = TransactionRepository()
-service = TransactionService(repo)
-processor = TransactionProcessor(service)
+# Set up connectivity to RDS  
+repo = None
+service = None
+processor = None
+sqs_logger = None
 
 # Configuration from environment variables
 TIME_WINDOW_MINUTES = int(os.getenv("TIME_WINDOW_MINUTES", "15"))
 SFTP_SECRET_NAME = os.getenv("SFTP_SECRET_NAME")
 
-def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+def is_eventbridge_scheduled(event: Dict[str, Any]) -> bool:
+    """Detect EventBridge / Scheduler scheduled event."""
+    if not isinstance(event, dict):
+        return False
+    
+    # Check for ALB/API Gateway first to avoid false positives
+    if "requestContext" in event or "httpMethod" in event:
+        return False
+    
+    # EventBridge scheduled events commonly include "detail-type": "Scheduled Event"
+    if event.get("detail-type") == "Scheduled Event":
+        return True
+    
+    # AWS Scheduler can use source "aws.scheduler" or "aws.events"
+    source = event.get("source", "")
+    if source in ("aws.scheduler", "aws.events"):
+        return True
+    
+    # CloudWatch Events / EventBridge also have "version" and "region" keys
+    # But be more specific to avoid matching other event types
+    if "detail" in event and "version" in event and source.startswith("aws."):
+        return True
+        
+    return False
+
+def is_alb_event(event: Dict[str, Any]) -> bool:
+    """Detect ALB (HTTP) invocation payload shape."""
+    if not isinstance(event, dict):
+        return False
+    
+    # Check for HTTP method first (most reliable)
+    if "httpMethod" in event:
+        return True
+    
+    # Classic ALB payloads include "requestContext": {"elb": {...}}
+    rc = event.get("requestContext", {})
+    if isinstance(rc, dict) and "elb" in rc:
+        return True
+    
+    # Lambda as ALB target (HTTP API) may include requestContext.http
+    if isinstance(rc, dict) and "http" in rc:
+        return True
+    
+    return False
+
+def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
+    """Return ALB-compatible Lambda response."""
+    return {
+        "statusCode": status_code,
+        "statusDescription": f"{status_code} {'OK' if status_code == 200 else 'ERROR'}",
+        "isBase64Encoded": False,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": os.getenv("CORS_ALLOW_ORIGIN")
+        },
+        "body": json.dumps(body, default=str),
+    }
+
+def get_transaction_components():
+    """Lazily initialize and return (repo, service, processor)."""
+    global repo, service, processor, sqs_logger
+    if service is None:
+        repo = TransactionRepository()
+        service = TransactionService(repo)
+        processor = TransactionProcessor(service)
+        sqs_logger = initialize_sqs_logger()
+    return repo, service, processor, sqs_logger
+
+def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
+    return [
+        (item.model_dump() if hasattr(item, "model_dump") else item.dict())
+        for item in items
+    ]
+
+def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
+    """Main Lambda handler - routes based on invocation source."""
+    logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
+    
+    # Check ALB first (more specific)
+    if is_alb_event(event):
+        logger.info("Detected ALB invocation")
+        return handle_alb_request(event, context)
+    
+    # Then check EventBridge
+    if is_eventbridge_scheduled(event):
+        logger.info("Detected EventBridge scheduled invocation")
+        return handle_scheduled_event(event, context)
+    
+    logger.warning(f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
+    return _alb_response({"message": "unknown invocation source"}, 400)
+
+def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     AWS Lambda entrypoint triggered by EventBridge Scheduler.
     
@@ -61,8 +152,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     
     SFTP credentials are fetched from AWS Secrets Manager (sftp/transaction-ingest-key)
     """
-    # Initialize SQS logger now that environment variables are available
-    sqs_logger = initialize_sqs_logger()
+    _, _, _, sqs_logger = get_transaction_components()
     
     summary = {
         "status": "FAILED",
@@ -80,15 +170,6 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     try:
         detail = event.get("detail", {})
         
-        # Log lambdaa start event
-        sqs_logger.log_system_event(
-            event_type="lambda_started",
-            message="Transaction processing lambda started",
-            metadata={
-                "event": event,
-                "time_window_minutes": detail.get("time_window_minutes", TIME_WINDOW_MINUTES)
-            }
-        )
         action = detail.get("action", "process_transactions")
 
         if action != "process_transactions":
@@ -118,7 +199,8 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             detail=detail,
             summary=summary,
             start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp
+            end_timestamp=end_timestamp,
+            sqs_logger=sqs_logger
         )
         
         summary.update(result)
@@ -133,23 +215,8 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             summary["status"] = "FAILED"
 
-        # Log completione vent
-        sqs_logger.log_system_event(
-            event_type="lambda_completed",
-            message="Transaction processing lambda completed",
-            metadata={
-                "summary": summary,
-                "status": summary["status"]
-            },
-            level="INFO" if summary["status"] in ["SUCCESS", "PARTIAL"] else "ERROR"
-        )
-        
-        failure_tracker.cleanup_old_failures(max_age_hours=24)
-        
-        # For failure summary later
-        failure_stats = failure_tracker.get_failure_stats()
-        if failure_stats["total_tracked_failures"] > 0:
-            logger.warning(f"Active failure tracking: {failure_stats}")
+        # Note: Failures are logged as events to DynamoDB via SQS
+        # DLQ is only used when SQS queue itself is unavailable
         
         logger.info("Ingestion completed. Summary: %s", json.dumps(summary, default=str))
         sys.stdout.flush()  
@@ -159,18 +226,10 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         summary["status"] = "FAILED"
         error_msg = f"Unexpected error: {str(ex)}"
         summary["errors"].append(error_msg)
-
-        failure_tracker.track_failure(
-            failure_key=f"lambda_execution_{context.aws_request_id if context else 'unknown'}",
-            failure_type="lambda_execution",
-            error_message=error_msg,
-            context={
-                "event": event,
-                "summary": summary,
-                "function_name": getattr(context, 'function_name', 'unknown') if context else 'unknown',
-                "request_id": getattr(context, 'aws_request_id', 'unknown') if context else 'unknown'
-            }
-        )
+        
+        # Log critical Lambda execution failure
+        # This is a system-level error, not a business logic failure
+        logger.error(f"Lambda execution failed: {error_msg}")
 
     sys.stdout.flush()  
     return summary
@@ -200,7 +259,8 @@ def handle_sftp_processing_with_time_filter(
     detail: Dict[str, Any],
     summary: Dict[str, Any],
     start_timestamp: int,
-    end_timestamp: int
+    end_timestamp: int,
+    sqs_logger: SQSLogger
 ) -> Dict[str, Any]:
     """Process transaction files from SFTP server within the specified time window."""
     
@@ -229,6 +289,7 @@ def handle_sftp_processing_with_time_filter(
     
     try:
         # List files in SFTP directory using processor
+        _, _, processor, _ = get_transaction_components()
         pattern = r'^transactions?_(\d+)\.json$'
         all_files = processor.list_sftp_files(
             host=sftp_host,
@@ -289,6 +350,21 @@ def handle_sftp_processing_with_time_filter(
             except Exception as file_ex:
                 logger.error("Failed to process file %s: %s", filename, file_ex)
                 summary["errors"].append(f"Failed to process {filename}: {str(file_ex)}")
+                
+                # Log failure event to SQS for DynamoDB storage
+                sqs_logger.log_file_processing_event(
+                    event_type="file_processing_failure",
+                    filename=filename,
+                    message=f"Failed to process {filename}: {str(file_ex)}",
+                    metadata={
+                        "error_type": type(file_ex).__name__,
+                        "error_details": str(file_ex),
+                        "sftp_host": sftp_host,
+                        "sftp_path": sftp_path
+                    },
+                    level="ERROR"
+                )
+                
                 total_failed += 1
         
         result_payload = {
@@ -299,22 +375,6 @@ def handle_sftp_processing_with_time_filter(
             "files_skipped": total_skipped_files,
             "source_location": f"sftp://{sftp_host}{sftp_path}"
         }
-        
-        # log sftp processing summary to sqs
-        sqs_logger.log_system_event(
-            event_type="sftp_processing_summary",
-            message="SFTP processing completed",
-            metadata={
-                "files_scanned": summary['files_scanned'],
-                "files_matched": summary['files_matched'],
-                "files_skipped": total_skipped_files,
-                "transactions_processed": total_processed,
-                "transactions_failed": total_failed,
-                "transactions_skipped": total_skipped_transactions,
-                "source_location": result_payload.get("source_location")
-            },
-            level="INFO" if total_failed == 0 else "WARNING"
-        )
         
         logger.info("SFTP Processing Summary:")
         logger.info(f"   Files scanned: {summary['files_scanned']}")
@@ -331,36 +391,101 @@ def handle_sftp_processing_with_time_filter(
         msg = f"SFTP processing failed: {str(e)}"
         logger.exception(msg)
         summary["errors"].append(msg)
-
-        # failures go to dlq 
-        failure_tracker.track_failure(
-            failure_key=f"sftp_processing_{detail.get('sftp_path', 'unknown')}",
-            failure_type="sftp_processing",
-            error_message=msg,
-            context={
+        
+        # Log SFTP processing failure as an event
+        # DLQ will only be used if SQS queue is unavailable
+        sqs_logger.log_file_processing_event(
+            event_type="file_processing_failure",
+            filename=f"sftp_processing_{detail.get('sftp_path', 'unknown')}",
+            message=msg,
+            metadata={
                 "detail": detail,
-                "summary": summary,
                 "sftp_host": sftp_host,
                 "sftp_path": sftp_path,
-                "time_window": f"{start_timestamp}-{end_timestamp}"
-            }
+                "time_window_start": start_timestamp,
+                "time_window_end": end_timestamp,
+                "error_type": type(e).__name__,
+                "error_details": str(e)
+            },
+            level="ERROR"
         )
 
         return summary
 
+# for the routing for retrieving data from the rds to display on frontend
+def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    """
+    ALB -> Lambda HTTP handler.
+    - GET /health -> health check
+    - GET /api/transactions -> returns all transactions
+    - POST /api/transactions -> returns transactions for account IDs in body
+    """
+    # Determine method/path
+    method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
+    path = event.get("path") or event.get("rawPath") or "/"
+    query = event.get("queryStringParameters") or {}
 
-# For local testing
-if __name__ == "__main__":
-    # Test with minimal event (credentials from Secrets Manager)
-    test_event = {
-        "detail-type": "Scheduled Event",
-        "source": "aws.scheduler",
-        "detail": {
-            "action": "process_transactions",
-            "sftp_path": "/home/ec2-user/sftp/transactions",
-            "time_window_minutes": 15
-        }
-    }
-    
-    result = lambda_handler(test_event, None)
-    print(json.dumps(result, default=str, indent=2))
+    # Health check
+    if method == "GET" and path == "/health":
+        return _alb_response({"status": "ok", "service": "transaction-processor"}, 200)
+
+    # GET all transactions
+    if method == "GET" and path == "/api/transactions":
+        _, svc, _, _= get_transaction_components()
+        try:
+            items = svc.list_transactions()
+            serialized_items = serialize_to_json(items)
+            
+            response_body = {
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
+            
+        except Exception as ex:
+            logger.exception("Error retrieving transactions for accounts %s", account_ids)
+            return _alb_response({"error": str(ex)}, 500)
+
+    # Check if POST /api/transactions with account_ids
+    if method == "POST" and path == "/api/transactions":
+        try:
+            body = event.get("body", "{}")
+            if event.get("isBase64Encoded", False):
+                import base64
+                body = base64.b64decode(body).decode('utf-8')
+            
+            request_data = json.loads(body) if isinstance(body, str) else body
+            account_ids = request_data.get("account_ids", [])
+
+            if not isinstance(account_ids, list):
+                return _alb_response({"error": "account_ids must be a list"}, 400)
+            
+            if not account_ids:
+                return _alb_response({"error": "account_ids list cannot be empty"}, 400)
+
+            limit = int((query or {}).get("limit") or os.getenv("DEFAULT_LIST_LIMIT", "100"))
+            offset = int((query or {}).get("offset") or 0)
+
+        except json.JSONDecodeError:
+            return _alb_response({"error": "invalid JSON in request body"}, 400)
+        except ValueError:
+            return _alb_response({"error": "invalid pagination parameters"}, 400)
+
+        # Lazy init service
+        _, svc, _, _= get_transaction_components()
+        try:
+            items = svc.get_transactions_by_accounts(account_ids, limit, offset)
+            serialized_items = serialize_to_json(items)
+            
+            response_body = {
+                "account_ids": account_ids,
+                "transactions": serialized_items,
+                "count": len(serialized_items)
+            }
+            return _alb_response(response_body, 200)
+            
+        except Exception as ex:
+            logger.exception("Error retrieving transactions for accounts %s", account_ids)
+            return _alb_response({"error": str(ex)}, 500)
+
+    return _alb_response({"message": "not found"}, 404)

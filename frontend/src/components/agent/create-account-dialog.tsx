@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
+import { createAccount as createAccountApi } from "@/lib/accounts-service"
 
 interface CreateAccountDialogProps {
   open: boolean
@@ -39,21 +40,29 @@ export function CreateAccountDialog({ open, onOpenChange, clientId, onSuccess }:
     setLoading(true)
 
     try {
-      const response = await fetch("/api/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          clientId,
-          initialDeposit: Number.parseFloat(formData.initialDeposit),
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create account")
+      if (!formData.accountType) {
+        throw new Error("Please select an account type.")
       }
+
+      if (!formData.branchId.trim()) {
+        throw new Error("Branch ID is required.")
+      }
+
+      const initialDeposit = Number.parseFloat(formData.initialDeposit)
+      if (Number.isNaN(initialDeposit) || initialDeposit <= 0) {
+        throw new Error("Initial deposit must be a positive amount.")
+      }
+
+      await createAccountApi(
+        {
+          clientId,
+          accountType: formData.accountType,
+          accountStatus: formData.accountStatus,
+          initialDeposit,
+          currency: formData.currency,
+          branchId: formData.branchId,
+        },
+      )
 
       // Reset form
       setFormData({

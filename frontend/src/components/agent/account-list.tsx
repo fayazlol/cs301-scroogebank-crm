@@ -16,16 +16,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { deleteAccountById, fetchAccountsForClient, type AccountModel } from "@/lib/accounts-service"
 
-interface Account {
-  id: string
-  accountType: string
-  accountStatus: string
-  openingDate: string
-  initialDeposit: number
-  currency: string
-  branchId: string
-}
+interface Account extends AccountModel {}
 
 export function AccountList({ clientId }: { clientId: string }) {
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -34,25 +27,30 @@ export function AccountList({ clientId }: { clientId: string }) {
   const router = useRouter()
 
   useEffect(() => {
-    fetchAccounts()
-  }, [clientId])
-
-  const fetchAccounts = async () => {
-    try {
-      const response = await fetch(`/api/accounts?clientId=${clientId}`)
-      const data = await response.json()
-      setAccounts(data)
-    } catch (error) {
-      console.error("Failed to fetch accounts:", error)
-    } finally {
-      setLoading(false)
+    const fetchAccounts = async () => {
+      setLoading(true)
+      try {
+        const data = await fetchAccountsForClient(clientId)
+        setAccounts(data)
+      } catch (error) {
+        console.error("Failed to fetch accounts:", error)
+        setAccounts([])
+      } finally {
+        setLoading(false)
+      }
     }
-  }
+
+    fetchAccounts().catch((error) => {
+      console.error("Unexpected error fetching accounts:", error)
+      setLoading(false)
+    })
+  }, [clientId])
 
   const handleDelete = async (accountId: string) => {
     try {
-      await fetch(`/api/accounts/${accountId}`, { method: "DELETE" })
-      await fetchAccounts()
+      await deleteAccountById(accountId)
+      const updated = await fetchAccountsForClient(clientId)
+      setAccounts(updated)
     } catch (error) {
       console.error("Failed to delete account:", error)
     }
@@ -83,8 +81,8 @@ export function AccountList({ clientId }: { clientId: string }) {
         </TableHeader>
         <TableBody>
           {accounts.map((account) => (
-            <TableRow key={account.id}>
-              <TableCell className="font-mono text-sm">{account.id}</TableCell>
+            <TableRow key={account.accountId}>
+              <TableCell className="font-mono text-sm">{account.accountId}</TableCell>
               <TableCell>{account.accountType}</TableCell>
               <TableCell>
                 <Badge variant={account.accountStatus === "Active" ? "default" : "secondary"}>
@@ -102,7 +100,7 @@ export function AccountList({ clientId }: { clientId: string }) {
                     variant="ghost"
                     size="sm"
                     className="cursor-pointer"
-                    onClick={() => router.push(`/agent/clients/${clientId}/accounts/${account.id}/transactions`)}
+                    onClick={() => router.push(`/agent/clients/${clientId}/accounts/${account.accountId}/transactions`)}
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
@@ -110,7 +108,7 @@ export function AccountList({ clientId }: { clientId: string }) {
                     variant="ghost"
                     size="sm"
                     className="cursor-pointer"
-                    onClick={() => setDeleteAccountId(account.id)}
+                    onClick={() => setDeleteAccountId(account.accountId)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -130,7 +128,7 @@ export function AccountList({ clientId }: { clientId: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancell</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteAccountId && handleDelete(deleteAccountId)}>
               Delete
             </AlertDialogAction>

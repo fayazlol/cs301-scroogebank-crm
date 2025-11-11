@@ -119,7 +119,13 @@ variable "cognito_user_pool_arn" {
 
 # SQS configuration
 variable "sqs_queue_arns" {
-  description = "List of SQS queue ARNs that trigger this Lambda"
+  description = "List of SQS queue ARNs that trigger this Lambda (creates event source mappings)"
+  type        = list(string)
+  default     = []
+}
+
+variable "sqs_send_message_arns" {
+  description = "List of SQS queue ARNs this Lambda can send messages to (IAM permissions only, no triggers)"
   type        = list(string)
   default     = []
 }
@@ -145,6 +151,13 @@ variable "enable_dynamodb_permissions" {
 
 variable "dynamodb_table_arns" {
   description = "List of DynamoDB table ARNs to grant access to"
+  type        = list(string)
+  default     = []
+}
+
+# Additional IAM policies
+variable "additional_iam_policy_arns" {
+  description = "List of additional IAM policy ARNs to attach to the Lambda execution role"
   type        = list(string)
   default     = []
 }

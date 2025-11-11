@@ -1,0 +1,194 @@
+##frontend int test
+
+from flask import Flask, redirect, url_for, session, render_template_string, request, jsonify
+from flask_cors import CORS
+from authlib.integrations.flask_client import OAuth
+from auth_config import AuthConfig
+from model import User
+import logging
+import os
+from typing import Optional
+from urllib.parse import quote, quote_plus
+import requests
+
+
+app = Flask(__name__)
+app.secret_key = AuthConfig.SECRET_KEY
+CORS(app, origins=['https://crm.itsag1t3.com'], supports_credentials=True)
+
+oauth = OAuth(app)
+oauth.register(**AuthConfig.get_oauth_config())
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+COOKIE_SECURE = True  
+COOKIE_DOMAIN = 'crm.itsag1t3.com'  
+COOKIE_SAMESITE = 'None'  
+REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30 
+
+# Ensure Flask session cookie settings follow the same policy as our auth cookies
+app.config['SESSION_COOKIE_SECURE'] = COOKIE_SECURE
+app.config['SESSION_COOKIE_DOMAIN'] = COOKIE_DOMAIN
+app.config['SESSION_COOKIE_SAMESITE'] = COOKIE_SAMESITE
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+
+def set_cookie(response, name: str, value: str, max_age: Optional[int], http_only: bool = True):
+    cookie_kwargs = {
+        'secure': COOKIE_SECURE,
+        'httponly': http_only,
+        'samesite': COOKIE_SAMESITE,
+        'path': '/',
+    }
+    if COOKIE_DOMAIN:
+        cookie_kwargs['domain'] = COOKIE_DOMAIN
+    if max_age is not None:
+        cookie_kwargs['max_age'] = int(max_age)
+    response.set_cookie(name, value, **cookie_kwargs)
+
+
+
+def clear_auth_cookies(response):
+    past_date = 'Thu, 01 Jan 1970 00:00:00 GMT'
+    
+    for i in range(10):
+        cookie_name = f'AWSELBAuthSessionCookie-{i}'
+        
+        # Try clearing with domain 
+        if COOKIE_DOMAIN:
+            cookie_header = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain={COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header)
+            # Also try with dot-prefixed domain
+            cookie_header_dot = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Domain=.{COOKIE_DOMAIN}; Secure; HttpOnly'
+            response.headers.add('Set-Cookie', cookie_header_dot)        
+        # Also try without domain 
+        cookie_header_no_domain = f'{cookie_name}=; Expires={past_date}; Max-Age=0; Path=/; Secure; HttpOnly'
+        response.headers.add('Set-Cookie', cookie_header_no_domain)
+
+
+##routes
+@app.route('/login')
+def login():
+    try:
+        session.clear()
+        
+        redirect_uri = AuthConfig.REDIRECT_URI
+        response = oauth.oidc.authorize_redirect(
+            redirect_uri,
+            prompt='login'  
+        )
+        
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        
+        return response
+    except Exception as e:
+        logger.error(f"Error in login route: {str(e)}")
+        return f"Login Error: {str(e)}", 500
+
+@app.route('/authorize')
+def authorize():
+    try:
+        print("authorize debug")
+        print(f"Request args: {request.args}")
+        print(f"Request form: {request.form}")
+        token = oauth.oidc.authorize_access_token()
+        # remove once all set
+        try:
+            token_keys = list(token.keys()) if token else None
+        except Exception:
+            token_keys = None
+        print(f"authorize: token keys={token_keys}")
+        print(
+            f"authorize: has_access_token={bool(token.get('access_token')) if token else False} "
+            f"has_id_token={bool(token.get('id_token')) if token else False} "
+            f"has_refresh_token={bool(token.get('refresh_token')) if token else False}"
+        )
+        print(f"Token received: {token}")   
+        userinfo = token.get('userinfo', {})
+        print(f"Userinfo: {userinfo}")
+        user = User.from_cognito_userinfo(userinfo)
+        print(f"User created: {user.to_dict()}")
+        
+        user_dict = user.to_dict()
+        user_dict['group'] = user.role  # Add this line
+        session['user'] = user_dict
+        
+        
+        logger.info(f"User authenticated successfully: {user.email}")
+        
+        redirect_url = 'https://crm.itsag1t3.com/'
+
+        response = redirect(redirect_url)
+        print(f"About to set auth cookies, token has access_token: {bool(token.get('access_token'))}")
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response
+
+    except Exception as e:
+        logger.error(f"Error in authorize route: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return f"Authorization Error: {str(e)}<br><br>Debug info:<br>Request args: {request.args}<br>Request form: {request.form}", 500
+
+@app.route('/logout')
+def logout():
+    try:
+        session.clear()      
+        logger.info("User logged out successfully") 
+        # Build a hosted UI login URL so Cognito redirects to the hosted UI sign-in page
+        # after logout. This makes the browser land on a fully-formed authorize URL
+        # (response_type=code + scope + redirect_uri) which triggers an immediate re-login.
+        # NOTE: The resulting hosted_login_url must be present (exact match) in the
+        # Cognito App Client "Allowed sign-out URLs" for this to work.
+        hosted_login_params = (
+            f"response_type=code&"
+            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
+            f"redirect_uri={quote(AuthConfig.REDIRECT_URI, safe='')}&"
+            f"scope={quote_plus(AuthConfig.OAUTH_SCOPES)}&"
+            f"prompt=login"
+        )
+        hosted_login_url = f"{AuthConfig.COGNITO_BASE_URL}/login?{hosted_login_params}"
+
+        cognito_logout_url = (
+            f"{AuthConfig.COGNITO_BASE_URL}/logout?"
+            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
+            f"logout_uri={AuthConfig.LOGOUT_URI}&"
+            f"redirect_uri={AuthConfig.LOGOUT_URI}"
+        )     
+        # Create redirect response
+        response = redirect(cognito_logout_url)
+        clear_auth_cookies(response)
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+
+        return response
+    except Exception as e:
+        logger.error(f"Error in logout route: {str(e)}")
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/health')
+def health_check():
+    return {'status': 'healthy', 'service': 'user-auth'}
+
+@app.route('/api/auth/status')
+def auth_status():
+    user_data = session.get('user')
+    if user_data:
+        return jsonify({
+            'authenticated': True,
+            'user': user_data
+        }), 200
+    else:
+        return jsonify({
+            'authenticated': False,
+            'user': None
+        }), 400
+
+if __name__ == '__main__':
+    print("Starting User Authentication Service...")
+    print(f"Cognito User Pool: {AuthConfig.COGNITO_USER_POOL_ID}")
+    print(f"Cognito Client ID: {AuthConfig.COGNITO_CLIENT_ID}")
+    app.run(host='0.0.0.0', port=5234, debug=True)

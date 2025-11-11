@@ -12,8 +12,6 @@ from botocore.exceptions import ClientError
 
 from models import Transaction
 from exceptions import DatabaseError
-from sqs_logger import initialize_sqs_logger
-from failure_tracker import failure_tracker
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +182,7 @@ class TransactionRepository:
         """Create transactions table and indexes if they don't exist."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             logger.info("Creating transactions table if not exists...")
@@ -193,7 +191,8 @@ class TransactionRepository:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS transactions (
                         id VARCHAR(255) PRIMARY KEY,
-                        client_id VARCHAR(255) NOT NULL,
+                        account_id VARCHAR(255) NOT NULL,
+                        receiver VARCHAR(255) NOT NULL,
                         transaction VARCHAR(50) NOT NULL,
                         amount DECIMAL(15, 2) NOT NULL,
                         date VARCHAR(50) NOT NULL,
@@ -207,15 +206,26 @@ class TransactionRepository:
                 raise DatabaseError(f"Failed to create transactions table: {str(table_error)}")
             
             # Create indexes if they don't exist (PostgreSQL syntax)
+            # Removed client_id index as client_id is no longer used
+
             try:
                 cursor.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_client_id ON transactions(client_id);
+                    CREATE INDEX IF NOT EXISTS idx_account_id ON transactions(account_id);
                 """)
-                logger.info("✓ Index idx_client_id created/verified")
+                logger.info("✓ Index idx_account_id created/verified")
             except Exception as idx_error:
-                logger.error(f"❌ Failed to create idx_client_id index: {str(idx_error)}")
-                raise DatabaseError(f"Failed to create idx_client_id index: {str(idx_error)}")
-            
+                logger.error(f"❌ Failed to create idx_account_id index: {str(idx_error)}")
+                raise DatabaseError(f"Failed to create idx_account_id index: {str(idx_error)}")
+
+            try:
+                cursor.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_receiver ON transactions(receiver);
+                """)
+                logger.info("✓ Index idx_receiver created/verified")
+            except Exception as idx_error:
+                logger.error(f"❌ Failed to create idx_receiver index: {str(idx_error)}")
+                raise DatabaseError(f"Failed to create idx_receiver index: {str(idx_error)}")
+
             try:
                 cursor.execute("""
                     CREATE INDEX IF NOT EXISTS idx_date ON transactions(date);
@@ -250,7 +260,7 @@ class TransactionRepository:
         """Save transaction to RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
         
             # Check if transaction already exists
@@ -258,51 +268,22 @@ class TransactionRepository:
             
             if transaction_exists:
                 logger.info(f"ℹ️ Transaction {transaction.id} already exists - skipping")
-                # Log transaction skip to SQS
-                sqs_logger = initialize_sqs_logger()
-                sqs_logger.log_transaction_event(
-                    event_type="transaction_skipped",
-                    transaction_id=transaction.id,
-                    client_id=transaction.client_id,
-                    message=f"Transaction {transaction.id} already exists - skipped",
-                    metadata={
-                        "transaction_type": transaction.transaction,
-                        "amount": float(transaction.amount),
-                        "date": transaction.date,
-                        "status": transaction.status,
-                        "operation": "SKIP"
-                    }
-                )
                 return transaction  # Return the transaction as if it was saved
             
             try:
                 cursor.execute("""
-                    INSERT INTO transactions (id, client_id, transaction, amount, date, status)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO transactions (id, account_id, receiver, transaction, amount, date, status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """, (
                     transaction.id,
-                    transaction.client_id,
+                    transaction.account_id,
+                    transaction.receiver,
                     transaction.transaction,
                     transaction.amount,
                     transaction.date,
                     transaction.status
                 ))
                 
-                # Log transaction insert to SQS
-                sqs_logger = initialize_sqs_logger()
-                sqs_logger.log_transaction_event(
-                    event_type="transaction_saved",
-                    transaction_id=transaction.id,
-                    client_id=transaction.client_id,
-                    message=f"Transaction {transaction.id} inserted in RDS",
-                    metadata={
-                        "transaction_type": transaction.transaction,
-                        "amount": float(transaction.amount),
-                        "date": transaction.date,
-                        "status": transaction.status,
-                        "operation": "INSERT"
-                    }
-                )
                 
                 logger.debug(f"✓ Executed INSERT for new transaction {transaction.id}")
                     
@@ -330,19 +311,8 @@ class TransactionRepository:
             error_msg = f"Failed to save transaction {transaction.id}: {str(e)}"
             logger.error(f"❌ {error_msg}", exc_info=True)
             
-            failure_tracker.track_failure(
-                failure_key=f"db_save_{transaction.id}",
-                failure_type="database_save",
-                error_message=error_msg,
-                context={
-                    "transaction_id": transaction.id,
-                    "client_id": transaction.client_id,
-                    "database_host": self.db_host,
-                    "database_name": self.db_name,
-                    "operation": "save_transaction"
-                }
-            )
-            
+            # Database errors are logged by the processor as part of file_processing_completed
+            # with records_failed count
             raise DatabaseError(f"Save failed for transaction {transaction.id}: {str(e)}")
         finally:
             if conn:
@@ -352,7 +322,7 @@ class TransactionRepository:
         """Check if a transaction exists in the database."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute(
@@ -373,12 +343,12 @@ class TransactionRepository:
         """Find transaction by ID in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             try:
                 cursor.execute(
-                    "SELECT id, client_id, transaction, amount, date, status FROM transactions WHERE id = %s",
+                    "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions WHERE id = %s",
                     (transaction_id,)
                 )
             except Exception as query_error:
@@ -398,19 +368,8 @@ class TransactionRepository:
             error_msg = f"Failed to find transaction {transaction_id}: {str(e)}"
             logger.error(f"❌ {error_msg}", exc_info=True)
             
-            # Track persistent failure for database find operation
-            failure_tracker.track_failure(
-                failure_key=f"db_find_{transaction_id}",
-                failure_type="database_find",
-                error_message=error_msg,
-                context={
-                    "transaction_id": transaction_id,
-                    "database_host": self.db_host,
-                    "database_name": self.db_name,
-                    "operation": "find_transaction"
-                }
-            )
-            
+            # Database read errors are logged to CloudWatch
+            # No need to track for DLQ as this is a query operation
             raise DatabaseError(f"Find failed for transaction {transaction_id}: {str(e)}")
         finally:
             if conn:
@@ -420,11 +379,11 @@ class TransactionRepository:
         """Get all transactions from RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
             
             cursor.execute(
-                "SELECT id, client_id, transaction, amount, date, status FROM transactions ORDER BY date DESC"
+                "SELECT id, account_id, receiver, transaction, amount, date, status FROM transactions ORDER BY date DESC"
             )
             
             rows = cursor.fetchall()
@@ -437,33 +396,47 @@ class TransactionRepository:
             if conn:
                 self.pool.putconn(conn)
     
-    def find_by_client_id(self, client_id: str) -> List[Transaction]:
-        """Find transactions by client ID in RDS."""
+    # Removed find_by_client_id; client_id is no longer part of the model
+
+    def find_by_account_ids(self, account_ids: List[str], limit: int, offset: int) -> List[Transaction]:
+        """Find transactions by multiple account IDs in RDS."""
+        if not account_ids:
+            return []
+
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor(cursor_factory=RealDictCursor)
-            
-            cursor.execute(
-                "SELECT id, client_id, transaction, amount, date, status FROM transactions WHERE client_id = %s ORDER BY date DESC",
-                (client_id,)
-            )
+
+            placeholders = ','.join(['%s'] * len(account_ids))
+            query = f"""
+                SELECT id, account_id, receiver, transaction, amount, date, status 
+                FROM transactions 
+                WHERE account_id IN ({placeholders})
+                ORDER BY date DESC
+            """
+
+            if limit is not None:
+                query += " LIMIT %s OFFSET %s"
+                cursor.execute(query, tuple(account_ids) + (limit, offset))
+            else:
+                cursor.execute(query, tuple(account_ids))
             
             rows = cursor.fetchall()
             return [Transaction(**dict(row)) for row in rows]
-            
+        
         except Exception as e:
-            logger.error(f"Failed to find transactions for client {client_id}: {str(e)}")
-            raise DatabaseError(f"Find by client failed: {str(e)}")
+            logger.error(f"Failed to find transactions for accounts {account_ids}: {str(e)}")
+            raise DatabaseError(f"Find by account failed: {str(e)}")
         finally:
             if conn:
                 self.pool.putconn(conn)
-    
+
     def delete(self, transaction_id: str) -> bool:
         """Delete transaction from RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute(
@@ -492,7 +465,7 @@ class TransactionRepository:
         """Count transactions in RDS."""
         conn = None
         try:
-            conn = self.pool.getconn()
+            conn = self._ensure_connection(self.pool.getconn())
             cursor = conn.cursor()
             
             cursor.execute("SELECT COUNT(*) FROM transactions")
@@ -507,6 +480,32 @@ class TransactionRepository:
             if conn:
                 self.pool.putconn(conn)
     
+    def _ensure_connection(self, conn):
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT 1")
+            cur.close()
+            return conn
+        except Exception:
+            # Close and discard bad connection
+            try:
+                self.pool.putconn(conn, close=True)
+            except Exception:
+                pass
+
+            # Get a new one
+            conn = self.pool.getconn()
+
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT 1")
+                cur.close()
+                return conn
+            except Exception:
+                # If even the new one is bad, something is wrong upstream (e.g., DB down)
+                self.pool.putconn(conn, close=True)
+                raise DatabaseError("Database connection is not available")
+
     def close(self):
         """Close RDS database connections."""
         if self.pool:

@@ -77,11 +77,11 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   # --- MFA Configuration ---
-  mfa_configuration = "OPTIONAL"
+  mfa_configuration = "OFF"
 
-  software_token_mfa_configuration {
-    enabled = true
-  }
+  # software_token_mfa_configuration {
+  #   enabled = false
+  # }
 
   # --- Email Configuration ---
   email_configuration {
@@ -117,9 +117,12 @@ resource "aws_cognito_user_pool_client" "frontend" {
   name         = "${var.project_name}-frontend-client-${var.environment}"
   user_pool_id = aws_cognito_user_pool.main.id
 
+  # --- Generate client secret for ALB authentication ---
+  generate_secret = true
+
   # --- OAuth Configuration ---
   allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code", "implicit"]
+  allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes = [
     "email",
     "openid",

@@ -1,49 +1,121 @@
-from app import db
-from app.models.account import Account
-from app.exceptions.account_exceptions import AccountNotFoundError
-
+from typing import List, Optional
+from sqlalchemy import and_
+from sqlalchemy.orm import Session
+from uuid import uuid4
+import random
+from app.database.models import AccountORM
+from app.models.account import AccountCreate, AccountDB
 
 class AccountRepository:
-    @staticmethod
-    def create(client_id, account_number, account_type):
-        account = Account(
-            client_id=client_id,
-            account_number=account_number,
-            account_type=account_type
+    """Repository for account data access"""
+    
+    def __init__(self, session: Session):
+        self.session = session
+    
+    def _generate_unique_account_id(self) -> str:
+        """Generate a unique 4-digit account ID"""
+        max_attempts = 10000      
+        for _ in range(max_attempts):
+            digits = f"{random.randint(0, 9999):04d}"
+            account_id = f"ACCT-{digits}"           
+            exists = self.session.query(AccountORM).filter(
+                AccountORM.account_id == account_id
+            ).first()
+            
+            if not exists:
+                return account_id      
+        # If no more IDs can be generated :(
+        raise ValueError("Unable to generate unique account ID - all combinations may be exhausted")
+    
+    def create(self, account_data: AccountCreate, preferred_username: str) -> AccountDB:
+        """Create new account"""
+        account_id = self._generate_unique_account_id()
+        
+        account = AccountORM(
+            account_id=account_id,
+            preferred_username=preferred_username,
+            client_id=account_data.client_id,
+            account_type=account_data.account_type,
+            account_status=account_data.account_status,
+            opening_date=account_data.opening_date,
+            initial_deposit=account_data.initial_deposit,
+            currency=account_data.currency,
+            branch_id=account_data.branch_id
         )
-        db.session.add(account)
-        db.session.commit()
-        return account
-
-    @staticmethod
-    def get_by_id(account_id):
-        account = Account.query.get(account_id)
-        if not account:
-            raise AccountNotFoundError(f"Account {account_id} not found")
-        return account
-
-    @staticmethod
-    def get_by_client_id(client_id):
-        return Account.query.filter_by(client_id=client_id).all()
-
-    @staticmethod
-    def update(account_id, **kwargs):
-        account = AccountRepository.get_by_id(account_id)
-        for key, value in kwargs.items():
-            if hasattr(account, key):
-                setattr(account, key, value)
-        db.session.commit()
-        return account
-
-    @staticmethod
-    def delete(account_id):
-        account = AccountRepository.get_by_id(account_id)
-        db.session.delete(account)
-        db.session.commit()
-
-    @staticmethod
-    def update_balance(account_id, amount):
-        account = AccountRepository.get_by_id(account_id)
-        account.balance += amount
-        db.session.commit()
-        return account
+        
+        self.session.add(account)
+        self.session.flush()
+        self.session.refresh(account)
+        
+        return self._to_model(account)
+    
+    def get_by_id(self, account_id: str) -> Optional[AccountDB]:
+        """Get account by ID"""
+        account = self.session.query(AccountORM).filter(
+            and_(
+                AccountORM.account_id == account_id,
+                AccountORM.is_active == True
+            )
+        ).first()
+        
+        return self._to_model(account) if account else None
+    
+    def get_by_client_id(self, client_id: str) -> Optional[AccountDB]:
+        """Get account by client ID"""
+        account = self.session.query(AccountORM).filter(
+            and_(
+                AccountORM.client_id == client_id,
+                AccountORM.is_active == True
+            )
+        ).first()
+        
+        return self._to_model(account) if account else None
+    
+    def get_by_agent(self, preferred_username: str) -> List[AccountDB]:
+        """Get all accounts created by specific agent"""
+        accounts = self.session.query(AccountORM).filter(
+            and_(
+                AccountORM.preferred_username == preferred_username,
+                AccountORM.is_active == True
+            )
+        ).all()
+        
+        return [self._to_model(acc) for acc in accounts]
+    
+    def get_all(self, skip: int = 0, limit: int = 100) -> List[AccountDB]:
+        """Get all active accounts with pagination"""
+        accounts = self.session.query(AccountORM).filter(
+            AccountORM.is_active == True
+        ).offset(skip).limit(limit).all()
+        
+        return [self._to_model(acc) for acc in accounts]
+    
+    def delete(self, account_id: str) -> bool:
+        """Soft delete account"""
+        result = self.session.query(AccountORM).filter(
+            AccountORM.account_id == account_id
+        ).update({'is_active': False})
+        
+        self.session.flush()
+        
+        return result > 0
+    
+    def _to_model(self, orm_obj: AccountORM) -> AccountDB:
+        """Convert ORM object to Pydantic model"""
+        if orm_obj is None:
+            return None
+        
+        return AccountDB(
+            account_id=orm_obj.account_id,
+            preferred_username=orm_obj.preferred_username,
+            client_id=orm_obj.client_id,
+            account_type=orm_obj.account_type,
+            account_status=orm_obj.account_status,
+            opening_date=orm_obj.opening_date,
+            initial_deposit=orm_obj.initial_deposit,
+            currency=orm_obj.currency,
+            branch_id=orm_obj.branch_id,
+            created_at=orm_obj.created_at,
+            updated_at=orm_obj.updated_at,
+            is_active=orm_obj.is_active
+        )

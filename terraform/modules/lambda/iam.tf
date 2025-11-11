@@ -84,7 +84,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         Resource = var.cognito_user_pool_arn
       }] : [],
       
-      # SQS permissions (if queues are configured)
+      # SQS permissions (if queues are configured for triggering)
       length(var.sqs_queue_arns) > 0 ? [{
         Effect = "Allow"
         Action = [
@@ -94,6 +94,16 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
           "sqs:SendMessage"
         ]
         Resource = var.sqs_queue_arns
+      }] : [],
+      
+      # SQS send-only permissions (for queues this Lambda sends to but isn't triggered by)
+      length(var.sqs_send_message_arns) > 0 ? [{
+        Effect = "Allow"
+        Action = [
+          "sqs:SendMessage",
+          "sqs:GetQueueAttributes"
+        ]
+        Resource = var.sqs_send_message_arns
       }] : [],
       
       # DynamoDB permissions (if enabled)
@@ -111,4 +121,14 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
       }] : []
     )
   })
+}
+
+# -----------------------------------------------------------------------------
+# ATTACH ADDITIONAL IAM POLICIES
+# Allows attaching pre-created policies like SES, S3, etc.
+# -----------------------------------------------------------------------------
+resource "aws_iam_role_policy_attachment" "additional_policies" {
+  count      = length(var.additional_iam_policy_arns)
+  role       = aws_iam_role.lambda_execution_role.name
+  policy_arn = var.additional_iam_policy_arns[count.index]
 }

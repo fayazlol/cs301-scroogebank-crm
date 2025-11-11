@@ -69,3 +69,16 @@ variable "enable_encryption" {
   type        = bool
   default     = true
 }
+
+# Access Control
+variable "allowed_sender_arns" {
+  description = "List of IAM principal ARNs allowed to send messages to the queue"
+  type        = list(string)
+  default     = []
+}
+
+variable "create_queue_policy" {
+  description = "Whether to create a queue policy for access control"
+  type        = bool
+  default     = false
+}

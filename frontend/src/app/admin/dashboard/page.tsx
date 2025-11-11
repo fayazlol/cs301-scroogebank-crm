@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Users, Activity } from "lucide-react"
 import { ActivityLog } from "@/components/admin/activity-log"
 import { RoleGuard } from "@/components/auth/role-guard"
+import { apiClient } from "@/lib/api-client"
 
 interface DashboardStats {
   totalUsers: number
@@ -24,14 +25,22 @@ export default function AdminDashboard() {
   })
 
   useEffect(() => {
-    fetchStats()
+    // Placeholder stats until API is implemented
+    setStats({
+      totalUsers: 10,
+      totalAgents: 5,
+      totalAdmins: 2,
+      recentActivities: 15,
+    })
+    // fetchStats()
   }, [])
 
   const fetchStats = async () => {
     try {
-      const response = await fetch("/api/admin/stats")
-      const data = await response.json()
-      setStats(data)
+      const response = await apiClient.get<DashboardStats>("/api/admin/stats")
+      if (response.data) {
+        setStats(response.data)
+      }
     } catch (error) {
       console.error("Failed to fetch stats:", error)
     }
