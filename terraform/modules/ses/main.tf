@@ -204,11 +204,13 @@ resource "aws_ses_template" "client_verified" {
       <p><strong>Account Details:</strong></p>
       <ul>
         <li>Client Name: {{clientName}}</li>
-        <li>Account Number: {{accountNumber}}</li>
+        <li>Account ending in: {{accountLast4}}</li>
         <li>Verified Date: {{verifiedDate}}</li>
+        <li>Verified By: {{agentName}}</li>
       </ul>
+      <p><em>For security, we only display the last 4 digits of your account number.</em></p>
       <p>You can now access all features of your account. If you have any questions, please don't hesitate to contact us.</p>
-      <a href="{{loginUrl}}" class="button">Login to Your Account</a>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -225,12 +227,15 @@ Great news! Your account has been successfully verified by our team.
 
 Account Details:
 - Client Name: {{clientName}}
-- Account Number: {{accountNumber}}
+- Account ending in: {{accountLast4}}
 - Verified Date: {{verifiedDate}}
+- Verified By: {{agentName}}
+
+For security, we only display the last 4 digits of your account number.
 
 You can now access all features of your account. If you have any questions, please don't hesitate to contact us.
 
-Login to your account: {{loginUrl}}
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -263,14 +268,15 @@ resource "aws_ses_template" "client_welcome" {
     <div class="content">
       <h2>Hello {{clientName}},</h2>
       <p>Thank you for joining us! Your account has been created and is currently under review.</p>
+      <p><strong>Your Assigned Agent:</strong> {{agentName}}</p>
       <p><strong>Next Steps:</strong></p>
       <ol>
         <li>Our team will review your information</li>
         <li>You'll receive a verification email once approved</li>
         <li>After verification, you can access all features</li>
       </ol>
-      <p>If you have any questions during this process, please contact your assigned agent.</p>
-      <a href="{{loginUrl}}" class="button">Visit Your Account</a>
+      <p>If you have any questions during this process, please contact your assigned agent, {{agentName}}.</p>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -285,14 +291,16 @@ Hello {{clientName}},
 
 Thank you for joining us! Your account has been created and is currently under review.
 
+Your Assigned Agent: {{agentName}}
+
 Next Steps:
 1. Our team will review your information
 2. You'll receive a verification email once approved
 3. After verification, you can access all features
 
-If you have any questions during this process, please contact your assigned agent.
+If you have any questions during this process, please contact your assigned agent, {{agentName}}.
 
-Visit your account: {{loginUrl}}
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -332,10 +340,9 @@ resource "aws_ses_template" "client_updated" {
       <p><strong>Update Details:</strong></p>
       <ul>
         <li>Update Date: {{updateDate}}</li>
-        <li>Updated By: Agent {{agentId}}</li>
+        <li>Updated By: {{agentName}}</li>
       </ul>
-      <p>You can log in to review your updated information.</p>
-      <a href="{{loginUrl}}" class="button">View Your Account</a>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -354,11 +361,9 @@ Your account information has been updated by your agent.
 
 Update Details:
 - Update Date: {{updateDate}}
-- Updated By: Agent {{agentId}}
+- Updated By: {{agentName}}
 
-You can log in to review your updated information.
-
-View your account: {{loginUrl}}
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -396,10 +401,12 @@ resource "aws_ses_template" "client_deleted" {
       </div>
       <p><strong>Deactivation Details:</strong></p>
       <ul>
-        <li>Account Number: {{accountNumber}}</li>
+        <li>Account ending in: {{accountLast4}}</li>
         <li>Deactivation Date: {{deleteDate}}</li>
+        <li>Deactivated By: {{agentName}}</li>
       </ul>
-      <p>If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.</p>
+      <p><em>For security, we only display the last 4 digits of your account number.</em></p>
+      <p>If you believe this was done in error or wish to reactivate your account, please contact {{agentName}} or our support team.</p>
       <p>Thank you for being a valued client.</p>
     </div>
     <div class="footer">
@@ -418,10 +425,13 @@ Your account has been deactivated.
 Notice: This account is no longer active in our system.
 
 Deactivation Details:
-- Account Number: {{accountNumber}}
+- Account ending in: {{accountLast4}}
 - Deactivation Date: {{deleteDate}}
+- Deactivated By: {{agentName}}
 
-If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.
+For security, we only display the last 4 digits of your account number.
+
+If you believe this was done in error or wish to reactivate your account, please contact {{agentName}} or our support team.
 
 Thank you for being a valued client.
 

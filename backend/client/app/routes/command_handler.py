@@ -9,7 +9,7 @@ Follows Command Pattern and Template Method Pattern:
 """
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
-from flask import request, jsonify, g
+from flask import request, jsonify, g, session
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
@@ -39,6 +39,30 @@ class RouteCommand(ABC):
     def __init__(self):
         self.session: Optional[Session] = None
         self.service: Optional[ClientService] = None
+    
+    def _get_agent_name_from_session(self, fallback_agent_id: Optional[str] = None) -> str:
+        """
+        Extract agent name from Flask session.
+        
+        Args:
+            fallback_agent_id: Optional agent ID to use if name is not available in session
+            
+        Returns:
+            str: Agent's full name, or fallback string if not available
+        """
+        user_data = session.get('user', {})
+        agent_given_name = user_data.get('given_name', '')
+        agent_family_name = user_data.get('family_name', '')
+        agent_name = f"{agent_given_name} {agent_family_name}".strip()
+        
+        # Fallback to agent_id if name is not available
+        if not agent_name:
+            if fallback_agent_id:
+                agent_name = f"Agent {fallback_agent_id}"
+            else:
+                agent_name = "Your Agent"
+        
+        return agent_name
     
     def execute(self) -> tuple[Any, int]:
         """
@@ -230,11 +254,14 @@ class CreateClientCommand(RouteCommand):
                 email_notifier = EmailNotifier()
                 logger.info(f"=== CREATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
                 client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
+                agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
+                logger.info(f"=== CREATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
                 logger.info(f"=== CREATE_CLIENT_EMAIL: Attempting to send welcome email to {self.created_client.email}, Name: {client_full_name} ===")
                 success = email_notifier.send_welcome_email(
                     client_id=self.created_client.client_id,
                     client_email=self.created_client.email,
-                    client_name=client_full_name
+                    client_name=client_full_name,
+                    agent_name=agent_name
                 )
                 logger.info(f"=== CREATE_CLIENT_EMAIL: Welcome email send result: {success} ===")
             except Exception as e:
@@ -366,12 +393,17 @@ class UpdateClientCommand(RouteCommand):
                 email_notifier = EmailNotifier()
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
                 client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
+                
+                # Extract agent name from session
+                agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
+                
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Attempting to send update email to {self.updated_client.email}, Name: {client_full_name} ===")
                 success = email_notifier.send_update_email(
                     client_id=self.updated_client.client_id,
                     client_email=self.updated_client.email,
                     client_name=client_full_name,
-                    agent_id=self.updated_client.agent_id
+                    agent_name=agent_name
                 )
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Update email send result: {success} ===")
             except Exception as e:
@@ -424,10 +456,12 @@ class VerifyClientCommand(RouteCommand):
             from app.services.email_notifier import EmailNotifier
             email_notifier = EmailNotifier()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
+            agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
             email_notifier.send_verification_email(
                 client_id=self.verified_client.client_id,
                 client_email=self.verified_client.email,
-                client_name=client_full_name
+                client_name=client_full_name,
+                agent_name=agent_name
             )
 
 
@@ -452,8 +486,10 @@ class DeleteClientCommand(RouteCommand):
         if self.deleted_client_info:
             from app.services.email_notifier import EmailNotifier
             email_notifier = EmailNotifier()
+            agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
             email_notifier.send_deletion_email(
                 client_id=self.deleted_client_info["client_id"],
                 client_email=self.deleted_client_info["client_email"],
-                client_name=self.deleted_client_info["client_name"]
+                client_name=self.deleted_client_info["client_name"],
+                agent_name=agent_name
             )
