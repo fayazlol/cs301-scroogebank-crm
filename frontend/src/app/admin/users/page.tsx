@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/dist/client/components/navigation"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
-import { UserPlus, MoreHorizontal, Search } from "lucide-react"
+import { UserPlus, Search, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Filter } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -266,60 +265,48 @@ export default function ManageUsersPage() {
                                   </Badge>
                                 </TableCell>
                                 <TableCell>
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button variant="ghost" size="icon">
-                                        <MoreHorizontal className="h-4 w-4" />
-                                        <span className="sr-only">Open menu</span>
-                                      </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                      <DropdownMenuItem
-                                        onClick={async () => {
-                                          // Fetch full user data to get all fields including username
-                                          try {
-                                            const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
-                                            if (response.data) {
-                                              setSelectedUser(response.data)
-                                              setEditUserOpen(true)
-                                            } else {
-                                              // Fallback: reconstruct from available data
-                                              const backend = {
-                                                id: user.id,
-                                                username: user.username,
-                                                given_name: user.name.split(" ")[0] || "",
-                                                family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                                email: user.email,
-                                                role: user.role.toLowerCase(),
-                                              } as BackendUser
-                                              setSelectedUser(backend)
-                                              setEditUserOpen(true)
-                                            }
-                                          } catch (err) {
-                                            console.error("Failed to fetch user details:", err)
-                                            // Fallback: use stored username
-                                            const backend = {
-                                              id: user.id,
-                                              username: user.username,
-                                              given_name: user.name.split(" ")[0] || "",
-                                              family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                              email: user.email,
-                                              role: user.role.toLowerCase(),
-                                            } as BackendUser
-                                            setSelectedUser(backend)
-                                            setEditUserOpen(true)
-                                          }
-                                        }}
-                                      >
-                                        Edit User
-                                      </DropdownMenuItem>
-                                      {user.username !== "RootAdmin" && (
-                                        <DropdownMenuItem>
-                                          {user.status === "Active" ? "Disable User" : "Enable User"}
-                                        </DropdownMenuItem>
-                                      )}
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={async () => {
+                                      // Fetch full user data to get all fields including username
+                                      try {
+                                        const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
+                                        if (response.data) {
+                                          setSelectedUser(response.data)
+                                          setEditUserOpen(true)
+                                        } else {
+                                          // Fallback: reconstruct from available data
+                                          const backend = {
+                                            id: user.id,
+                                            username: user.username,
+                                            given_name: user.name.split(" ")[0] || "",
+                                            family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                            email: user.email,
+                                            role: user.role.toLowerCase(),
+                                          } as BackendUser
+                                          setSelectedUser(backend)
+                                          setEditUserOpen(true)
+                                        }
+                                      } catch (err) {
+                                        console.error("Failed to fetch user details:", err)
+                                        // Fallback: use stored username
+                                        const backend = {
+                                          id: user.id,
+                                          username: user.username,
+                                          given_name: user.name.split(" ")[0] || "",
+                                          family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                          email: user.email,
+                                          role: user.role.toLowerCase(),
+                                        } as BackendUser
+                                        setSelectedUser(backend)
+                                        setEditUserOpen(true)
+                                      }
+                                    }}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                    <span className="sr-only">Edit user</span>
+                                  </Button>
                                 </TableCell>
                               </TableRow>
                             ))}
