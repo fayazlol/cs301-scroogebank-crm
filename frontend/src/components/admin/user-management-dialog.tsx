@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
 import { apiClient } from "@/lib/api-client"
+import { getUser } from "@/lib/auth"
 
 interface UserManagementDialogProps {
   open: boolean
@@ -26,6 +27,11 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  // NOTE; THis is to prevent non-root admin having option to create admin user (dont wait for backend to show failure)
+  // even if this is somehow compromised, the backend validation will still prevent it.
+  const currentUser = typeof window !== "undefined" ? getUser() : null
+  const isRootAdmin = currentUser?.username === "RootAdmin"
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -102,7 +108,7 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="agent">Agent</SelectItem>
-                <SelectItem value="admin">Administrator</SelectItem>
+                {isRootAdmin && <SelectItem value="admin">Administrator</SelectItem>}
               </SelectContent>
             </Select>
           </div>
