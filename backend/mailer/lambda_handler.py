@@ -68,7 +68,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     Returns:
         Response with successful and failed email counts
     """
-    request_id = context.request_id if context else 'unknown'
+    request_id = context.aws_request_id if context else 'unknown'
     start_time = datetime.utcnow()
     
     _log_structured('INFO', 'Lambda invocation started', {
