@@ -117,3 +117,19 @@ resource "aws_secretsmanager_secret" "sftp_credentials" {
     Purpose     = "SFTP authentication for transaction processing"
   }
 }
+
+# ------------------------------------------------------------------------------
+# SECRETS MANAGER SECRET FOR GEMINI API KEY
+# ------------------------------------------------------------------------------
+resource "aws_secretsmanager_secret" "gemini_api_key" {
+  name                    = "gemini-api-key"
+  description             = "Google Gemini API key for AI assistant chatbot"
+  recovery_window_in_days = 7
+
+  tags = {
+    Name        = "${var.project_name}-${var.environment}-gemini-secret"
+    Environment = var.environment
+    Project     = var.project_name
+    Purpose     = "AI assistant chatbot authentication"
+  }
+}

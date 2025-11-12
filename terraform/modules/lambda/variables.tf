@@ -161,3 +161,10 @@ variable "additional_iam_policy_arns" {
   type        = list(string)
   default     = []
 }
+
+# Additional Secrets Manager secrets
+variable "additional_secret_arns" {
+  description = "List of additional Secrets Manager secret ARNs to grant read access to"
+  type        = list(string)
+  default     = []
+}

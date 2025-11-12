@@ -260,13 +260,18 @@ module "assistant_lambda" {
   private_subnet_ids       = module.network.private_subnet_ids
   lambda_security_group_id = module.network.lambda_security_group_id
 
+  # Grant permission to read Gemini API key from Secrets Manager
+  additional_secret_arns = [
+    aws_secretsmanager_secret.gemini_api_key.arn
+  ]
+
   # Environment variables for AI assistant
   environment_variables = {
-    GOOGLE_API_KEY     = "PLACEHOLDER-SET-VIA-AWS-CONSOLE-OR-SECRETS-MANAGER"
-    GEMINI_MODEL       = "gemini-2.0-flash-exp"
-    GEMINI_TEMPERATURE = "0.7"
-    CORS_ALLOW_ORIGIN  = "https://${var.domain_name}"
-    LOG_LEVEL          = "INFO"
+    GOOGLE_API_KEY_SECRET_NAME = aws_secretsmanager_secret.gemini_api_key.name
+    GEMINI_MODEL               = "gemini-2.0-flash-exp"
+    GEMINI_TEMPERATURE         = "0.7"
+    CORS_ALLOW_ORIGIN          = "https://${var.domain_name}"
+    LOG_LEVEL                  = "INFO"
   }
 
   # No scheduled events needed (ALB-triggered only)
@@ -283,6 +288,8 @@ module "assistant_lambda" {
     Service = "Assistant"
     Feature = "AI-Powered Help"
   }
+
+  depends_on = [aws_secretsmanager_secret.gemini_api_key]
 }
 
 # ------------------------------------------------------------------------------
