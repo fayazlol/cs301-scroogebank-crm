@@ -15,12 +15,12 @@ logger = logging.getLogger(__name__)
 
 def get_google_api_key() -> str:
     """Fetch Google API key from Secrets Manager or environment variable."""
-    # First try to get from environment variable directly
+    
     api_key = os.getenv("GOOGLE_API_KEY")
     if api_key:
         return api_key
     
-    # If not set, fetch from Secrets Manager
+    # fetch from secret manager
     secret_name = os.getenv("GOOGLE_API_KEY_SECRET_NAME", "gemini-api-key")
     
     try:
