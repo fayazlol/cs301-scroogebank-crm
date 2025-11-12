@@ -27,7 +27,6 @@ logger.info("Assistant Lambda function initialized - logging configured")
 
 assistant_service = None
 
-
 def get_assistant_service() -> AssistantService:
     """Lazily initialize and return the assistant service."""
     global assistant_service
