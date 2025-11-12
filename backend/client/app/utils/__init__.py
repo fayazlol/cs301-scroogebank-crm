@@ -8,6 +8,12 @@ These modules follow SOLID principles and design patterns:
 """
 from app.utils.date_parser import DateParser
 from app.utils.field_comparator import FieldComparator, FieldComparisonStrategy
+from app.utils.validation_error_handler import extract_validation_error_message
 
-__all__ = ['DateParser', 'FieldComparator', 'FieldComparisonStrategy']
+__all__ = [
+    'DateParser', 
+    'FieldComparator', 
+    'FieldComparisonStrategy',
+    'extract_validation_error_message'
+]
 

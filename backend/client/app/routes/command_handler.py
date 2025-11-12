@@ -9,11 +9,21 @@ Follows Command Pattern and Template Method Pattern:
 """
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
+import logging
+import traceback
 from flask import request, jsonify, g, session
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, OperationalError, DatabaseError
+from pydantic import ValidationError
 from app.database.connection import get_db_session
 from app.services import ClientService
+from app.services.logger import get_client_logger
+from app.services.email_notifier import EmailNotifier
+from app.models.client import ClientCreate, ClientUpdate
+from app.models.enums import VerificationStatus
+from app.utils.date_parser import DateParser
+from app.utils.field_comparator import FieldComparator
+from app.utils.validation_error_handler import extract_validation_error_message
 from app.exceptions.client_exceptions import (
     ClientNotFoundError,
     DuplicateEmailError,
@@ -113,7 +123,6 @@ class RouteCommand(ABC):
             self.session.commit()
             
             # Log action after successful commit (best effort - don't fail request if logging fails)
-            import logging
             logger = logging.getLogger(__name__)
             try:
                 self._log_after_commit(result)
@@ -201,7 +210,6 @@ class RouteCommand(ABC):
         
         # 500 - Database errors
         elif isinstance(error, (IntegrityError, OperationalError, DatabaseError)):
-            import logging
             logger = logging.getLogger(__name__)
             logger.error(f"Database error: {type(error).__name__}: {str(error)}", exc_info=True)
             # Extract meaningful error message from database error
@@ -210,8 +218,6 @@ class RouteCommand(ABC):
         
         else:
             # Log unexpected errors for debugging
-            import traceback
-            import logging
             logger = logging.getLogger(__name__)
             logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
             logger.error(traceback.format_exc())
@@ -236,10 +242,6 @@ class CreateClientCommand(RouteCommand):
         self.created_client = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        from app.models.client import ClientCreate
-        from pydantic import ValidationError
-        from datetime import datetime
-        
         try:
             payload = request.get_json() or {}
             # Use g.current_user.sub which is set by the decorator
@@ -248,7 +250,6 @@ class CreateClientCommand(RouteCommand):
                 return {'error': 'User identity is missing'}, 400
             
             # Parse and normalize date_of_birth if present
-            from app.utils.date_parser import DateParser
             if 'date_of_birth' in payload and payload.get('date_of_birth'):
                 try:
                     payload['date_of_birth'] = DateParser.parse_date(payload['date_of_birth'])
@@ -259,7 +260,7 @@ class CreateClientCommand(RouteCommand):
                 agent_id=agent_id,
                 first_name=payload.get('first_name'),
                 last_name=payload.get('last_name'),
-                date_of_birth=date_of_birth,
+                date_of_birth=payload.get('date_of_birth'),
                 gender=payload.get('gender'),
                 email=payload.get('email'),
                 phone=payload.get('phone'),
@@ -277,34 +278,12 @@ class CreateClientCommand(RouteCommand):
             return client.model_dump(mode='json'), 201
             
         except ValidationError as e:
-            # Extract meaningful error messages from Pydantic ValidationError
-            # Pydantic wraps custom exceptions, so we need to extract the message from error details
-            error_messages = []
-            
-            for error in e.errors():
-                # Pydantic stores custom exception messages in the 'msg' field
-                # The message format is usually the exception message itself
-                if 'msg' in error:
-                    msg = error['msg']
-                    # Check if this looks like one of our custom error messages
-                    # Custom exceptions have descriptive messages like:
-                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
-                    error_messages.append(msg)
-                elif 'type' in error:
-                    # Fallback to error type if message not available
-                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
-                else:
-                    error_messages.append(str(error))
-            
-            # Return the first error message (most relevant)
-            # This will be the actual validation error message from our custom exceptions
-            error_message = error_messages[0] if error_messages else 'Validation error'
+            error_message = extract_validation_error_message(e)
             return {'error': error_message}, 400
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log CREATE_CLIENT action after successful commit"""
         if self.created_client:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
             logger = get_client_logger()
             logger.log_client_action(
@@ -317,7 +296,6 @@ class CreateClientCommand(RouteCommand):
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send welcome email after successful commit"""
-        import logging
         logger = logging.getLogger(__name__)
         logger.info("=== CREATE_CLIENT_EMAIL: Starting email send after commit ===")
         logger.info(f"=== CREATE_CLIENT_EMAIL: self.created_client = {self.created_client} ===")
@@ -325,7 +303,6 @@ class CreateClientCommand(RouteCommand):
         if self.created_client:
             logger.info(f"=== CREATE_CLIENT_EMAIL: Client exists - ID: {self.created_client.client_id}, Email: {self.created_client.email} ===")
             try:
-                from app.services.email_notifier import EmailNotifier
                 logger.info("=== CREATE_CLIENT_EMAIL: Importing EmailNotifier ===")
                 email_notifier = EmailNotifier()
                 logger.info(f"=== CREATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
@@ -369,7 +346,6 @@ class GetClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log VIEW_CLIENT action after successful commit"""
         if self.viewed_client:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.viewed_client.agent_id)
             logger = get_client_logger()
             logger.log_client_action(
@@ -418,15 +394,12 @@ class UpdateClientCommand(RouteCommand):
             
         Returns:
             Payload with normalized dates
+            
+        Raises:
+            ValueError: If date cannot be parsed
         """
-        from app.utils.date_parser import DateParser
-        
         if 'date_of_birth' in payload and payload.get('date_of_birth'):
-            try:
-                payload['date_of_birth'] = DateParser.parse_date(payload['date_of_birth'])
-            except ValueError as e:
-                # Return error will be handled by ValidationError catch
-                raise ValueError(str(e))
+            payload['date_of_birth'] = DateParser.parse_date(payload['date_of_birth'])
         
         return payload
     
@@ -448,16 +421,10 @@ class UpdateClientCommand(RouteCommand):
         Returns:
             Dictionary of only changed fields
         """
-        from app.utils.field_comparator import FieldComparator
-        
         all_update_data = update_data.dict(exclude_unset=True)
-        comparator = FieldComparator()
-        return comparator.find_changed_fields(all_update_data, existing_client)
+        return FieldComparator().find_changed_fields(all_update_data, existing_client)
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        from app.models.client import ClientUpdate
-        from pydantic import ValidationError
-        
         try:
             payload = request.get_json() or {}
             
@@ -467,10 +434,7 @@ class UpdateClientCommand(RouteCommand):
                 raise ClientNotFoundError(f"Client {self.client_id} not found")
             
             # Parse and normalize date_of_birth if present
-            try:
-                payload = self._normalize_payload_dates(payload)
-            except ValueError as e:
-                return {'error': str(e)}, 400
+            payload = self._normalize_payload_dates(payload)
             
             # Validate the update data (all fields are provided, validation can use full context)
             update_data = ClientUpdate(**payload)
@@ -527,7 +491,6 @@ class UpdateClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_CLIENT action after successful commit"""
         if self.updated_client and self.update_data and self.existing_client:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
             
             # Get the actual changed field values (already filtered to only changed fields)
@@ -567,7 +530,6 @@ class UpdateClientCommand(RouteCommand):
         if self.updated_client:
             logger.info(f"=== UPDATE_CLIENT_EMAIL: Client exists - ID: {self.updated_client.client_id}, Email: {self.updated_client.email} ===")
             try:
-                from app.services.email_notifier import EmailNotifier
                 logger.info("=== UPDATE_CLIENT_EMAIL: Importing EmailNotifier ===")
                 email_notifier = EmailNotifier()
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
@@ -620,7 +582,6 @@ class VerificationCommandFactory:
         Raises:
             ValueError: If status is invalid
         """
-        from app.models.enums import VerificationStatus
         
         try:
             verification_status = VerificationStatus(status)
@@ -645,7 +606,6 @@ class VerifyClientCommand(RouteCommand):
         self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        from app.models.enums import VerificationStatus
         
         try:
             # Update verification status - service returns both existing and updated client
@@ -666,7 +626,6 @@ class VerifyClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
         if self.verified_client and self.existing_client:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
             
             # Get before value from existing client
@@ -712,7 +671,6 @@ class RejectClientVerificationCommand(RouteCommand):
         self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        from app.models.enums import VerificationStatus
         
         try:
             # Update verification status - service returns both existing and updated client
@@ -733,7 +691,6 @@ class RejectClientVerificationCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
         if self.rejected_client and self.existing_client:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
             
             # Get before value from existing client
@@ -788,7 +745,6 @@ class DeleteClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log DELETE_CLIENT action after successful commit"""
         if self.deleted_client_info:
-            from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
             logger = get_client_logger()
             logger.log_client_action(
