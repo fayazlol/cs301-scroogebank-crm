@@ -45,9 +45,17 @@ resource "aws_ecs_task_definition" "main" {
       { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
       { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id }
     ],
-    var.email_queue_url != "" ? [
-      { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
-    ] : []
+    concat(
+      var.email_queue_url != "" ? [
+        { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
+      ] : [],
+      var.sqs_log_queue_url != "" ? [
+        { name = "SQS_LOG_QUEUE_URL", value = var.sqs_log_queue_url }
+      ] : [],
+      var.sqs_log_dlq_url != "" ? [
+        { name = "SQS_LOG_DLQ_URL", value = var.sqs_log_dlq_url }
+      ] : []
+    )
     )
 
     # Secrets from AWS Secrets Manager

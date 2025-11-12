@@ -2,8 +2,17 @@
 Logging abstraction following Interface Segregation Principle.
 Separates logging concerns from business logic.
 """
+import json
+import logging
+import os
+import uuid
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from typing import Optional, Dict, Any
+import boto3
+from botocore.exceptions import ClientError
+
+logger = logging.getLogger(__name__)
 
 
 class ClientLogger(ABC):
@@ -21,6 +30,7 @@ class ClientLogger(ABC):
         action: str,
         client_id: str,
         agent_id: Optional[str] = None,
+        agent_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
         """
@@ -29,33 +39,252 @@ class ClientLogger(ABC):
         Args:
             action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
             client_id: Client identifier
-            agent_id: Agent identifier (optional)
-            details: Additional details to log (optional)
+            agent_id: Agent identifier (optional, for audit purposes)
+            agent_name: Agent name (optional, for frontend display)
+            details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
         """
         pass
 
 
-class NullClientLogger(ClientLogger):
+class SQSClientLogger(ClientLogger):
     """
-    Null Object Pattern implementation of ClientLogger.
-    Does nothing but satisfies the interface.
+    SQS-based implementation of ClientLogger.
+    Sends client action logs to SQS queue for processing by log service.
     
-    Used as placeholder until logging service is implemented.
     """
+    
+    def __init__(self, queue_url: str = None, dlq_url: str = None, region_name: str = None):
+        """
+        Initialize SQS client logger.
+        
+        Args:
+            queue_url: SQS queue URL (optional, reads from SQS_LOG_QUEUE_URL env var)
+            dlq_url: SQS DLQ URL (optional, reads from SQS_LOG_DLQ_URL env var)
+            region_name: AWS region (optional, reads from AWS_REGION env var)
+        """
+        self.queue_url = queue_url or os.getenv('SQS_LOG_QUEUE_URL')
+        self.dlq_url = dlq_url or os.getenv('SQS_LOG_DLQ_URL')
+        self.region_name = region_name or os.getenv('AWS_REGION', 'ap-southeast-1')
+        
+        if not self.queue_url:
+            logger.warning("SQS_LOG_QUEUE_URL not configured - SQS logging disabled")
+            self.enabled = False
+            return
+        
+        try:
+            self.sqs_client = boto3.client('sqs', region_name=self.region_name)
+            self.enabled = True
+            logger.info(f"SQS client logger initialized with queue: {self.queue_url}")
+            if self.dlq_url:
+                logger.info(f"SQS DLQ configured: {self.dlq_url}")
+        except Exception as e:
+            logger.error(f"Failed to initialize SQS client: {str(e)}")
+            self.enabled = False
     
     def log_client_action(
         self,
         action: str,
         client_id: str,
         agent_id: Optional[str] = None,
+        agent_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
-        """No-op implementation - placeholder for future logging"""
-        pass
+        """
+        Log a client-related action to SQS.
+        
+        Args:
+            action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
+            client_id: Client identifier
+            agent_id: Agent identifier (optional, for audit purposes)
+            agent_name: Agent name (optional, for frontend display)
+            details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
+        """
+        if not self.enabled:
+            return
+        
+        # Map action to CRUD operation
+        crud_mapping = {
+            "CREATE_CLIENT": "CREATE",
+            "UPDATE_CLIENT": "UPDATE",
+            "UPDATE_VERIFICATION_STATUS": "UPDATE",
+            "DELETE_CLIENT": "DELETE",
+            "VIEW_CLIENT": "READ"
+        }
+        crud = crud_mapping.get(action, action)
+        
+        # Activity is fixed to "Client Profile" for this service
+        activity = "Client Profile"
+        
+        # Build attributesChanged for UPDATE operations
+        attributes_changed = None
+        if crud == "UPDATE" and details:
+            updated_fields = details.get("updated_fields", {})
+            if updated_fields:
+                attributes_changed = {}
+                for field_name, new_value in updated_fields.items():
+                    # Format field name for display (e.g., "first_name" -> "First Name")
+                    display_name = field_name.replace("_", " ").title()
+                    attributes_changed[display_name] = {
+                        "before": "",  # We don't have before values in current implementation
+                        "after": str(new_value) if new_value is not None else ""
+                    }
+        
+        # Build log entry according to specified format
+        log_entry = {
+            "logId": str(uuid.uuid4()),
+            "clientId": client_id,
+            "agentId": agent_id or "",
+            "agentName": agent_name or "",
+            "crud": crud,
+            "activity": activity,
+            "dateTime": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        }
+        
+        # Only include attributesChanged for UPDATE operations
+        if attributes_changed:
+            log_entry["attributesChanged"] = attributes_changed
+        
+        self._send_to_sqs(log_entry)
+    
+    def _send_to_sqs(self, log_entry: Dict[str, Any]) -> bool:
+        """
+        Send log entry to SQS queue with DLQ fallback.
+        
+        Args:
+            log_entry: Log entry dictionary
+        
+        Returns:
+            bool: True if successfully sent, False otherwise
+        """
+        try:
+            response = self.sqs_client.send_message(
+                QueueUrl=self.queue_url,
+                MessageBody=json.dumps(log_entry, default=str),
+                MessageAttributes={
+                    'CRUD': {
+                        'StringValue': log_entry.get('crud', 'unknown'),
+                        'DataType': 'String'
+                    },
+                    'Activity': {
+                        'StringValue': log_entry.get('activity', 'unknown'),
+                        'DataType': 'String'
+                    },
+                    'ClientId': {
+                        'StringValue': log_entry.get('clientId', ''),
+                        'DataType': 'String'
+                    },
+                    'DateTime': {
+                        'StringValue': log_entry.get('dateTime', ''),
+                        'DataType': 'String'
+                    },
+                    'Service': {
+                        'StringValue': 'client',
+                        'DataType': 'String'
+                    }
+                }
+            )
+            
+            logger.debug(f"SQS client log sent successfully: {response.get('MessageId')}")
+            return True
+            
+        except ClientError as e:
+            error_code = e.response['Error']['Code']
+            logger.error(f"Failed to send SQS client log ({error_code}): {str(e)}")
+            
+            # Send to DLQ if available
+            if self.dlq_url:
+                self._send_to_dlq(log_entry, f"SQS send failed: {error_code} - {str(e)}")
+            
+            return False
+        except Exception as e:
+            logger.error(f"Unexpected error sending SQS client log: {str(e)}")
+            
+            # Send to DLQ if available
+            if self.dlq_url:
+                self._send_to_dlq(log_entry, f"Unexpected SQS error: {str(e)}")
+            
+            return False
+    
+    def _send_to_dlq(self, log_entry: Dict[str, Any], error_reason: str) -> bool:
+        """
+        Send failed log entry to Dead Letter Queue.
+        
+        Args:
+            log_entry: Original log entry dictionary
+            error_reason: Reason for the failure
+        
+        Returns:
+            bool: True if successfully sent to DLQ, False otherwise
+        """
+        if not self.dlq_url:
+            logger.warning("DLQ not configured - cannot send failed log entry")
+            return False
+        
+        try:
+            # Enhance log entry with failure information
+            dlq_entry = {
+                **log_entry,
+                "dlq_reason": "SQS_SEND_FAILED",
+                "dlq_error": error_reason,
+                "dlq_timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "original_dateTime": log_entry.get('dateTime')
+            }
+            
+            response = self.sqs_client.send_message(
+                QueueUrl=self.dlq_url,
+                MessageBody=json.dumps(dlq_entry, default=str),
+                MessageAttributes={
+                    'EventType': {
+                        'StringValue': 'dlq_log_entry',
+                        'DataType': 'String'
+                    },
+                    'OriginalCRUD': {
+                        'StringValue': log_entry.get('crud', 'unknown'),
+                        'DataType': 'String'
+                    },
+                    'Level': {
+                        'StringValue': 'ERROR',
+                        'DataType': 'String'
+                    },
+                    'DLQReason': {
+                        'StringValue': 'SQS_SEND_FAILED',
+                        'DataType': 'String'
+                    }
+                }
+            )
+            
+            logger.info(f"Failed client log entry sent to DLQ: {response.get('MessageId')}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to send to DLQ: {str(e)}")
+            return False
 
 
-# Singleton instance for placeholder
-_placeholder_logger = NullClientLogger()
+# Eager initialization of SQS logger at module import time
+# This ensures the logger is ready immediately for this frequently-used service
+def _initialize_sqs_logger() -> ClientLogger:
+    """
+    Initialize SQS logger eagerly at module load time.
+    
+    Returns:
+        ClientLogger: Initialized logger instance
+    """
+    try:
+        sqs_logger = SQSClientLogger()
+        if not sqs_logger.enabled:
+            logger.warning("SQS logging not available - logs will be silently ignored")
+        return sqs_logger
+    except Exception as e:
+        logger.error(f"Failed to initialize SQS logger: {str(e)} - logs will be silently ignored")
+        # Create a minimal disabled logger instance
+        return type('DisabledLogger', (ClientLogger,), {
+            'enabled': False,
+            'log_client_action': lambda self, action, client_id, agent_id=None, agent_name=None, details=None: None
+        })()
+
+# Eagerly initialize the logger singleton at module import
+_sqs_logger = _initialize_sqs_logger()
 
 
 def get_client_logger() -> ClientLogger:
@@ -67,9 +296,9 @@ def get_client_logger() -> ClientLogger:
     - Can be easily swapped with real implementation later
     
     Returns:
-        ClientLogger: Logger instance (currently NullClientLogger)
+        ClientLogger: Logger instance (SQSClientLogger, disabled if queue not configured)
+        
+    Note: Logger is eagerly initialized at module import time for performance.
     """
-    # TODO: Replace with actual logging service when Feature 3 is implemented
-    # return FileClientLogger() or DatabaseClientLogger() or CloudWatchClientLogger()
-    return _placeholder_logger
+    return _sqs_logger
 

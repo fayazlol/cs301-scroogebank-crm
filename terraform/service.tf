@@ -77,6 +77,12 @@ module "ecs_services" {
   # --- SQS Queue Configuration (only for client service) ---
   email_queue_url = each.key == "client" ? module.email_queue.queue_url : ""
   email_queue_arn = each.key == "client" ? module.email_queue.queue_arn : ""
+  
+  # --- SQS Log Queue Configuration (for all services) ---
+  sqs_log_queue_url = module.logging_queue.queue_url
+  sqs_log_queue_arn = module.logging_queue.queue_arn
+  sqs_log_dlq_url   = module.logging_queue.dlq_url != null ? module.logging_queue.dlq_url : ""
+  sqs_log_dlq_arn   = module.logging_queue.dlq_arn != null ? module.logging_queue.dlq_arn : ""
 
   # --- Auto Scaling Configuration ---
   min_capacity        = 1    # Minimum number of tasks
