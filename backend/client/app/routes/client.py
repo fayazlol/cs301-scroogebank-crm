@@ -5,7 +5,7 @@ from app.routes.command_handler import (
     GetClientCommand,
     GetAgentClientsCommand,
     UpdateClientCommand,
-    VerifyClientCommand,
+    VerificationCommandFactory,
     DeleteClientCommand
 )
 
@@ -45,10 +45,21 @@ def get_client(client_id):
 @client_bp.route('/<client_id>/verify', methods=['POST'])
 @require_agent_or_admin
 def verify_client(client_id):
-    """Verify client identity (placeholder workflow)"""
-    command = VerifyClientCommand(client_id)
-    response_data, status_code = command.execute()
-    return jsonify(response_data), status_code
+    """Verify or reject client identity verification"""
+    try:
+        payload = request.get_json() or {}
+        status = payload.get('status')
+        
+        if not status:
+            return jsonify({'error': 'Status is required. Must be "Verified" or "Rejected"'}), 400
+        
+        # Factory creates appropriate command based on status
+        command = VerificationCommandFactory.create(client_id, status)
+        response_data, status_code = command.execute()
+        return jsonify(response_data), status_code
+        
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
 
 
 @client_bp.route('/<client_id>', methods=['PUT'])

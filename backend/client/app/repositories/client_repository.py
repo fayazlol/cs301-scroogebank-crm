@@ -1,6 +1,7 @@
 """
 Client repository implementation using SQLAlchemy ORM.
 Concrete implementation of BaseClientRepository interface.
+Includes Redis caching for improved performance.
 """
 from typing import List, Optional
 from uuid import uuid4
@@ -15,6 +16,7 @@ from app.exceptions.client_exceptions import (
     DuplicatePhoneError
 )
 from app.repositories.base_client_repository import BaseClientRepository
+from app.cache import get_cache_manager
 
 
 class ClientRepository(BaseClientRepository):
@@ -33,11 +35,23 @@ class ClientRepository(BaseClientRepository):
             session: SQLAlchemy database session
         """
         self.session = session
+        self.cache = get_cache_manager()
+        self.cache_ttl = 3600  # 1 hour default TTL
     
     # ========== Read Methods ==========
     
     def get_by_id(self, client_id: str) -> Optional[ClientResponse]:
-        """Get client by ID"""
+        """Get client by ID with caching"""
+        cache_key = f"client:id:{client_id}"
+        
+        # Try cache first
+        if self.cache.enabled:
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                # Deserialize from cache
+                return ClientResponse(**cached) if isinstance(cached, dict) else None
+        
+        # Cache miss - query database
         client = self.session.query(ClientORM).filter(
             and_(
                 ClientORM.client_id == client_id,
@@ -45,10 +59,25 @@ class ClientRepository(BaseClientRepository):
             )
         ).first()
         
-        return self._to_model(client) if client else None
+        result = self._to_model(client) if client else None
+        
+        # Cache the result (even None to prevent repeated DB queries)
+        if self.cache.enabled and result:
+            self.cache.set(cache_key, result.model_dump(mode='json'), self.cache_ttl)
+        
+        return result
     
     def get_by_agent_id(self, agent_id: str) -> List[ClientResponse]:
-        """Get all clients managed by a specific agent"""
+        """Get all clients managed by a specific agent with caching"""
+        cache_key = f"client:agent:{agent_id}:list"
+        
+        # Try cache first
+        if self.cache.enabled:
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                return [ClientResponse(**item) for item in cached]
+        
+        # Cache miss - query database
         clients = self.session.query(ClientORM).filter(
             and_(
                 ClientORM.agent_id == agent_id,
@@ -56,10 +85,31 @@ class ClientRepository(BaseClientRepository):
             )
         ).all()
         
-        return [self._to_model(client) for client in clients]
+        result = [self._to_model(client) for client in clients]
+        
+        # Cache the result
+        if self.cache.enabled:
+            self.cache.set(cache_key, [client.model_dump(mode='json') for client in result], self.cache_ttl)
+        
+        return result
     
     def get_by_email(self, email: str) -> Optional[ClientResponse]:
-        """Get client by email address"""
+        """Get client by email address with caching"""
+        # Use normalized email as cache key
+        cache_key = f"client:email:{email.lower()}"
+        
+        # Try cache first
+        if self.cache.enabled:
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                # If cached value is a client_id, fetch the full client
+                if isinstance(cached, str) and cached.startswith("CLI-"):
+                    return self.get_by_id(cached)
+                elif isinstance(cached, dict):
+                    return ClientResponse(**cached)
+                return None
+        
+        # Cache miss - query database
         client = self.session.query(ClientORM).filter(
             and_(
                 ClientORM.email == email,
@@ -67,10 +117,38 @@ class ClientRepository(BaseClientRepository):
             )
         ).first()
         
-        return self._to_model(client) if client else None
+        result = self._to_model(client) if client else None
+        
+        # Cache the result
+        if self.cache.enabled:
+            if result:
+                # Cache both email lookup and full client data
+                result_dict = result.model_dump(mode='json')
+                self.cache.set(cache_key, result_dict, self.cache_ttl)
+                # Also ensure the ID-based cache is set
+                self.cache.set(f"client:id:{result.client_id}", result_dict, self.cache_ttl)
+            else:
+                # Cache None to prevent repeated queries for non-existent emails
+                self.cache.set(cache_key, None, 300)  # Shorter TTL for negative cache
+        
+        return result
     
     def get_by_phone(self, phone: str) -> Optional[ClientResponse]:
-        """Get client by phone number"""
+        """Get client by phone number with caching"""
+        cache_key = f"client:phone:{phone}"
+        
+        # Try cache first
+        if self.cache.enabled:
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                # If cached value is a client_id, fetch the full client
+                if isinstance(cached, str) and cached.startswith("CLI-"):
+                    return self.get_by_id(cached)
+                elif isinstance(cached, dict):
+                    return ClientResponse(**cached)
+                return None
+        
+        # Cache miss - query database
         client = self.session.query(ClientORM).filter(
             and_(
                 ClientORM.phone == phone,
@@ -78,7 +156,21 @@ class ClientRepository(BaseClientRepository):
             )
         ).first()
         
-        return self._to_model(client) if client else None
+        result = self._to_model(client) if client else None
+        
+        # Cache the result
+        if self.cache.enabled:
+            if result:
+                # Cache both phone lookup and full client data
+                result_dict = result.model_dump(mode='json')
+                self.cache.set(cache_key, result_dict, self.cache_ttl)
+                # Also ensure the ID-based cache is set
+                self.cache.set(f"client:id:{result.client_id}", result_dict, self.cache_ttl)
+            else:
+                # Cache None to prevent repeated queries for non-existent phones
+                self.cache.set(cache_key, None, 300)  # Shorter TTL for negative cache
+        
+        return result
     
     def get_all(
         self, 
@@ -153,7 +245,19 @@ class ClientRepository(BaseClientRepository):
         self.session.flush()
         self.session.refresh(client)
         
-        return self._to_model(client)
+        result = self._to_model(client)
+        
+        # Invalidate caches and cache the new client
+        if self.cache.enabled:
+            # Clear agent's client list cache
+            self.cache.clear_agent_cache(client_data.agent_id)
+            # Cache the new client
+            result_dict = result.model_dump(mode='json')
+            self.cache.set(f"client:id:{result.client_id}", result_dict, self.cache_ttl)
+            self.cache.set(f"client:email:{result.email.lower()}", result_dict, self.cache_ttl)
+            self.cache.set(f"client:phone:{result.phone}", result_dict, self.cache_ttl)
+        
+        return result
     
     # ========== Update Methods ==========
     
@@ -196,7 +300,23 @@ class ClientRepository(BaseClientRepository):
         
         self.session.flush()
         
-        # Return updated client
+        # Invalidate caches before fetching updated client
+        if self.cache.enabled:
+            # Get old client data for cache invalidation
+            old_client = existing_client
+            # Clear old email/phone caches if they exist
+            if old_client:
+                if 'email' in update_data and old_client.email:
+                    self.cache.delete(f"client:email:{old_client.email.lower()}")
+                if 'phone' in update_data and old_client.phone:
+                    self.cache.delete(f"client:phone:{old_client.phone}")
+                # Clear agent cache if agent_id might have changed
+                if 'agent_id' in update_data and old_client.agent_id:
+                    self.cache.clear_agent_cache(old_client.agent_id)
+            # Clear client ID cache
+            self.cache.delete(f"client:id:{client_id}")
+        
+        # Return updated client (will be cached by get_by_id)
         return self.get_by_id(client_id)
     
     def update_verification_status(
@@ -215,21 +335,41 @@ class ClientRepository(BaseClientRepository):
         
         self.session.flush()
         
+        # Invalidate caches before fetching updated client
+        if self.cache.enabled:
+            self.cache.clear_client_cache(client_id)
+        
         return self.get_by_id(client_id)
     
     # ========== Delete Methods ==========
     
     def delete(self, client_id: str) -> bool:
         """Soft delete client (set is_active to False)"""
-        client = self.get_by_id(client_id)
-        if not client:
+        # Get client before deletion to get agent_id for cache invalidation
+        client_orm = self.session.query(ClientORM).filter(
+            ClientORM.client_id == client_id
+        ).first()
+        
+        if not client_orm:
             return False
+        
+        client = self._to_model(client_orm)
+        agent_id = client.agent_id
         
         result = self.session.query(ClientORM).filter(
             ClientORM.client_id == client_id
         ).update({'is_active': False})
         
         self.session.flush()
+        
+        # Invalidate all caches for this client
+        if self.cache.enabled:
+            # Clear specific caches
+            self.cache.delete(f"client:id:{client_id}")
+            self.cache.delete(f"client:email:{client.email.lower()}")
+            self.cache.delete(f"client:phone:{client.phone}")
+            # Clear agent cache
+            self.cache.clear_agent_cache(agent_id)
         
         return result > 0
     

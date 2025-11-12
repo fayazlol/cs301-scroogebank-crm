@@ -26,7 +26,6 @@ class EmailNotifier:
         self,
         sqs_client: Optional[boto3.client] = None,
         email_queue_url: Optional[str] = None,
-        login_url: Optional[str] = None,
         project_name: Optional[str] = None,
         environment: Optional[str] = None,
         aws_region: Optional[str] = None
@@ -37,7 +36,6 @@ class EmailNotifier:
         Args:
             sqs_client: Boto3 SQS client (defaults to creating new client)
             email_queue_url: SQS queue URL for email messages (from env if not provided)
-            login_url: Login URL for email templates (from env if not provided)
             project_name: Project name for template naming (from env if not provided)
             environment: Environment name for template naming (from env if not provided)
             aws_region: AWS region for SQS client (from env if not provided)
@@ -56,13 +54,12 @@ class EmailNotifier:
         self.email_queue_url = email_queue_url or env_email_queue_url
         logger.info(f"=== EMAIL_NOTIFIER: Final email_queue_url = {self.email_queue_url} ===")
         
-        self.login_url = login_url or os.getenv('LOGIN_URL', 'https://crm.itsag1t3.com')
         self.project_name = project_name or os.getenv('PROJECT_NAME', 'scrooge-crm')
         self.environment = environment or os.getenv('ENVIRONMENT', 'dev')
         
-        logger.info(f"=== EMAIL_NOTIFIER: Configuration - login_url={self.login_url}, project_name={self.project_name}, environment={self.environment} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Configuration - project_name={self.project_name}, environment={self.environment} ===")
     
-    def send_welcome_email(self, client_id: str, client_email: str, client_name: str) -> bool:
+    def send_welcome_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
         """
         Send welcome email when client is created.
         
@@ -70,12 +67,13 @@ class EmailNotifier:
             client_id: Client identifier
             client_email: Client email address
             client_name: Client full name
+            agent_name: Name of the agent who created the client
             
         Returns:
             bool: True if email queued successfully
         """
         logger.info(f"=== EMAIL_NOTIFIER: send_welcome_email called for client {client_id} ===")
-        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_name={agent_name} ===")
         logger.info(f"=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL = {self.email_queue_url} ===")
         logger.info(f"=== EMAIL_NOTIFIER: SQS client = {self.sqs} ===")
         logger.info(f"=== EMAIL_NOTIFIER: project_name = {self.project_name}, environment = {self.environment} ===")
@@ -93,7 +91,7 @@ class EmailNotifier:
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
-                    'loginUrl': self.login_url,
+                    'agentName': agent_name,
                     'year': str(datetime.now().year)
                 }
             }
@@ -114,7 +112,7 @@ class EmailNotifier:
             logger.error(f"=== EMAIL_NOTIFIER: Exception details - QueueUrl={self.email_queue_url}, Message={json.dumps(message) if 'message' in locals() else 'N/A'} ===")
             return False
     
-    def send_update_email(self, client_id: str, client_email: str, client_name: str, agent_id: str) -> bool:
+    def send_update_email(self, client_id: str, client_email: str, client_name: str, agent_name: str, updated_attributes: list = None) -> bool:
         """
         Send notification email when client information is updated.
         
@@ -122,13 +120,14 @@ class EmailNotifier:
             client_id: Client identifier
             client_email: Client email address
             client_name: Client full name
-            agent_id: Agent who made the update
+            agent_name: Name of the agent who made the update
+            updated_attributes: List of formatted attribute names that were updated (e.g., ["First Name", "Email"])
             
         Returns:
             bool: True if email queued successfully
         """
         logger.info(f"=== EMAIL_NOTIFIER: send_update_email called for client {client_id} ===")
-        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_id={agent_id} ===")
+        logger.info(f"=== EMAIL_NOTIFIER: Parameters - client_id={client_id}, client_email={client_email}, client_name={client_name}, agent_name={agent_name}, updated_attributes={updated_attributes} ===")
         logger.info(f"=== EMAIL_NOTIFIER: EMAIL_QUEUE_URL = {self.email_queue_url} ===")
         
         if not self.email_queue_url:
@@ -139,14 +138,20 @@ class EmailNotifier:
         try:
             template_name = f"{self.project_name}-client-updated-{self.environment}"
             logger.info(f"=== EMAIL_NOTIFIER: Template name: {template_name} ===")
+            
+            # Format updated attributes for template
+            updated_attrs_list = updated_attributes if updated_attributes else []
+            updated_attrs_text = ', '.join(updated_attrs_list) if updated_attrs_list else 'account information'
+            
             message = {
                 'to': client_email,
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
                     'updateDate': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    'agentId': agent_id,
-                    'loginUrl': self.login_url,
+                    'agentName': agent_name,
+                    'updatedAttributes': updated_attrs_list,
+                    'updatedAttributesText': updated_attrs_text,
                     'year': str(datetime.now().year)
                 }
             }
@@ -167,7 +172,7 @@ class EmailNotifier:
             logger.error(f"=== EMAIL_NOTIFIER: Exception details - QueueUrl={self.email_queue_url}, Message={json.dumps(message) if 'message' in locals() else 'N/A'} ===")
             return False
     
-    def send_deletion_email(self, client_id: str, client_email: str, client_name: str) -> bool:
+    def send_deletion_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
         """
         Send notification email when client account is deactivated.
         
@@ -175,6 +180,7 @@ class EmailNotifier:
             client_id: Client identifier
             client_email: Client email address
             client_name: Client full name
+            agent_name: Name of the agent who deactivated the account
             
         Returns:
             bool: True if email queued successfully
@@ -184,13 +190,17 @@ class EmailNotifier:
             return False
         
         try:
+            # Extract last 4 digits of client_id for security
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            
             template_name = f"{self.project_name}-client-deleted-{self.environment}"
             message = {
                 'to': client_email,
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
-                    'accountNumber': client_id,
+                    'clientProfileLast4': client_profile_last4,
+                    'agentName': agent_name,
                     'deleteDate': datetime.now().strftime('%Y-%m-%d'),
                     'year': str(datetime.now().year)
                 }
@@ -208,7 +218,7 @@ class EmailNotifier:
             logger.error(f"Failed to queue deletion email for client {client_id}: {str(e)}", exc_info=True)
             return False
     
-    def send_verification_email(self, client_id: str, client_email: str, client_name: str) -> bool:
+    def send_verification_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
         """
         Send verification email when client is verified.
         
@@ -216,6 +226,7 @@ class EmailNotifier:
             client_id: Client identifier
             client_email: Client email address
             client_name: Client full name
+            agent_name: Name of the agent who verified the client
             
         Returns:
             bool: True if email queued successfully
@@ -225,15 +236,18 @@ class EmailNotifier:
             return False
         
         try:
+            # Extract last 4 digits of client_id for security
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            
             template_name = f"{self.project_name}-client-verified-{self.environment}"
             message = {
                 'to': client_email,
                 'template': template_name,
                 'templateData': {
                     'clientName': client_name,
-                    'accountNumber': client_id,
+                    'clientProfileLast4': client_profile_last4,
+                    'agentName': agent_name,
                     'verifiedDate': datetime.now().strftime('%Y-%m-%d'),
-                    'loginUrl': self.login_url,
                     'year': str(datetime.now().year)
                 }
             }
@@ -248,5 +262,51 @@ class EmailNotifier:
             
         except Exception as e:
             logger.error(f"Failed to queue verification email for client {client_id}: {str(e)}", exc_info=True)
+            return False
+    
+    def send_verification_rejected_email(self, client_id: str, client_email: str, client_name: str, agent_name: str) -> bool:
+        """
+        Send rejection email when client verification is rejected.
+        
+        Args:
+            client_id: Client identifier
+            client_email: Client email address
+            client_name: Client full name
+            agent_name: Name of the agent who rejected the verification
+            
+        Returns:
+            bool: True if email queued successfully
+        """
+        if not self.email_queue_url:
+            logger.warning("EMAIL_QUEUE_URL not set, skipping verification rejection email")
+            return False
+        
+        try:
+            # Extract last 4 digits of client_id for security
+            client_profile_last4 = client_id[-4:] if len(client_id) >= 4 else client_id
+            
+            template_name = f"{self.project_name}-client-verification-rejected-{self.environment}"
+            message = {
+                'to': client_email,
+                'template': template_name,
+                'templateData': {
+                    'clientName': client_name,
+                    'clientProfileLast4': client_profile_last4,
+                    'agentName': agent_name,
+                    'rejectedDate': datetime.now().strftime('%Y-%m-%d'),
+                    'year': str(datetime.now().year)
+                }
+            }
+            
+            response = self.sqs.send_message(
+                QueueUrl=self.email_queue_url,
+                MessageBody=json.dumps(message)
+            )
+            
+            logger.info(f"Verification rejection email queued for client {client_id}, MessageId: {response['MessageId']}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to queue verification rejection email for client {client_id}: {str(e)}", exc_info=True)
             return False
 

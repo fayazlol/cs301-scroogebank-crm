@@ -178,7 +178,7 @@ data "aws_caller_identity" "current" {}
 # SES Email Templates
 resource "aws_ses_template" "client_verified" {
   name    = "${var.project_name}-client-verified-${var.environment}"
-  subject = "Your Account Has Been Verified"
+  subject = "Your Client Profile Has Been Verified"
   html    = <<-EOT
 <!DOCTYPE html>
 <html>
@@ -196,19 +196,21 @@ resource "aws_ses_template" "client_verified" {
 <body>
   <div class="container">
     <div class="header">
-      <h1>Account Verified</h1>
+      <h1>Client Profile Verified</h1>
     </div>
     <div class="content">
       <h2>Hello {{clientName}},</h2>
-      <p>Great news! Your account has been successfully verified by our team.</p>
-      <p><strong>Account Details:</strong></p>
+      <p>Great news! Your client profile has been successfully verified by our team.</p>
+      <p><strong>Client Profile Details:</strong></p>
       <ul>
         <li>Client Name: {{clientName}}</li>
-        <li>Account Number: {{accountNumber}}</li>
+        <li>Client Profile ending in: {{clientProfileLast4}}</li>
         <li>Verified Date: {{verifiedDate}}</li>
+        <li>Verified By: {{agentName}}</li>
       </ul>
-      <p>You can now access all features of your account. If you have any questions, please don't hesitate to contact us.</p>
-      <a href="{{loginUrl}}" class="button">Login to Your Account</a>
+      <p><em>For security, we only display the last 4 digits of your client profile number.</em></p>
+      <p>You can now access all features of your client profile. If you have any questions, please don't hesitate to contact us.</p>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -221,16 +223,19 @@ EOT
   text    = <<-EOT
 Hello {{clientName}},
 
-Great news! Your account has been successfully verified by our team.
+Great news! Your client profile has been successfully verified by our team.
 
-Account Details:
+Client Profile Details:
 - Client Name: {{clientName}}
-- Account Number: {{accountNumber}}
+- Client Profile ending in: {{clientProfileLast4}}
 - Verified Date: {{verifiedDate}}
+- Verified By: {{agentName}}
 
-You can now access all features of your account. If you have any questions, please don't hesitate to contact us.
+For security, we only display the last 4 digits of your client profile number.
 
-Login to your account: {{loginUrl}}
+You can now access all features of your client profile. If you have any questions, please don't hesitate to contact us.
+
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -262,15 +267,16 @@ resource "aws_ses_template" "client_welcome" {
     </div>
     <div class="content">
       <h2>Hello {{clientName}},</h2>
-      <p>Thank you for joining us! Your account has been created and is currently under review.</p>
+      <p>Thank you for joining us! Your client profile has been created and is currently under review.</p>
+      <p><strong>Your Assigned Agent:</strong> {{agentName}}</p>
       <p><strong>Next Steps:</strong></p>
       <ol>
         <li>Our team will review your information</li>
         <li>You'll receive a verification email once approved</li>
         <li>After verification, you can access all features</li>
       </ol>
-      <p>If you have any questions during this process, please contact your assigned agent.</p>
-      <a href="{{loginUrl}}" class="button">Visit Your Account</a>
+      <p>If you have any questions during this process, please contact your assigned agent, {{agentName}}.</p>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -283,16 +289,18 @@ EOT
   text    = <<-EOT
 Hello {{clientName}},
 
-Thank you for joining us! Your account has been created and is currently under review.
+Thank you for joining us! Your client profile has been created and is currently under review.
+
+Your Assigned Agent: {{agentName}}
 
 Next Steps:
 1. Our team will review your information
 2. You'll receive a verification email once approved
 3. After verification, you can access all features
 
-If you have any questions during this process, please contact your assigned agent.
+If you have any questions during this process, please contact your assigned agent, {{agentName}}.
 
-Visit your account: {{loginUrl}}
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -302,7 +310,7 @@ EOT
 
 resource "aws_ses_template" "client_updated" {
   name    = "${var.project_name}-client-updated-${var.environment}"
-  subject = "Your Account Information Has Been Updated"
+  subject = "Your Client Profile Information Has Been Updated"
   html    = <<-EOT
 <!DOCTYPE html>
 <html>
@@ -321,21 +329,21 @@ resource "aws_ses_template" "client_updated" {
 <body>
   <div class="container">
     <div class="header">
-      <h1>Account Updated</h1>
+      <h1>Client Profile Updated</h1>
     </div>
     <div class="content">
       <h2>Hello {{clientName}},</h2>
-      <p>Your account information has been updated by your agent.</p>
+      <p>Your client profile information has been updated by your agent.</p>
       <div class="warning">
         <strong>⚠️ Important:</strong> If you did not request this change, please contact your agent immediately.
       </div>
       <p><strong>Update Details:</strong></p>
       <ul>
         <li>Update Date: {{updateDate}}</li>
-        <li>Updated By: Agent {{agentId}}</li>
+        <li>Updated By: {{agentName}}</li>
+        <li>Updated Fields: {{updatedAttributesText}}</li>
       </ul>
-      <p>You can log in to review your updated information.</p>
-      <a href="{{loginUrl}}" class="button">View Your Account</a>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
     </div>
     <div class="footer">
       <p>This is an automated message. Please do not reply to this email.</p>
@@ -348,17 +356,16 @@ EOT
   text    = <<-EOT
 Hello {{clientName}},
 
-Your account information has been updated by your agent.
+Your client profile information has been updated by your agent.
 
 ⚠️ Important: If you did not request this change, please contact your agent immediately.
 
 Update Details:
 - Update Date: {{updateDate}}
-- Updated By: Agent {{agentId}}
+- Updated By: {{agentName}}
+- Updated Fields: {{updatedAttributesText}}
 
-You can log in to review your updated information.
-
-View your account: {{loginUrl}}
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
 
 This is an automated message. Please do not reply to this email.
 
@@ -366,9 +373,9 @@ This is an automated message. Please do not reply to this email.
 EOT
 }
 
-resource "aws_ses_template" "client_deleted" {
-  name    = "${var.project_name}-client-deleted-${var.environment}"
-  subject = "Your Account Has Been Deactivated"
+resource "aws_ses_template" "client_verification_rejected" {
+  name    = "${var.project_name}-client-verification-rejected-${var.environment}"
+  subject = "Your Client Profile Verification Has Been Rejected"
   html    = <<-EOT
 <!DOCTYPE html>
 <html>
@@ -386,20 +393,94 @@ resource "aws_ses_template" "client_deleted" {
 <body>
   <div class="container">
     <div class="header">
-      <h1>Account Deactivated</h1>
+      <h1>Verification Rejected</h1>
     </div>
     <div class="content">
       <h2>Hello {{clientName}},</h2>
-      <p>Your account has been deactivated.</p>
+      <p>We regret to inform you that your client profile verification has been rejected.</p>
       <div class="alert">
-        <strong>Notice:</strong> This account is no longer active in our system.
+        <strong>Notice:</strong> Your client profile verification request could not be approved at this time.
+      </div>
+      <p><strong>Client Profile Details:</strong></p>
+      <ul>
+        <li>Client Name: {{clientName}}</li>
+        <li>Client Profile ending in: {{clientProfileLast4}}</li>
+        <li>Rejection Date: {{rejectedDate}}</li>
+        <li>Reviewed By: {{agentName}}</li>
+      </ul>
+      <p><em>For security, we only display the last 4 digits of your client profile number.</em></p>
+      <p>If you have any questions about this decision or need assistance with resubmitting your verification, please contact {{agentName}} or our support team.</p>
+      <p>Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.</p>
+    </div>
+    <div class="footer">
+      <p>This is an automated message. Please do not reply to this email.</p>
+      <p>&copy; {{year}} ${var.project_name}. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+EOT
+  text    = <<-EOT
+Hello {{clientName}},
+
+We regret to inform you that your client profile verification has been rejected.
+
+Notice: Your client profile verification request could not be approved at this time.
+
+Client Profile Details:
+- Client Name: {{clientName}}
+- Client Profile ending in: {{clientProfileLast4}}
+- Rejection Date: {{rejectedDate}}
+- Reviewed By: {{agentName}}
+
+For security, we only display the last 4 digits of your client profile number.
+
+If you have any questions about this decision or need assistance with resubmitting your verification, please contact {{agentName}} or our support team.
+
+Please log into your Scrooge Bank App/website to view your profile or contact your agent for more info.
+
+This is an automated message. Please do not reply to this email.
+
+© {{year}} ${var.project_name}. All rights reserved.
+EOT
+}
+
+resource "aws_ses_template" "client_deleted" {
+  name    = "${var.project_name}-client-deleted-${var.environment}"
+  subject = "Your Client Profile Has Been Deactivated"
+  html    = <<-EOT
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background-color: #f44336; color: white; padding: 20px; text-align: center; }
+    .content { background-color: #f9f9f9; padding: 30px; }
+    .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }
+    .alert { background-color: #ffebee; border-left: 4px solid #f44336; padding: 12px; margin: 15px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Client Profile Deactivated</h1>
+    </div>
+    <div class="content">
+      <h2>Hello {{clientName}},</h2>
+      <p>Your client profile has been deactivated.</p>
+      <div class="alert">
+        <strong>Notice:</strong> This client profile is no longer active in our system.
       </div>
       <p><strong>Deactivation Details:</strong></p>
       <ul>
-        <li>Account Number: {{accountNumber}}</li>
+        <li>Client Profile ending in: {{clientProfileLast4}}</li>
         <li>Deactivation Date: {{deleteDate}}</li>
+        <li>Deactivated By: {{agentName}}</li>
       </ul>
-      <p>If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.</p>
+      <p><em>For security, we only display the last 4 digits of your client profile number.</em></p>
+      <p>If you believe this was done in error or wish to reactivate your client profile, please contact {{agentName}} or our support team.</p>
       <p>Thank you for being a valued client.</p>
     </div>
     <div class="footer">
@@ -413,15 +494,18 @@ EOT
   text    = <<-EOT
 Hello {{clientName}},
 
-Your account has been deactivated.
+Your client profile has been deactivated.
 
-Notice: This account is no longer active in our system.
+Notice: This client profile is no longer active in our system.
 
 Deactivation Details:
-- Account Number: {{accountNumber}}
+- Client Profile ending in: {{clientProfileLast4}}
 - Deactivation Date: {{deleteDate}}
+- Deactivated By: {{agentName}}
 
-If you believe this was done in error or wish to reactivate your account, please contact your agent or our support team.
+For security, we only display the last 4 digits of your client profile number.
+
+If you believe this was done in error or wish to reactivate your client profile, please contact {{agentName}} or our support team.
 
 Thank you for being a valued client.
 

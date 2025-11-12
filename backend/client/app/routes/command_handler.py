@@ -9,7 +9,7 @@ Follows Command Pattern and Template Method Pattern:
 """
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
-from flask import request, jsonify, g
+from flask import request, jsonify, g, session
 from sqlalchemy.orm import Session
 from app.database.connection import get_db_session
 from app.services import ClientService
@@ -39,6 +39,62 @@ class RouteCommand(ABC):
     def __init__(self):
         self.session: Optional[Session] = None
         self.service: Optional[ClientService] = None
+    
+    def _get_agent_name_from_session(self, fallback_agent_id: Optional[str] = None) -> str:
+        """
+        Extract agent name from Flask session.
+        
+        Args:
+            fallback_agent_id: Optional agent ID to use if name is not available in session
+            
+        Returns:
+            str: Agent's full name, or fallback string if not available
+        """
+        user_data = session.get('user', {})
+        agent_given_name = user_data.get('given_name', '')
+        agent_family_name = user_data.get('family_name', '')
+        agent_name = f"{agent_given_name} {agent_family_name}".strip()
+        
+        # Fallback to agent_id if name is not available
+        if not agent_name:
+            if fallback_agent_id:
+                agent_name = f"Agent {fallback_agent_id}"
+            else:
+                agent_name = "Your Agent"
+        
+        return agent_name
+    
+    def _format_updated_fields(self, field_names: list) -> list:
+        """
+        Format field names from snake_case to readable format.
+        
+        Args:
+            field_names: List of field names in snake_case
+            
+        Returns:
+            List of formatted field names (e.g., "first_name" -> "First Name")
+        """
+        field_mapping = {
+            'first_name': 'First Name',
+            'last_name': 'Last Name',
+            'date_of_birth': 'Date of Birth',
+            'gender': 'Gender',
+            'email': 'Email',
+            'phone': 'Phone',
+            'address': 'Address',
+            'city': 'City',
+            'state': 'State',
+            'country': 'Country',
+            'postal_code': 'Postal Code',
+            'verification_status': 'Verification Status',
+            'is_active': 'Account Status'
+        }
+        
+        formatted = []
+        for field in field_names:
+            formatted.append(field_mapping.get(field, field.replace('_', ' ').title()))
+        
+        return formatted
     
     def execute(self) -> tuple[Any, int]:
         """
@@ -230,11 +286,14 @@ class CreateClientCommand(RouteCommand):
                 email_notifier = EmailNotifier()
                 logger.info(f"=== CREATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
                 client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
+                agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
+                logger.info(f"=== CREATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
                 logger.info(f"=== CREATE_CLIENT_EMAIL: Attempting to send welcome email to {self.created_client.email}, Name: {client_full_name} ===")
                 success = email_notifier.send_welcome_email(
                     client_id=self.created_client.client_id,
                     client_email=self.created_client.email,
-                    client_name=client_full_name
+                    client_name=client_full_name,
+                    agent_name=agent_name
                 )
                 logger.info(f"=== CREATE_CLIENT_EMAIL: Welcome email send result: {success} ===")
             except Exception as e:
@@ -280,6 +339,7 @@ class UpdateClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.updated_client = None
+        self.updated_fields = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
@@ -317,6 +377,9 @@ class UpdateClientCommand(RouteCommand):
                         payload['date_of_birth'] = parsed_date
             
             update_data = ClientUpdate(**payload)
+            # Store updated fields for email notification
+            self.updated_fields = list(update_data.dict(exclude_unset=True).keys())
+            
             client = self.service.update_client(self.client_id, update_data)
             
             if not client:
@@ -366,12 +429,22 @@ class UpdateClientCommand(RouteCommand):
                 email_notifier = EmailNotifier()
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
                 client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
+                
+                # Extract agent name from session
+                agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
+                
+                # Format updated fields for display
+                updated_attributes = self._format_updated_fields(self.updated_fields) if self.updated_fields else []
+                logger.info(f"=== UPDATE_CLIENT_EMAIL: Updated fields: {self.updated_fields}, Formatted: {updated_attributes} ===")
+                
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Attempting to send update email to {self.updated_client.email}, Name: {client_full_name} ===")
                 success = email_notifier.send_update_email(
                     client_id=self.updated_client.client_id,
                     client_email=self.updated_client.email,
                     client_name=client_full_name,
-                    agent_id=self.updated_client.agent_id
+                    agent_name=agent_name,
+                    updated_attributes=updated_attributes
                 )
                 logger.info(f"=== UPDATE_CLIENT_EMAIL: Update email send result: {success} ===")
             except Exception as e:
@@ -381,8 +454,46 @@ class UpdateClientCommand(RouteCommand):
             logger.warning("=== UPDATE_CLIENT_EMAIL: No client updated (self.updated_client is None), skipping email ===")
 
 
+class VerificationCommandFactory:
+    """
+    Factory for creating verification command instances.
+    
+    Follows Factory Pattern to create appropriate command based on verification status.
+    Maintains Single Responsibility Principle by separating command creation logic.
+    """
+    
+    @staticmethod
+    def create(client_id: str, status: str) -> RouteCommand:
+        """
+        Create appropriate verification command based on status.
+        
+        Args:
+            client_id: Client identifier
+            status: Verification status ("Verified" or "Rejected")
+            
+        Returns:
+            RouteCommand: Appropriate command instance
+            
+        Raises:
+            ValueError: If status is invalid
+        """
+        from app.models.enums import VerificationStatus
+        
+        try:
+            verification_status = VerificationStatus(status)
+        except ValueError:
+            raise ValueError(f'Invalid status: {status}. Must be "Verified" or "Rejected"')
+        
+        if verification_status == VerificationStatus.VERIFIED:
+            return VerifyClientCommand(client_id)
+        elif verification_status == VerificationStatus.REJECTED:
+            return RejectClientVerificationCommand(client_id)
+        else:
+            raise ValueError(f'Unsupported verification status: {status}')
+
+
 class VerifyClientCommand(RouteCommand):
-    """Command for updating client verification status"""
+    """Command for verifying client identity (Verified status)"""
     
     def __init__(self, client_id: str):
         super().__init__()
@@ -391,25 +502,13 @@ class VerifyClientCommand(RouteCommand):
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
-        from pydantic import ValidationError
         
         try:
-            payload = request.get_json() or {}
-            status_str = payload.get('status')
-            
-            if not status_str:
-                return {'error': 'Status is required. Must be "Verified" or "Rejected"'}, 400
-            
-            # Convert string to enum
-            try:
-                status = VerificationStatus(status_str)
-            except ValueError:
-                return {'error': f'Invalid status: {status_str}. Must be "Verified" or "Rejected"'}, 400
-            
-            client = self.service.update_verification_status(self.client_id, status)
+            client = self.service.update_verification_status(self.client_id, VerificationStatus.VERIFIED)
             
             if not client:
                 return {'error': 'Client not found'}, 404
+            
             # Store client for email sending after commit
             self.verified_client = client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
@@ -419,15 +518,59 @@ class VerifyClientCommand(RouteCommand):
             return {'error': str(e)}, 400
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
-        """Send verification email after successful commit"""
+        """Send verification success email after successful commit"""
         if self.verified_client:
             from app.services.email_notifier import EmailNotifier
             email_notifier = EmailNotifier()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
+            agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
+            
             email_notifier.send_verification_email(
                 client_id=self.verified_client.client_id,
                 client_email=self.verified_client.email,
-                client_name=client_full_name
+                client_name=client_full_name,
+                agent_name=agent_name
+            )
+
+
+class RejectClientVerificationCommand(RouteCommand):
+    """Command for rejecting client verification (Rejected status)"""
+    
+    def __init__(self, client_id: str):
+        super().__init__()
+        self.client_id = client_id
+        self.rejected_client = None
+    
+    def _execute_business_logic(self) -> tuple[Any, int]:
+        from app.models.enums import VerificationStatus
+        
+        try:
+            client = self.service.update_verification_status(self.client_id, VerificationStatus.REJECTED)
+            
+            if not client:
+                return {'error': 'Client not found'}, 404
+            
+            # Store client for email sending after commit
+            self.rejected_client = client
+            # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
+            return client.model_dump(mode='json'), 200
+            
+        except ValueError as e:
+            return {'error': str(e)}, 400
+    
+    def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
+        """Send verification rejection email after successful commit"""
+        if self.rejected_client:
+            from app.services.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            client_full_name = f"{self.rejected_client.first_name} {self.rejected_client.last_name}"
+            agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
+            
+            email_notifier.send_verification_rejected_email(
+                client_id=self.rejected_client.client_id,
+                client_email=self.rejected_client.email,
+                client_name=client_full_name,
+                agent_name=agent_name
             )
 
 
@@ -452,8 +595,10 @@ class DeleteClientCommand(RouteCommand):
         if self.deleted_client_info:
             from app.services.email_notifier import EmailNotifier
             email_notifier = EmailNotifier()
+            agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
             email_notifier.send_deletion_email(
                 client_id=self.deleted_client_info["client_id"],
                 client_email=self.deleted_client_info["client_email"],
-                client_name=self.deleted_client_info["client_name"]
+                client_name=self.deleted_client_info["client_name"],
+                agent_name=agent_name
             )

@@ -62,12 +62,17 @@ class UserRepository(BaseUserRepository):
         """Retrieve user by their email address"""
 
         try:
-            response = self.cognito_client.admin_get_user(
+            # Use ListUsers with filter on email; AdminGetUser requires Username, not email
+            response = self.cognito_client.list_users(
                 UserPoolId=self.user_pool_id,
-                Username=email.lower()
+                Filter=f'email = "{email.lower()}"',
+                Limit=1
             )
-            
-            return self._cognito_response_to_user(response)
+            users = response.get('Users', [])
+            if not users:
+                return None
+            # Convert from list_users format
+            return self._cognito_user_data_to_user(users[0])
             
         except ClientError as e:
             if e.response['Error']['Code'] == 'UserNotFoundException':
@@ -80,10 +85,18 @@ class UserRepository(BaseUserRepository):
     """create methods"""
 
     def create_user(self, user: User) -> User:
-        """Create a new user in Cognito User Pool"""
+        """
+        Create a new user in Cognito User Pool with invite flow.
+        
+        Cognito will:
+        - Generate a temporary password
+        - Send welcome email with temporary password
+        - Set user status to FORCE_CHANGE_PASSWORD (user must change password on first login)
+        """
         
         try:
-            # Create user in Cognito
+            # Create user in Cognito with invite email
+            # If MessageAction isn't set, Cognito defaults to sending welcome message via email
             response = self.cognito_client.admin_create_user(
                 UserPoolId=self.user_pool_id,
                 Username=user.username,
@@ -93,7 +106,8 @@ class UserRepository(BaseUserRepository):
                     {'Name': 'family_name', 'Value': user.family_name},
                     {'Name': 'email_verified', 'Value': 'true'}
                 ],
-                MessageAction='SUPPRESS'  # Don't send welcome email
+                DesiredDeliveryMediums=['EMAIL']  # Send welcome message via email
+                # MessageAction not specified = default behavior (sends welcome message with temp password)
             )
             
             # Get the created user's sub (ID) from attributes
@@ -201,21 +215,26 @@ class UserRepository(BaseUserRepository):
     #         else:
     #             raise AuthenticationError(f"Authentication failed: {str(e)}")
     
+    # Commented out: Password reset is handled by Cognito Hosted UI
+    # def reset_password(self, email: str) -> bool:
+    #     """Initiate password reset process in Cognito"""
+    #
+    #     try:
+    #         self.cognito_client.forgot_password(
+    #             ClientId=self.client_id,
+    #             Username=email
+    #         )
+    #         return True
+    #         
+    #     except ClientError as e:
+    #         if e.response['Error']['Code'] == 'UserNotFoundException':
+    #             raise UserNotFoundError(f"User with email {email} not found")
+    #         else:
+    #             raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
+    
     def reset_password(self, email: str) -> bool:
-        """Initiate password reset process in Cognito"""
-
-        try:
-            self.cognito_client.forgot_password(
-                ClientId=self.client_id,
-                Username=email
-            )
-            return True
-            
-        except ClientError as e:
-            if e.response['Error']['Code'] == 'UserNotFoundException':
-                raise UserNotFoundError(f"User with email {email} not found")
-            else:
-                raise InvalidUserDataError(f"Failed to reset password: {str(e)}")
+        """Password reset is handled by Cognito Hosted UI"""
+        raise NotImplementedError("Password reset is handled by Cognito Hosted UI")
 
 
 
@@ -228,6 +247,9 @@ class UserRepository(BaseUserRepository):
         # Get user's role from groups
         role = self._get_user_role(response['Username'])
         
+        # Get enabled status from Cognito response
+        enabled = response.get('Enabled', True)
+        
         return User(
             id=attributes.get('sub', ''),
             username=response['Username'],
@@ -235,6 +257,7 @@ class UserRepository(BaseUserRepository):
             family_name=attributes.get('family_name', ''),
             email=attributes.get('email', ''),
             role=role,
+            enabled=enabled,
         )
     
     def _cognito_user_data_to_user(self, user_data: Dict) -> Optional[User]:
@@ -245,6 +268,9 @@ class UserRepository(BaseUserRepository):
             # Get user's role from groups
             role = self._get_user_role(user_data['Username'])
             
+            # Get enabled status from Cognito response
+            enabled = user_data.get('Enabled', True)
+            
             return User(
                 id=attributes.get('sub', ''),
                 username=user_data['Username'],
@@ -252,6 +278,7 @@ class UserRepository(BaseUserRepository):
                 family_name=attributes.get('family_name', ''),
                 email=attributes.get('email', ''),
                 role=role,
+                enabled=enabled,
             )
         except Exception:
             return None
@@ -271,7 +298,8 @@ class UserRepository(BaseUserRepository):
             
             # Return the first group as role, convert to lowercase
             role = groups[0].lower()
-            if role not in ['admin', 'agent']:
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if role not in valid_roles:
                 raise InvalidUserDataError(f"User {username} has invalid role: {role}")
             
             return role
@@ -283,8 +311,9 @@ class UserRepository(BaseUserRepository):
         """Add user to appropriate Cognito group"""
         try:
             # Validate role
-            if role not in ['admin', 'agent']:
-                raise InvalidUserDataError(f"Invalid role: {role}. Must be 'admin' or 'agent'")
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if role not in valid_roles:
+                raise InvalidUserDataError(f"Invalid role: {role}. Must be '{UserRole.ADMIN.value}' or '{UserRole.AGENT.value}'")
             
             # Convert role to capitalized group name for Cognito
             group_name = role.capitalize()
@@ -303,8 +332,9 @@ class UserRepository(BaseUserRepository):
         """Update user's role by changing their group membership"""
         try:
             # Validate role
-            if new_role not in ['admin', 'agent']:
-                raise InvalidUserDataError(f"Invalid role: {new_role}. Must be 'admin' or 'agent'")
+            valid_roles = {UserRole.ADMIN.value, UserRole.AGENT.value}
+            if new_role not in valid_roles:
+                raise InvalidUserDataError(f"Invalid role: {new_role}. Must be '{UserRole.ADMIN.value}' or '{UserRole.AGENT.value}'")
             
             # Get current groups
             response = self.cognito_client.admin_list_groups_for_user(

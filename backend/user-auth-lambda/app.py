@@ -114,7 +114,6 @@ def authorize():
         user_dict['group'] = user.role  # Add this line
         session['user'] = user_dict
         
-        
         logger.info(f"User authenticated successfully: {user.email}")
         
         redirect_url = 'https://crm.itsag1t3.com/'
@@ -136,26 +135,13 @@ def authorize():
 def logout():
     try:
         session.clear()      
-        logger.info("User logged out successfully") 
-        # Build a hosted UI login URL so Cognito redirects to the hosted UI sign-in page
-        # after logout. This makes the browser land on a fully-formed authorize URL
-        # (response_type=code + scope + redirect_uri) which triggers an immediate re-login.
-        # NOTE: The resulting hosted_login_url must be present (exact match) in the
-        # Cognito App Client "Allowed sign-out URLs" for this to work.
-        hosted_login_params = (
-            f"response_type=code&"
-            f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"redirect_uri={quote(AuthConfig.REDIRECT_URI, safe='')}&"
-            f"scope={quote_plus(AuthConfig.OAUTH_SCOPES)}&"
-            f"prompt=login"
-        )
-        hosted_login_url = f"{AuthConfig.COGNITO_BASE_URL}/login?{hosted_login_params}"
-
+        
         cognito_logout_url = (
             f"{AuthConfig.COGNITO_BASE_URL}/logout?"
             f"client_id={AuthConfig.COGNITO_CLIENT_ID}&"
-            f"logout_uri={AuthConfig.LOGOUT_URI}&"
-            f"redirect_uri={AuthConfig.LOGOUT_URI}"
+            f"redirect_uri={AuthConfig.LOGOUT_URI}&"
+            f"response_type=code&"
+            f"scope=openid+profile"
         )     
         # Create redirect response
         response = redirect(cognito_logout_url)

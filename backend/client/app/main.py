@@ -2,6 +2,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from app.config.settings import get_settings
 from app.database.connection import db_connection
+from app.cache import initialize_cache
 from app.routes.client import client_bp
 from app.routes.health import health_bp
 from app.exceptions.client_exceptions import (
@@ -75,6 +76,12 @@ def create_app():
     # For local development, allow requests from the frontend dev server and
     # support credentials so cookies can be used for authentication.
     # In production, replace the origin with your deployed frontend domain.
+    import os
+    secret_key = os.getenv('FLASK_SECRET_KEY')
+    if not secret_key:
+        raise ValueError("FLASK_SECRET_KEY environment variable must be set for session management")
+    app.config['SECRET_KEY'] = secret_key
+
     CORS(app, resources={
         r"/*": {
             "origins": "https://crm.itsag1t3.com",
@@ -85,6 +92,14 @@ def create_app():
     
     # Initialize database
     db_connection.initialize()
+    
+    # Eagerly initialize Redis cache at startup
+    # This ensures connection is established early and configuration issues are detected immediately
+    cache_manager = initialize_cache()
+    if cache_manager.enabled:
+        logger.info("Redis cache initialized and ready")
+    else:
+        logger.info("Redis cache not available - continuing without cache")
     
     # Automatically initialize database schema on startup
     _initialize_database_schema()

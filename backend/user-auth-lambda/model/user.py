@@ -84,7 +84,7 @@ class User(BaseModel):
         
         return cls(
             id=userinfo.get('sub'),
-            username=userinfo.get('preferred_username', ''),
+            username=userinfo.get('cognito:username', ''),
             given_name=userinfo.get('given_name', ''),
             family_name=userinfo.get('family_name', ''),
             email=userinfo.get('email'),

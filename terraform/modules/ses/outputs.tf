@@ -61,7 +61,10 @@ output "sns_topic_name" {
 output "email_templates" {
   description = "Map of email template names"
   value = {
-    client_verified = aws_ses_template.client_verified.name
-    client_welcome  = aws_ses_template.client_welcome.name
+    client_verified              = aws_ses_template.client_verified.name
+    client_welcome               = aws_ses_template.client_welcome.name
+    client_updated               = aws_ses_template.client_updated.name
+    client_deleted               = aws_ses_template.client_deleted.name
+    client_verification_rejected = aws_ses_template.client_verification_rejected.name
   }
 }
