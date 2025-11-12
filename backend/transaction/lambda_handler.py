@@ -119,7 +119,7 @@ def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
     ]
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
-    """Main Lambda handler - routes based on invocation source."""
+    """Main Lambda handler - routes based on invocation source.""" 
     logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
     
     # Check ALB first (more specific)
