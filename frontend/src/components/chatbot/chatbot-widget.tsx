@@ -2,9 +2,10 @@
 
 import { useAuth } from "@/components/auth/auth-provider"
 import { useChatbotStorage } from "@/hooks/use-chatbot-storage"
+import { sendQuery } from "@/lib/chatbot-service"
 import { MessageCircle, X, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -52,24 +53,28 @@ export function ChatbotWidget() {
     setLoading(true)
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-
-      const mockReply = `You said: "${userInput}". This is a mock response from the chatbot. Replace this with actual AI integration later.`
+      const response = await sendQuery({ query: userInput })
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: mockReply,
-        timestamp: new Date(),
+        content: response.reply,
+        timestamp: new Date(response.timestamp),
       }
 
       setMessages((prev) => [...prev, assistantMessage])
     } catch (error) {
       console.error("Chatbot error:", error)
+      
+      const errorText = error instanceof Error ? error.message : "Unknown error occurred"
+      const isApiMissing = errorText.includes("Unexpected HTML response") || errorText.includes("API route is missing")
+      
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "Sorry, I'm having trouble connecting. Please try again later.",
+        content: isApiMissing 
+          ? "The chatbot service is not available right now. Please make sure the backend API is running."
+          : "Sorry, I'm having trouble connecting. Please try again later.",
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, errorMessage])
