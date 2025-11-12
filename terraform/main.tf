@@ -145,14 +145,12 @@ module "alb" {
       lambda_function_name = module.user_lambda.lambda_function_name
       path_patterns        = ["/api/users", "/api/users/*"]
       priority             = 100
-      cognito_auth         = null  # No auth required for user processor
     }
     transaction-processor = {
       lambda_arn           = module.transaction_lambda.lambda_function_arn
       lambda_function_name = module.transaction_lambda.lambda_function_name
       path_patterns        = ["/api/transactions", "/api/transactions/*"]
       priority             = 101
-      cognito_auth         = null  # No auth required for transaction processor
     }
 
     assistant-chatbot = {

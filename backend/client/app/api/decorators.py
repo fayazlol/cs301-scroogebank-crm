@@ -6,7 +6,7 @@ import base64
 import zlib
 from app.models.enums import UserRole
 
-
+# for zero trust
 class TokenPayload:
     """User data extracted from Flask session"""
     def __init__(self, user_data: dict):

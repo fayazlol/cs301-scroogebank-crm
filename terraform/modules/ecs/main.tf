@@ -43,7 +43,8 @@ resource "aws_ecs_task_definition" "main" {
       { name = "DB_SECRET_ARN", value = var.db_password_secret_arn },
       { name = "COGNITO_REGION", value = var.cognito_region },
       { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
-      { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id }
+      { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id },
+      { name = "FLASK_SECRET_KEY", value = var.flask_secret_key }
     ],
     concat(
       var.email_queue_url != "" ? [

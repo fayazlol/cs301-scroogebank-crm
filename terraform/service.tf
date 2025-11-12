@@ -84,6 +84,9 @@ module "ecs_services" {
   sqs_log_dlq_url   = module.logging_queue.dlq_url != null ? module.logging_queue.dlq_url : ""
   sqs_log_dlq_arn   = module.logging_queue.dlq_arn != null ? module.logging_queue.dlq_arn : ""
 
+  # --- Flask Configuration ---
+  flask_secret_key = var.flask_secret_key
+
   # --- Auto Scaling Configuration ---
   min_capacity        = 1    # Minimum number of tasks
   max_capacity        = 10   # Maximum number of tasks
@@ -127,15 +130,6 @@ resource "aws_secretsmanager_secret" "sftp_credentials" {
 # ------------------------------------------------------------------------------
 # SECRETS MANAGER SECRET FOR GEMINI API KEY
 # ------------------------------------------------------------------------------
-resource "aws_secretsmanager_secret" "gemini_api_key" {
-  name                    = "gemini-api-key"
-  description             = "Google Gemini API key for AI assistant chatbot"
-  recovery_window_in_days = 7
-
-  tags = {
-    Name        = "${var.project_name}-${var.environment}-gemini-secret"
-    Environment = var.environment
-    Project     = var.project_name
-    Purpose     = "AI assistant chatbot authentication"
-  }
+data "aws_secretsmanager_secret" "gemini_api_key" {
+  name = "gemini-api-key"
 }
