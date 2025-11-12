@@ -254,8 +254,11 @@ class ClientRepository(BaseClientRepository):
             # Cache the new client
             result_dict = result.model_dump(mode='json')
             self.cache.set(f"client:id:{result.client_id}", result_dict, self.cache_ttl)
-            self.cache.set(f"client:email:{result.email.lower()}", result_dict, self.cache_ttl)
-            self.cache.set(f"client:phone:{result.phone}", result_dict, self.cache_ttl)
+            # Only cache email/phone if they exist
+            if result.email:
+                self.cache.set(f"client:email:{result.email.lower()}", result_dict, self.cache_ttl)
+            if result.phone:
+                self.cache.set(f"client:phone:{result.phone}", result_dict, self.cache_ttl)
         
         return result
     
@@ -275,8 +278,10 @@ class ClientRepository(BaseClientRepository):
         if not existing_client:
             raise ClientNotFoundError(f"Client {client_id} not found")
         
-        # Prepare update data (exclude None values)
-        update_data = client_data.dict(exclude_unset=True)
+        # Prepare update data (exclude unset fields and None values)
+        # exclude_unset=True excludes fields that weren't provided in the request
+        # But if frontend sends email: null, it's still "set" to None, so we filter those out
+        update_data = {k: v for k, v in client_data.dict(exclude_unset=True).items() if v is not None}
         
         if not update_data:
             return existing_client
@@ -307,8 +312,10 @@ class ClientRepository(BaseClientRepository):
             # Clear old email/phone caches if they exist
             if old_client:
                 if 'email' in update_data and old_client.email:
+                    # Only call lower() if email is not None
                     self.cache.delete(f"client:email:{old_client.email.lower()}")
                 if 'phone' in update_data and old_client.phone:
+                    # Phone doesn't need lower(), but check it's not None
                     self.cache.delete(f"client:phone:{old_client.phone}")
                 # Always clear agent cache because client data in the list has changed
                 # This ensures the agent's client list shows updated information
@@ -374,10 +381,14 @@ class ClientRepository(BaseClientRepository):
         if self.cache.enabled:
             # Clear specific caches
             self.cache.delete(f"client:id:{client_id}")
-            self.cache.delete(f"client:email:{client.email.lower()}")
-            self.cache.delete(f"client:phone:{client.phone}")
+            # Only clear email/phone caches if they exist
+            if client.email:
+                self.cache.delete(f"client:email:{client.email.lower()}")
+            if client.phone:
+                self.cache.delete(f"client:phone:{client.phone}")
             # Clear agent cache
-            self.cache.clear_agent_cache(agent_id)
+            if agent_id:
+                self.cache.clear_agent_cache(agent_id)
         
         return result > 0
     

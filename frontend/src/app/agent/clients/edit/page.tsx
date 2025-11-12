@@ -461,7 +461,16 @@ function EditClientForm() {
             updateData.postal_code = frontendData.postalCode
         }
         
-        return updateData
+        // Filter out any null, undefined, or empty string values
+        // Only send fields with actual values
+        const filteredData: Record<string, any> = {}
+        for (const [key, value] of Object.entries(updateData)) {
+            if (value !== null && value !== undefined && value !== "") {
+                filteredData[key] = value
+            }
+        }
+        
+        return filteredData
     }
 
     const onSubmit = async (e: React.FormEvent) => {
