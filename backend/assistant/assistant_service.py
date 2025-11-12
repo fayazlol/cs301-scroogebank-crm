@@ -145,7 +145,7 @@ Key Terminology
     def __init__(self):
         """Initialize the assistant service with Gemini client."""
         self.client = None
-        self.model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-exp")
+        self.model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
         self.temperature = float(os.getenv("GEMINI_TEMPERATURE", "0.7"))
         self._initialize_client()
     
