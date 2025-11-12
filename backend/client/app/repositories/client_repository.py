@@ -279,8 +279,8 @@ class ClientRepository(BaseClientRepository):
             raise ClientNotFoundError(f"Client {client_id} not found")
         
         # Prepare update data (exclude unset fields and None values)
-        # exclude_unset=True excludes fields that weren't provided in the request
-        # But if frontend sends email: null, it's still "set" to None, so we filter those out
+        # At this point, client_data should only contain fields that actually changed
+        # (comparison is done in command_handler before calling this method)
         update_data = {k: v for k, v in client_data.dict(exclude_unset=True).items() if v is not None}
         
         if not update_data:

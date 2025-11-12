@@ -373,104 +373,26 @@ function EditClientForm() {
 
     // Helper function to map frontend data to backend request format
     // Only includes fields that have changed from the original data
-    const mapFrontendClientToBackend = (frontendData: ClientFormData, original: ClientFormData | null) => {
-        if (!original) {
-            // If no original data, send all fields (shouldn't happen, but fallback)
-            const areaCode = frontendData.areaCode.replace(/^\+/, "")
-            const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-            const phone = `+${areaCode} ${phoneNumber}`
-            const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
-            
-            return {
-                first_name: frontendData.firstName,
-                last_name: frontendData.lastName,
-                date_of_birth: dateOfBirth,
-                gender: frontendData.gender,
-                email: frontendData.email,
-                phone: phone,
-                address: frontendData.address,
-                city: frontendData.city,
-                state: frontendData.state,
-                country: frontendData.country,
-                postal_code: frontendData.postalCode,
-            }
+    const mapFrontendClientToBackend = (frontendData: ClientFormData) => {
+        // Send all fields - backend will compare and only update what changed
+        const areaCode = frontendData.areaCode.replace(/^\+/, "")
+        const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
+        const phone = `+${areaCode} ${phoneNumber}`
+        const dateOfBirth = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0] : ""
+        
+        return {
+            first_name: frontendData.firstName,
+            last_name: frontendData.lastName,
+            date_of_birth: dateOfBirth || null,
+            gender: frontendData.gender,
+            email: frontendData.email,
+            phone: phone,
+            address: frontendData.address,
+            city: frontendData.city,
+            state: frontendData.state,
+            country: frontendData.country,
+            postal_code: frontendData.postalCode,
         }
-        
-        const updateData: Record<string, any> = {}
-        
-        // Compare each field and only include if changed
-        if (frontendData.firstName !== original.firstName) {
-            updateData.first_name = frontendData.firstName
-        }
-        
-        if (frontendData.lastName !== original.lastName) {
-            updateData.last_name = frontendData.lastName
-        }
-        
-        // Compare date_of_birth (normalize both to YYYY-MM-DD for comparison)
-        // Only include if date actually changed and is not empty
-        const currentDate = frontendData.dateOfBirth ? String(frontendData.dateOfBirth).split("T")[0].trim() : ""
-        const originalDate = original.dateOfBirth ? String(original.dateOfBirth).split("T")[0].trim() : ""
-        
-        // Only send date if:
-        // 1. Date changed from original
-        // 2. New date is not empty (don't clear existing dates)
-        if (currentDate !== originalDate && currentDate !== "") {
-            updateData.date_of_birth = currentDate
-        }
-        // If both are empty or same, don't include in update (no change)
-        
-        if (frontendData.gender !== original.gender) {
-            updateData.gender = frontendData.gender
-        }
-        
-        if (frontendData.email !== original.email) {
-            updateData.email = frontendData.email
-        }
-        
-        // Compare phone (combine area code and number for comparison)
-        const currentAreaCode = frontendData.areaCode.replace(/^\+/, "")
-        const currentPhoneNumber = frontendData.phoneNumber.replace(/\D/g, "")
-        const currentPhone = `+${currentAreaCode} ${currentPhoneNumber}`
-        
-        const originalAreaCode = original.areaCode.replace(/^\+/, "")
-        const originalPhoneNumber = original.phoneNumber.replace(/\D/g, "")
-        const originalPhone = `+${originalAreaCode} ${originalPhoneNumber}`
-        
-        if (currentPhone !== originalPhone) {
-            updateData.phone = currentPhone
-        }
-        
-        if (frontendData.address !== original.address) {
-            updateData.address = frontendData.address
-        }
-        
-        if (frontendData.city !== original.city) {
-            updateData.city = frontendData.city
-        }
-        
-        if (frontendData.state !== original.state) {
-            updateData.state = frontendData.state
-        }
-        
-        if (frontendData.country !== original.country) {
-            updateData.country = frontendData.country
-        }
-        
-        if (frontendData.postalCode !== original.postalCode) {
-            updateData.postal_code = frontendData.postalCode
-        }
-        
-        // Filter out any null, undefined, or empty string values
-        // Only send fields with actual values
-        const filteredData: Record<string, any> = {}
-        for (const [key, value] of Object.entries(updateData)) {
-            if (value !== null && value !== undefined && value !== "") {
-                filteredData[key] = value
-            }
-        }
-        
-        return filteredData
     }
 
     const onSubmit = async (e: React.FormEvent) => {
@@ -489,18 +411,9 @@ function EditClientForm() {
                 return
             }
 
-            // Map frontend data to backend format (only changed fields)
-            const backendData = mapFrontendClientToBackend(formData, originalData)
-            
-            // If no fields changed, show message and return
-            if (Object.keys(backendData).length === 0) {
-                toast({
-                    title: "No changes",
-                    description: "No fields were modified.",
-                })
-                setIsSaving(false)
-                return
-            }
+            // Map frontend data to backend format (send all fields)
+            // Backend will compare and only update what changed
+            const backendData = mapFrontendClientToBackend(formData)
             
             const response = await apiClient.put(`/api/clients/${clientId}`, backendData)
 

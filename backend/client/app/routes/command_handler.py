@@ -247,21 +247,13 @@ class CreateClientCommand(RouteCommand):
             if not agent_id:
                 return {'error': 'User identity is missing'}, 400
             
-            # Parse date_of_birth if it's a string
-            date_of_birth = payload.get('date_of_birth')
-            if isinstance(date_of_birth, str):
-                # Try multiple date formats
-                date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y-%m-%d', '%Y/%m/%d']
-                parsed_date = None
-                for fmt in date_formats:
-                    try:
-                        parsed_date = datetime.strptime(date_of_birth, fmt).date()
-                        break
-                    except ValueError:
-                        continue
-                if parsed_date is None:
-                    return {'error': f'Invalid date format: {date_of_birth}. Expected format: MM/DD/YYYY or YYYY-MM-DD'}, 400
-                date_of_birth = parsed_date
+            # Parse and normalize date_of_birth if present
+            from app.utils.date_parser import DateParser
+            if 'date_of_birth' in payload and payload.get('date_of_birth'):
+                try:
+                    payload['date_of_birth'] = DateParser.parse_date(payload['date_of_birth'])
+                except ValueError as e:
+                    return {'error': str(e)}, 400
             
             client_data = ClientCreate(
                 agent_id=agent_id,
@@ -414,51 +406,94 @@ class UpdateClientCommand(RouteCommand):
         self.updated_fields = None
         self.update_data = None  # Store the actual update data for logging
     
+    def _normalize_payload_dates(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Normalize date fields in payload.
+        
+        Follows Single Responsibility Principle:
+        - Only handles date normalization
+        
+        Args:
+            payload: Request payload dictionary
+            
+        Returns:
+            Payload with normalized dates
+        """
+        from app.utils.date_parser import DateParser
+        
+        if 'date_of_birth' in payload and payload.get('date_of_birth'):
+            try:
+                payload['date_of_birth'] = DateParser.parse_date(payload['date_of_birth'])
+            except ValueError as e:
+                # Return error will be handled by ValidationError catch
+                raise ValueError(str(e))
+        
+        return payload
+    
+    def _find_changed_fields(
+        self, 
+        update_data: 'ClientUpdate', 
+        existing_client: Any
+    ) -> Dict[str, Any]:
+        """
+        Find fields that have actually changed.
+        
+        Follows Single Responsibility Principle:
+        - Only handles field comparison logic
+        
+        Args:
+            update_data: Validated update data
+            existing_client: Existing client object
+            
+        Returns:
+            Dictionary of only changed fields
+        """
+        from app.utils.field_comparator import FieldComparator
+        
+        all_update_data = update_data.dict(exclude_unset=True)
+        comparator = FieldComparator()
+        return comparator.find_changed_fields(all_update_data, existing_client)
+    
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
         from pydantic import ValidationError
-        from datetime import datetime
         
         try:
             payload = request.get_json() or {}
             
-            # Parse date_of_birth if it's a string
-            # Frontend always sends YYYY-MM-DD format from HTML date input
-            if 'date_of_birth' in payload and payload.get('date_of_birth'):
-                date_of_birth = payload.get('date_of_birth')
-                
-                # If it's already a date object, use it directly
-                if isinstance(date_of_birth, datetime):
-                    payload['date_of_birth'] = date_of_birth.date()
-                elif isinstance(date_of_birth, str):
-                    # Frontend sends YYYY-MM-DD format, try that first
-                    try:
-                        parsed_date = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
-                        payload['date_of_birth'] = parsed_date
-                    except ValueError:
-                        # Fallback: try other formats for backward compatibility
-                        date_formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y/%m/%d']
-                        parsed_date = None
-                        for fmt in date_formats:
-                            try:
-                                parsed_date = datetime.strptime(date_of_birth, fmt).date()
-                                break
-                            except ValueError:
-                                continue
-                        if parsed_date is None:
-                            return {'error': f'Invalid date format: {date_of_birth}. Expected format: YYYY-MM-DD'}, 400
-                        payload['date_of_birth'] = parsed_date
+            # Get existing client first for comparison
+            existing_client = self.service.get_client_by_id(self.client_id)
+            if not existing_client:
+                return {'error': 'Client not found'}, 404
             
+            # Parse and normalize date_of_birth if present
+            try:
+                payload = self._normalize_payload_dates(payload)
+            except ValueError as e:
+                return {'error': str(e)}, 400
+            
+            # Validate the update data (all fields are provided, validation can use full context)
             update_data = ClientUpdate(**payload)
-            # Store updated fields for email notification and logging
-            self.updated_fields = list(update_data.dict(exclude_unset=True).keys())
-            self.update_data = update_data  # Store for logging
+            
+            # Compare with existing client to determine what actually changed
+            changed_fields = self._find_changed_fields(update_data, existing_client)
+            
+            # If nothing changed, return existing client
+            if not changed_fields:
+                return existing_client.model_dump(mode='json'), 200
+            
+            # Create a new ClientUpdate with only changed fields for the actual update
+            changed_update_data = ClientUpdate(**changed_fields)
+            
+            # Store changed fields for email notification and logging
+            self.updated_fields = list(changed_fields.keys())
+            self.update_data = changed_update_data  # Store for logging
             
             # Update client - service returns both existing and updated client
-            # Service raises ClientNotFoundError if client doesn't exist
-            existing_client, updated_client = self.service.update_client(self.client_id, update_data)
+            existing_from_service, updated_client = self.service.update_client(self.client_id, changed_update_data)
             
             # Store clients for email sending and logging after commit
+            # Use existing_client we already fetched (to avoid duplicate query)
             self.existing_client = existing_client
             self.updated_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
@@ -495,18 +530,21 @@ class UpdateClientCommand(RouteCommand):
             from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
             
-            # Get the actual updated field values from the update_data
-            updated_fields_dict = self.update_data.dict(exclude_unset=True)
+            # Get the actual changed field values (already filtered to only changed fields)
+            changed_fields_dict = self.update_data.dict(exclude_unset=True)
             
-            # Build before/after mapping for each updated field
+            # Build before/after mapping for each changed field
+            # Only log fields that actually changed (self.updated_fields contains the changed field names)
             updated_fields_with_before_after = {}
-            for field_name, new_value in updated_fields_dict.items():
-                # Get before value from existing client
-                before_value = getattr(self.existing_client, field_name, None)
-                updated_fields_with_before_after[field_name] = {
-                    "before": before_value,
-                    "after": new_value
-                }
+            for field_name in self.updated_fields:
+                if field_name in changed_fields_dict:
+                    # Get before value from existing client
+                    before_value = getattr(self.existing_client, field_name, None)
+                    after_value = changed_fields_dict[field_name]
+                    updated_fields_with_before_after[field_name] = {
+                        "before": before_value,
+                        "after": after_value
+                    }
             
             logger = get_client_logger()
             logger.log_client_action(
