@@ -110,9 +110,17 @@ class RouteCommand(ABC):
             # Execute business logic (implemented by subclasses)
             result = self._execute_business_logic()
             self.session.commit()
-            # Send emails after successful commit (best effort - don't fail request if email fails)
+            
+            # Log action after successful commit (best effort - don't fail request if logging fails)
             import logging
             logger = logging.getLogger(__name__)
+            try:
+                self._log_after_commit(result)
+            except Exception as log_error:
+                # Log logging failure but don't fail the request since DB transaction already committed
+                logger.error(f"=== COMMAND_HANDLER: Failed to log after commit: {str(log_error)} ===", exc_info=True)
+            
+            # Send emails after successful commit (best effort - don't fail request if email fails)
             logger.info("=== COMMAND_HANDLER: Database commit successful, attempting to send emails ===")
             try:
                 logger.info("=== COMMAND_HANDLER: Calling _send_emails_after_commit ===")
@@ -127,6 +135,16 @@ class RouteCommand(ABC):
             return self._handle_error(e)
         finally:
             self.session.close()
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """
+        Hook method for logging actions after successful commit.
+        Override in subclasses to log actions.
+        
+        Args:
+            result: The result tuple from _execute_business_logic
+        """
+        pass
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """
@@ -271,6 +289,20 @@ class CreateClientCommand(RouteCommand):
             error_message = error_messages[0] if error_messages else 'Validation error'
             return {'error': error_message}, 400
     
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log CREATE_CLIENT action after successful commit"""
+        if self.created_client:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="CREATE_CLIENT",
+                client_id=self.created_client.client_id,
+                user_id=self.created_client.agent_id,
+                user_name=agent_name,
+                details={}
+            )
+    
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send welcome email after successful commit"""
         import logging
@@ -309,13 +341,32 @@ class GetClientCommand(RouteCommand):
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
+        self.viewed_client = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         client = self.service.get_client_by_id(self.client_id)
         if not client:
             return {'error': 'Client not found'}, 404
+        
+        # Store client for logging after commit
+        self.viewed_client = client
+        
         # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
         return client.model_dump(mode='json'), 200
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log VIEW_CLIENT action after successful commit"""
+        if self.viewed_client:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.viewed_client.agent_id)
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="VIEW_CLIENT",
+                client_id=self.client_id,
+                user_id=self.viewed_client.agent_id,
+                user_name=agent_name,
+                details={}
+            )
 
 
 class GetAgentClientsCommand(RouteCommand):
@@ -339,7 +390,9 @@ class UpdateClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.updated_client = None
+        self.existing_client = None  # Store existing client for before values
         self.updated_fields = None
+        self.update_data = None  # Store the actual update data for logging
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.client import ClientUpdate
@@ -377,17 +430,19 @@ class UpdateClientCommand(RouteCommand):
                         payload['date_of_birth'] = parsed_date
             
             update_data = ClientUpdate(**payload)
-            # Store updated fields for email notification
+            # Store updated fields for email notification and logging
             self.updated_fields = list(update_data.dict(exclude_unset=True).keys())
+            self.update_data = update_data  # Store for logging
             
-            client = self.service.update_client(self.client_id, update_data)
+            # Update client - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_client(self.client_id, update_data)
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            # Store client for email sending after commit
-            self.updated_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.updated_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValidationError as e:
             # Extract meaningful error messages from Pydantic ValidationError (same as create)
@@ -413,6 +468,36 @@ class UpdateClientCommand(RouteCommand):
             # This will be the actual validation error message from our custom exceptions
             error_message = error_messages[0] if error_messages else 'Validation error'
             return {'error': error_message}, 400
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log UPDATE_CLIENT action after successful commit"""
+        if self.updated_client and self.update_data and self.existing_client:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
+            
+            # Get the actual updated field values from the update_data
+            updated_fields_dict = self.update_data.dict(exclude_unset=True)
+            
+            # Build before/after mapping for each updated field
+            updated_fields_with_before_after = {}
+            for field_name, new_value in updated_fields_dict.items():
+                # Get before value from existing client
+                before_value = getattr(self.existing_client, field_name, None)
+                updated_fields_with_before_after[field_name] = {
+                    "before": before_value,
+                    "after": new_value
+                }
+            
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="UPDATE_CLIENT",
+                client_id=self.client_id,
+                user_id=self.updated_client.agent_id,
+                user_name=agent_name,
+                details={
+                    "updated_fields": updated_fields_with_before_after
+                }
+            )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send update email after successful commit"""
@@ -499,23 +584,49 @@ class VerifyClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.verified_client = None
+        self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
         
         try:
-            client = self.service.update_verification_status(self.client_id, VerificationStatus.VERIFIED)
+            # Update verification status - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_verification_status(
+                self.client_id, VerificationStatus.VERIFIED
+            )
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            
-            # Store client for email sending after commit
-            self.verified_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.verified_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
+        if self.verified_client and self.existing_client:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
+            
+            # Get before value from existing client
+            before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
+            
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="UPDATE_VERIFICATION_STATUS",
+                client_id=self.client_id,
+                user_id=self.verified_client.agent_id,
+                user_name=agent_name,
+                details={
+                    "verification_status": {
+                        "before": before_status,
+                        "after": "Verified"
+                    }
+                }
+            )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification success email after successful commit"""
@@ -540,23 +651,49 @@ class RejectClientVerificationCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.rejected_client = None
+        self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
         
         try:
-            client = self.service.update_verification_status(self.client_id, VerificationStatus.REJECTED)
+            # Update verification status - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_verification_status(
+                self.client_id, VerificationStatus.REJECTED
+            )
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            
-            # Store client for email sending after commit
-            self.rejected_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.rejected_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
+        if self.rejected_client and self.existing_client:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
+            
+            # Get before value from existing client
+            before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
+            
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="UPDATE_VERIFICATION_STATUS",
+                client_id=self.client_id,
+                user_id=self.rejected_client.agent_id,
+                user_name=agent_name,
+                details={
+                    "verification_status": {
+                        "before": before_status,
+                        "after": "Rejected"
+                    }
+                }
+            )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification rejection email after successful commit"""
@@ -589,6 +726,20 @@ class DeleteClientCommand(RouteCommand):
         # Store client info for email sending after commit
         self.deleted_client_info = client_info
         return '', 204
+    
+    def _log_after_commit(self, result: tuple[Any, int]) -> None:
+        """Log DELETE_CLIENT action after successful commit"""
+        if self.deleted_client_info:
+            from app.services.logger import get_client_logger
+            agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
+            logger = get_client_logger()
+            logger.log_client_action(
+                action="DELETE_CLIENT",
+                client_id=self.client_id,
+                user_id=self.deleted_client_info.get("agent_id"),
+                user_name=agent_name,
+                details={}
+            )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send deletion email after successful commit"""

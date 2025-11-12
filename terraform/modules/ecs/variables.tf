@@ -134,3 +134,27 @@ variable "email_queue_arn" {
   type        = string
   default     = ""
 }
+
+variable "sqs_log_queue_url" {
+  description = "URL of the SQS queue for application logs"
+  type        = string
+  default     = ""
+}
+
+variable "sqs_log_queue_arn" {
+  description = "ARN of the SQS queue for application logs (for IAM permissions)"
+  type        = string
+  default     = ""
+}
+
+variable "sqs_log_dlq_url" {
+  description = "URL of the SQS DLQ for failed log messages"
+  type        = string
+  default     = ""
+}
+
+variable "sqs_log_dlq_arn" {
+  description = "ARN of the SQS DLQ for failed log messages (for IAM permissions)"
+  type        = string
+  default     = ""
+}
