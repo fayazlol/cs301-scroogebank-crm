@@ -102,32 +102,42 @@ class SQSClientLogger(ClientLogger):
         if not self.enabled:
             return
         
+        log_entry = self._build_log_entry(action, client_id, agent_id, agent_name, details)
+        self._send_to_sqs(log_entry)
+    
+    def _build_log_entry(
+        self,
+        action: str,
+        client_id: str,
+        agent_id: Optional[str],
+        agent_name: Optional[str],
+        details: Optional[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        Build log entry according to specified format.
+        
+        Follows Single Responsibility Principle:
+        - Separates log entry construction from SQS sending
+        - Makes log entry building testable independently
+        
+        Args:
+            action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
+            client_id: Client identifier
+            agent_id: Agent identifier (optional)
+            agent_name: Agent name (optional)
+            details: Additional details to log (optional)
+            
+        Returns:
+            Dict: Formatted log entry ready for SQS
+        """
         # Map action to CRUD operation
-        crud_mapping = {
-            "CREATE_CLIENT": "CREATE",
-            "UPDATE_CLIENT": "UPDATE",
-            "UPDATE_VERIFICATION_STATUS": "UPDATE",
-            "DELETE_CLIENT": "DELETE",
-            "VIEW_CLIENT": "READ"
-        }
-        crud = crud_mapping.get(action, action)
+        crud = self._map_action_to_crud(action)
         
         # Activity is fixed to "Client Profile" for this service
         activity = "Client Profile"
         
         # Build attributesChanged for UPDATE operations
-        attributes_changed = None
-        if crud == "UPDATE" and details:
-            updated_fields = details.get("updated_fields", {})
-            if updated_fields:
-                attributes_changed = {}
-                for field_name, new_value in updated_fields.items():
-                    # Format field name for display (e.g., "first_name" -> "First Name")
-                    display_name = field_name.replace("_", " ").title()
-                    attributes_changed[display_name] = {
-                        "before": "",  # We don't have before values in current implementation
-                        "after": str(new_value) if new_value is not None else ""
-                    }
+        attributes_changed = self._build_attributes_changed(crud, details)
         
         # Build log entry according to specified format
         log_entry = {
@@ -144,7 +154,91 @@ class SQSClientLogger(ClientLogger):
         if attributes_changed:
             log_entry["attributesChanged"] = attributes_changed
         
-        self._send_to_sqs(log_entry)
+        return log_entry
+    
+    def _map_action_to_crud(self, action: str) -> str:
+        """
+        Map action string to CRUD operation.
+        
+        Args:
+            action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
+            
+        Returns:
+            str: CRUD operation (CREATE, UPDATE, DELETE, READ)
+        """
+        crud_mapping = {
+            "CREATE_CLIENT": "CREATE",
+            "UPDATE_CLIENT": "UPDATE",
+            "UPDATE_VERIFICATION_STATUS": "UPDATE",
+            "DELETE_CLIENT": "DELETE",
+            "VIEW_CLIENT": "READ"
+        }
+        return crud_mapping.get(action, action)
+    
+    def _build_attributes_changed(
+        self,
+        crud: str,
+        details: Optional[Dict[str, Any]]
+    ) -> Optional[Dict[str, str]]:
+        """
+        Build attributesChanged dictionary for UPDATE operations.
+        
+        Args:
+            crud: CRUD operation type
+            details: Details dictionary containing updated_fields or verification_status
+            
+        Returns:
+            Optional[Dict]: Formatted attributesChanged dict, or None if not applicable
+        """
+        if crud != "UPDATE" or not details:
+            return None
+        
+        # Handle regular field updates
+        updated_fields = details.get("updated_fields", {})
+        if updated_fields:
+            attributes_changed = {}
+            for field_name, field_data in updated_fields.items():
+                # Format field name for display (e.g., "first_name" -> "First Name")
+                display_name = field_name.replace("_", " ").title()
+                
+                # Handle both old format (just value) and new format (dict with before/after)
+                if isinstance(field_data, dict) and "before" in field_data and "after" in field_data:
+                    # New format with before/after
+                    before_value = field_data.get("before")
+                    after_value = field_data.get("after")
+                else:
+                    # Old format - just the value (backward compatibility)
+                    before_value = None
+                    after_value = field_data
+                
+                attributes_changed[display_name] = {
+                    "before": str(before_value) if before_value is not None else "",
+                    "after": str(after_value) if after_value is not None else ""
+                }
+            return attributes_changed
+        
+        # Handle verification status updates
+        if "verification_status" in details:
+            verification_status_data = details.get("verification_status")
+            
+            # Handle both old format (just string) and new format (dict with before/after)
+            if isinstance(verification_status_data, dict) and "before" in verification_status_data and "after" in verification_status_data:
+                # New format with before/after
+                before_status = verification_status_data.get("before", "")
+                after_status = verification_status_data.get("after", "")
+            else:
+                # Old format - just the status string (backward compatibility)
+                before_status = ""
+                after_status = str(verification_status_data) if verification_status_data is not None else ""
+            
+            return {
+                "Verification Status": {
+                    "before": str(before_status) if before_status is not None else "",
+                    "after": str(after_status) if after_status is not None else ""
+                }
+            }
+        
+        return None
     
     def _send_to_sqs(self, log_entry: Dict[str, Any]) -> bool:
         """

@@ -390,6 +390,7 @@ class UpdateClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.updated_client = None
+        self.existing_client = None  # Store existing client for before values
         self.updated_fields = None
         self.update_data = None  # Store the actual update data for logging
     
@@ -433,14 +434,15 @@ class UpdateClientCommand(RouteCommand):
             self.updated_fields = list(update_data.dict(exclude_unset=True).keys())
             self.update_data = update_data  # Store for logging
             
-            client = self.service.update_client(self.client_id, update_data)
+            # Update client - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_client(self.client_id, update_data)
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            # Store client for email sending after commit
-            self.updated_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.updated_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValidationError as e:
             # Extract meaningful error messages from Pydantic ValidationError (same as create)
@@ -469,12 +471,22 @@ class UpdateClientCommand(RouteCommand):
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_CLIENT action after successful commit"""
-        if self.updated_client and self.update_data:
+        if self.updated_client and self.update_data and self.existing_client:
             from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
             
             # Get the actual updated field values from the update_data
             updated_fields_dict = self.update_data.dict(exclude_unset=True)
+            
+            # Build before/after mapping for each updated field
+            updated_fields_with_before_after = {}
+            for field_name, new_value in updated_fields_dict.items():
+                # Get before value from existing client
+                before_value = getattr(self.existing_client, field_name, None)
+                updated_fields_with_before_after[field_name] = {
+                    "before": before_value,
+                    "after": new_value
+                }
             
             logger = get_client_logger()
             logger.log_client_action(
@@ -483,7 +495,7 @@ class UpdateClientCommand(RouteCommand):
                 agent_id=self.updated_client.agent_id,
                 agent_name=agent_name,
                 details={
-                    "updated_fields": updated_fields_dict
+                    "updated_fields": updated_fields_with_before_after
                 }
             )
     
@@ -572,29 +584,36 @@ class VerifyClientCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.verified_client = None
+        self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
         
         try:
-            client = self.service.update_verification_status(self.client_id, VerificationStatus.VERIFIED)
+            # Update verification status - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_verification_status(
+                self.client_id, VerificationStatus.VERIFIED
+            )
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            
-            # Store client for email sending after commit
-            self.verified_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.verified_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
-        if self.verified_client:
+        if self.verified_client and self.existing_client:
             from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
+            
+            # Get before value from existing client
+            before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
+            
             logger = get_client_logger()
             logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
@@ -602,7 +621,10 @@ class VerifyClientCommand(RouteCommand):
                 agent_id=self.verified_client.agent_id,
                 agent_name=agent_name,
                 details={
-                    "verification_status": "Verified"
+                    "verification_status": {
+                        "before": before_status,
+                        "after": "Verified"
+                    }
                 }
             )
     
@@ -629,29 +651,36 @@ class RejectClientVerificationCommand(RouteCommand):
         super().__init__()
         self.client_id = client_id
         self.rejected_client = None
+        self.existing_client = None  # Store existing client for before value
     
     def _execute_business_logic(self) -> tuple[Any, int]:
         from app.models.enums import VerificationStatus
         
         try:
-            client = self.service.update_verification_status(self.client_id, VerificationStatus.REJECTED)
+            # Update verification status - service returns both existing and updated client
+            # Service raises ClientNotFoundError if client doesn't exist
+            existing_client, updated_client = self.service.update_verification_status(
+                self.client_id, VerificationStatus.REJECTED
+            )
             
-            if not client:
-                return {'error': 'Client not found'}, 404
-            
-            # Store client for email sending after commit
-            self.rejected_client = client
+            # Store clients for email sending and logging after commit
+            self.existing_client = existing_client
+            self.rejected_client = updated_client
             # Use model_dump with mode='json' to ensure dates are serialized as YYYY-MM-DD strings
-            return client.model_dump(mode='json'), 200
+            return updated_client.model_dump(mode='json'), 200
             
         except ValueError as e:
             return {'error': str(e)}, 400
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
-        if self.rejected_client:
+        if self.rejected_client and self.existing_client:
             from app.services.logger import get_client_logger
             agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
+            
+            # Get before value from existing client
+            before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
+            
             logger = get_client_logger()
             logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
@@ -659,7 +688,10 @@ class RejectClientVerificationCommand(RouteCommand):
                 agent_id=self.rejected_client.agent_id,
                 agent_name=agent_name,
                 details={
-                    "verification_status": "Rejected"
+                    "verification_status": {
+                        "before": before_status,
+                        "after": "Rejected"
+                    }
                 }
             )
     

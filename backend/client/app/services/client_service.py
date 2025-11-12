@@ -127,7 +127,7 @@ class ClientService:
         self,
         client_id: str,
         client_data: ClientUpdate
-    ) -> Optional[ClientResponse]:
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
         """
         Update client information.
         
@@ -141,7 +141,7 @@ class ClientService:
             client_data: ClientUpdate model with fields to update
             
         Returns:
-            ClientResponse: Updated client object, None if not found
+            tuple: (existing_client, updated_client) - both None if client not found
             
         Raises:
             ClientNotFoundError: If client is not found
@@ -156,13 +156,13 @@ class ClientService:
         # Update client via repository
         updated_client = self.repository.update(client_id, client_data)
         
-        return updated_client
+        return (existing_client, updated_client)
     
     def update_verification_status(
         self,
         client_id: str,
         status: VerificationStatus
-    ) -> Optional[ClientResponse]:
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
         """
         Update client verification status (simplified).
         
@@ -176,7 +176,7 @@ class ClientService:
             status: New verification status (Verified or Rejected)
             
         Returns:
-            ClientResponse: Updated client with verification status, None if not found
+            tuple: (existing_client, updated_client) - both None if client not found
             
         Raises:
             ClientNotFoundError: If client is not found
@@ -197,7 +197,7 @@ class ClientService:
             status
         )
         
-        return updated_client
+        return (existing_client, updated_client)
     
     def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
         """
