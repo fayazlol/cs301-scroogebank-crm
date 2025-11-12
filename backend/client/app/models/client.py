@@ -144,7 +144,9 @@ class ClientUpdate(BaseModel):
         """Validate postal code with country context (optional)"""
         if v is None:
             return v
-        context = {'country': values.get('country', '')}
+        # Get country, defaulting to empty string if None or missing
+        country_value = values.get('country') or ''
+        context = {'country': country_value}
         return validate('postal_code', v, context)
     
     @validator('country')

@@ -195,7 +195,10 @@ class PostalCodeValidator(ValidatorStrategy):
         # Get country from context
         country = ''
         if context:
-            country = context.get('country', '').lower()
+            country_value = context.get('country', '')
+            # Handle None values - convert to empty string before calling lower()
+            if country_value is not None:
+                country = str(country_value).lower()
         
         if country == 'singapore':
             if not re.match(self.POSTAL_CODE_PATTERNS['singapore'], value):
