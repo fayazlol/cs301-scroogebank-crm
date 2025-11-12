@@ -3,6 +3,8 @@ Assistant service for handling AI chatbot interactions using Google Gemini API.
 """
 import logging
 import os
+import json
+import boto3
 from typing import List, Dict, Any, Optional
 
 from google import genai
@@ -11,10 +13,37 @@ from google.genai import types
 logger = logging.getLogger(__name__)
 
 
+def get_google_api_key() -> str:
+    """Fetch Google API key from Secrets Manager or environment variable."""
+    # First try to get from environment variable directly
+    api_key = os.getenv("GOOGLE_API_KEY")
+    if api_key:
+        return api_key
+    
+    # If not set, fetch from Secrets Manager
+    secret_name = os.getenv("GOOGLE_API_KEY_SECRET_NAME", "gemini-api-key")
+    
+    try:
+        logger.info(f"Fetching API key from Secrets Manager: {secret_name}")
+        secrets_client = boto3.client('secretsmanager')
+        response = secrets_client.get_secret_value(SecretId=secret_name)
+        secret_data = json.loads(response['SecretString'])
+        api_key = secret_data.get('GOOGLE_API_KEY')
+        if api_key:
+            logger.info("Successfully retrieved API key from Secrets Manager")
+            return api_key
+        else:
+            logger.error("GOOGLE_API_KEY not found in secret")
+            raise ValueError("GOOGLE_API_KEY not found in Secrets Manager secret")
+    except Exception as e:
+        logger.error(f"Failed to retrieve Google API key from Secrets Manager: {str(e)}")
+        raise RuntimeError(f"Could not retrieve API key: {str(e)}")
+
+
 class AssistantService:
     """Service class for AI assistant chatbot functionality."""
     
-    # System instruction for the chatbot
+    # System instruction for the chatbot, to enable email and guiding functionality
     SYSTEM_INSTRUCTION = """Role & Purpose
 You are a helpful navigation assistant for the Scrooge Global Bank CRM System. Your role is to help users navigate the frontend interface, find features, and accomplish tasks based on their role (Admin or Agent). You provide clear, step-by-step navigation guidance and can also assist in drafting emails.
 - Do not expose any paths of the application or root folders as its only for the instruction's understanding
@@ -123,8 +152,13 @@ Key Terminology
     def _initialize_client(self):
         """Initialize the Gemini client."""
         try:
-            # Google API key should be set as environment variable GOOGLE_API_KEY
-            # or configured through application default credentials
+
+            api_key = get_google_api_key()
+            
+            # Set it as environment variable for the Gemini SDK
+            os.environ["GOOGLE_API_KEY"] = api_key
+            
+            # Initialize the client 
             self.client = genai.Client()
             logger.info(f"Gemini client initialized with model: {self.model}")
         except Exception as e:
@@ -161,8 +195,7 @@ Key Terminology
             logger.info(f"Processing query for {user_role}: {query[:100]}...")
             
             # Create a chat session
-            # Note: For stateless Lambda, we rebuild conversation each time
-            # For better UX, consider storing conversation state in DynamoDB
+            # due to time constraints we are not storing logs on dynamo 
             chat = self.client.chats.create(
                 model=self.model,
                 config=types.GenerateContentConfig(
@@ -171,8 +204,7 @@ Key Terminology
                 )
             )
             
-            # If conversation history provided, replay it to maintain context
-            # This is a simple approach - for production, consider caching chat sessions
+            # If have past queries, reply it
             if conversation_history:
                 logger.info(f"Replaying {len(conversation_history)} previous messages")
                 for msg in conversation_history[-5:]:  # Limit to last 5 messages to control costs
@@ -190,7 +222,7 @@ Key Terminology
             
         except Exception as e:
             logger.exception(f"Error processing query: {e}")
-            # Return a friendly error message
+            # return firnedly error msg
             return (
                 "I apologize, but I'm having trouble processing your request right now. "
                 "Please try again in a moment, or contact your system administrator if the problem persists."

@@ -10,11 +10,9 @@ from typing import Dict, Any
 
 from assistant_service import AssistantService
 
-# Configure logging for AWS Lambda
 logger = logging.getLogger()
 logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
 
-# Ensure logs are written to stdout (CloudWatch Logs)
 if not logger.handlers:
     handler = logging.StreamHandler(sys.stdout)
     handler.setLevel(logging.INFO)
@@ -22,13 +20,11 @@ if not logger.handlers:
     handler.setFormatter(formatter)
     logger.addHandler(handler)
 
-# Force flush after every log
 for handler in logger.handlers:
     handler.flush = lambda: sys.stdout.flush()
 
 logger.info("Assistant Lambda function initialized - logging configured")
 
-# Global service instance (reused across invocations)
 assistant_service = None
 
 
@@ -103,7 +99,6 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     
     logger.info(f"Processing {method} {path}")
 
-    # CORS Preflight
     if method == "OPTIONS":
         return _alb_response({"message": "CORS preflight"}, 200)
 
@@ -111,10 +106,9 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if method == "GET" and path == "/health":
         return _alb_response({"status": "ok", "service": "assistant-chatbot"}, 200)
 
-    # POST /api/assistant/query - Process chatbot query
+    # process chatbot request
     if method == "POST" and path == "/api/assistant/query":
         try:
-            # Parse request body
             body = event.get("body", "{}")
             if event.get("isBase64Encoded", False):
                 import base64
