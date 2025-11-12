@@ -126,29 +126,40 @@ def create_app():
     # Error handlers
     @app.errorhandler(404)
     def not_found(error):
-        return {'error': 'Not found'}, 404
+        return jsonify({'error': 'Not found'}), 404
     
     @app.errorhandler(500)
     def internal_error(error):
         db_connection.remove_session()
-        return {'error': 'Internal server error'}, 500
+        # Return actual error message for debugging
+        error_message = str(error) if error and str(error) else 'Internal server error'
+        logger.error(f"Flask 500 error handler caught: {error_message}", exc_info=True)
+        return jsonify({'error': error_message}), 500
+    
+    @app.errorhandler(Exception)
+    def handle_exception(error):
+        """Catch-all exception handler for unhandled exceptions"""
+        db_connection.remove_session()
+        error_message = str(error) if error and str(error) else 'Internal server error'
+        logger.error(f"Unhandled exception: {type(error).__name__}: {error_message}", exc_info=True)
+        return jsonify({'error': error_message}), 500
     
     # Error handlers for custom exceptions
     @app.errorhandler(ClientNotFoundError)
     def handle_client_not_found(error):
-        return {'error': str(error)}, 404
+        return jsonify({'error': str(error)}), 404
     
     @app.errorhandler(DuplicateEmailError)
     def handle_duplicate_email(error):
-        return {'error': str(error)}, 409
+        return jsonify({'error': str(error)}), 409
     
     @app.errorhandler(DuplicatePhoneError)
     def handle_duplicate_phone(error):
-        return {'error': str(error)}, 409
+        return jsonify({'error': str(error)}), 409
     
     @app.errorhandler(InvalidClientDataError)
     def handle_invalid_client_data(error):
-        return {'error': str(error)}, 400
+        return jsonify({'error': str(error)}), 400
     
     return app
 
