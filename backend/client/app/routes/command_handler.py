@@ -11,6 +11,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
 from flask import request, jsonify, g, session
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError, OperationalError, DatabaseError
 from app.database.connection import get_db_session
 from app.services import ClientService
 from app.exceptions.client_exceptions import (
@@ -198,6 +199,15 @@ class RouteCommand(ABC):
         )):
             return {'error': str(error)}, 400
         
+        # 500 - Database errors
+        elif isinstance(error, (IntegrityError, OperationalError, DatabaseError)):
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Database error: {type(error).__name__}: {str(error)}", exc_info=True)
+            # Extract meaningful error message from database error
+            error_message = str(error.orig) if hasattr(error, 'orig') else str(error)
+            return {'error': f"Database error: {error_message}"}, 500
+        
         else:
             # Log unexpected errors for debugging
             import traceback
@@ -205,7 +215,17 @@ class RouteCommand(ABC):
             logger = logging.getLogger(__name__)
             logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
             logger.error(traceback.format_exc())
-            return {'error': 'Internal server error'}, 500
+            
+            # Return actual error message for better debugging
+            # In production, you might want to hide details, but for now show the error
+            error_message = str(error) if str(error) else 'Internal server error'
+            
+            # Provide context based on error type
+            error_type_name = type(error).__name__
+            if 'AttributeError' in error_type_name or 'TypeError' in error_type_name:
+                error_message = f"Application error: {error_message}"
+            
+            return {'error': error_message}, 500
 
 
 class CreateClientCommand(RouteCommand):
