@@ -100,11 +100,34 @@ class DateOfBirthValidator(ValidatorStrategy):
 
 
 class PhoneValidator(ValidatorStrategy):
-    """Validator for phone number format"""
+    """
+    Validator for phone number format.
+    
+    Validates international phone number format: +[country code] [number]
+    Format: +XX YYYYYYYY (with space between country code and number)
+    
+    Requirements:
+    - Must start with +
+    - 10-15 digits after the + sign (total)
+    - Optional single space for formatting (normalized during validation)
+    
+    Note: Frontend sends phone numbers in format +XX YYYYYYYY, so this validator
+    mainly validates and normalizes the format.
+    """
     
     def validate(self, value: Any, context: Optional[Dict[str, Any]] = None) -> str:
-        """Validate phone number format (+1234567890 or +12 34567890, 10-15 digits after +)
-        Spaces are ignored during validation but preserved in storage.
+        """
+        Validate and normalize phone number format.
+        
+        Args:
+            value: Phone number string (expected format: +XX YYYYYYYY)
+            context: Optional context (not used)
+            
+        Returns:
+            Normalized phone number in format: +XX YYYYYYYY
+            
+        Raises:
+            InvalidPhoneFormatError: If phone format is invalid
         """
         if value is None:
             return value
@@ -114,66 +137,33 @@ class PhoneValidator(ValidatorStrategy):
             
         value = value.strip()
         
-        # Remove spaces for validation, but keep original for storage
+        if not value:
+            raise InvalidPhoneFormatError('Phone number cannot be empty')
+        
+        # Remove all spaces for validation
         value_no_spaces = value.replace(' ', '')
         
-        # Must start with + and contain 10-15 digits after + (total length 11-16 with space)
+        # Must start with + and contain 10-15 digits after +
         if not re.match(r'^\+\d{10,15}$', value_no_spaces):
             raise InvalidPhoneFormatError(
-                'Phone number must be in format +1234567890 or +12 34567890 with 10-15 digits after +'
+                'Phone number must be in format +1234567890 with 10-15 digits after +'
             )
         
-        # Normalize to format with space: +XX YYYYYYYY
-        # If no space exists, add one after area code (for backward compatibility)
-        if ' ' not in value:
-            # Try to intelligently add space after area code
-            # Try different area code lengths, preferring ones that result in 8-10 digit numbers
-            digits_after_plus = value_no_spaces[1:]  # Remove +
-            candidates = []
-            
-            # Try 3-digit area code
-            if len(digits_after_plus) >= 10:
-                area_code = digits_after_plus[:3]
-                number = digits_after_plus[3:]
-                if 7 <= len(number) <= 12:
-                    # Prefer 8-10 digit numbers
-                    score = 10 if 8 <= len(number) <= 10 else 5
-                    candidates.append((f'+{area_code} {number}', score, 3))
-            
-            # Try 2-digit area code
-            if len(digits_after_plus) >= 9:
-                area_code = digits_after_plus[:2]
-                number = digits_after_plus[2:]
-                if 7 <= len(number) <= 13:
-                    score = 10 if 8 <= len(number) <= 10 else 5
-                    candidates.append((f'+{area_code} {number}', score, 2))
-            
-            # Try 1-digit area code
-            if len(digits_after_plus) >= 8:
-                area_code = digits_after_plus[:1]
-                number = digits_after_plus[1:]
-                if 7 <= len(number) <= 14:
-                    score = 10 if 8 <= len(number) <= 10 else 5
-                    candidates.append((f'+{area_code} {number}', score, 1))
-            
-            # Pick best candidate: highest score, then longer area code if tied
-            if candidates:
-                candidates.sort(key=lambda x: (-x[1], -x[2]))
-                return candidates[0][0]
-            
-            # Fallback: assume 2-digit area code
-            if len(digits_after_plus) >= 10:
-                return f'+{digits_after_plus[:2]} {digits_after_plus[2:]}'
-        
-        # If space already exists, ensure it's in the right format
+        # Normalize to format: +XX YYYYYYYY
+        # Frontend always sends with space, so normalize spacing
         if ' ' in value:
+            # Normalize spacing (remove extra spaces, ensure single space)
             parts = value.split(' ', 1)
             if len(parts) == 2:
-                area_code = parts[0].replace('+', '')
-                number = parts[1].replace(' ', '')
-                return f'+{area_code} {number}'
+                country_code_part = parts[0].replace('+', '').strip()
+                number_part = parts[1].replace(' ', '').strip()
+                if country_code_part and number_part:
+                    return f'+{country_code_part} {number_part}'
         
-        return value
+        # If no space, raise error (frontend should always send with space)
+        raise InvalidPhoneFormatError(
+            'Phone number must include a space between country code and number (e.g., +65 12345678)'
+        )
 
 
 class PostalCodeValidator(ValidatorStrategy):
