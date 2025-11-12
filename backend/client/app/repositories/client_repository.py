@@ -310,9 +310,13 @@ class ClientRepository(BaseClientRepository):
                     self.cache.delete(f"client:email:{old_client.email.lower()}")
                 if 'phone' in update_data and old_client.phone:
                     self.cache.delete(f"client:phone:{old_client.phone}")
-                # Clear agent cache if agent_id might have changed
-                if 'agent_id' in update_data and old_client.agent_id:
+                # Always clear agent cache because client data in the list has changed
+                # This ensures the agent's client list shows updated information
+                if old_client.agent_id:
                     self.cache.clear_agent_cache(old_client.agent_id)
+                # If agent_id changed, also clear cache for the new agent
+                if 'agent_id' in update_data and update_data['agent_id'] != old_client.agent_id:
+                    self.cache.clear_agent_cache(update_data['agent_id'])
             # Clear client ID cache
             self.cache.delete(f"client:id:{client_id}")
         
@@ -337,7 +341,11 @@ class ClientRepository(BaseClientRepository):
         
         # Invalidate caches before fetching updated client
         if self.cache.enabled:
-            self.cache.clear_client_cache(client_id)
+            # Clear client ID cache
+            self.cache.delete(f"client:id:{client_id}")
+            # Clear agent cache because client data in the list has changed
+            if client.agent_id:
+                self.cache.clear_agent_cache(client.agent_id)
         
         return self.get_by_id(client_id)
     
