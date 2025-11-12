@@ -244,6 +244,55 @@ module "mailer_lambda" {
 }
 
 # ------------------------------------------------------------------------------
+# AI ASSISTANT CHATBOT LAMBDA
+# Provides AI-powered navigation assistance for CRM users
+# ------------------------------------------------------------------------------
+module "assistant_lambda" {
+  source = "./modules/lambda"
+
+  project_name             = var.project_name
+  environment              = var.environment
+  lambda_name              = "assistant-chatbot"
+  lambda_handler           = "lambda_handler.lambda_handler"
+  
+  # Networking - Lambda needs internet access for Gemini API
+  vpc_id                   = module.network.vpc_id
+  private_subnet_ids       = module.network.private_subnet_ids
+  lambda_security_group_id = module.network.lambda_security_group_id
+
+  # Grant permission to read Gemini API key from Secrets Manager
+  additional_secret_arns = [
+    aws_secretsmanager_secret.gemini_api_key.arn
+  ]
+
+  # Environment variables for AI assistant
+  environment_variables = {
+    GOOGLE_API_KEY_SECRET_NAME = aws_secretsmanager_secret.gemini_api_key.name
+    GEMINI_MODEL               = "gemini-2.0-flash-exp"
+    GEMINI_TEMPERATURE         = "0.7"
+    CORS_ALLOW_ORIGIN          = "https://${var.domain_name}"
+    LOG_LEVEL                  = "INFO"
+  }
+
+  # No scheduled events needed (ALB-triggered only)
+  enable_schedule = false
+
+  # Lambda configuration
+  lambda_runtime     = "python3.11"
+  lambda_timeout     = 30   # 30 seconds for API response
+  lambda_memory_size = 512  # More memory for AI processing
+  log_retention_days = 14
+
+  lambda_tags = {
+    Purpose = "AI assistant chatbot for CRM navigation"
+    Service = "Assistant"
+    Feature = "AI-Powered Help"
+  }
+
+  depends_on = [aws_secretsmanager_secret.gemini_api_key]
+}
+
+# ------------------------------------------------------------------------------
 # LOGGING INFRASTRUCTURE (Feature 3)
 # SQS queue for log messages + Lambda processor + DynamoDB storage
 # ------------------------------------------------------------------------------
