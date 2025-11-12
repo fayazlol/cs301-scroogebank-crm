@@ -158,3 +158,10 @@ variable "sqs_log_dlq_arn" {
   type        = string
   default     = ""
 }
+
+# --- Flask Configuration ---
+variable "flask_secret_key" {
+  description = "Secret key for Flask session encryption"
+  type        = string
+  sensitive   = true
+}

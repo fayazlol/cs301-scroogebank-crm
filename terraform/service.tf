@@ -84,6 +84,9 @@ module "ecs_services" {
   sqs_log_dlq_url   = module.logging_queue.dlq_url != null ? module.logging_queue.dlq_url : ""
   sqs_log_dlq_arn   = module.logging_queue.dlq_arn != null ? module.logging_queue.dlq_arn : ""
 
+  # --- Flask Configuration ---
+  flask_secret_key = var.flask_secret_key
+
   # --- Auto Scaling Configuration ---
   min_capacity        = 1    # Minimum number of tasks
   max_capacity        = 10   # Maximum number of tasks
