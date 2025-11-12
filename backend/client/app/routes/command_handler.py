@@ -464,7 +464,7 @@ class UpdateClientCommand(RouteCommand):
             # Get existing client first for comparison
             existing_client = self.service.get_client_by_id(self.client_id)
             if not existing_client:
-                return {'error': 'Client not found'}, 404
+                raise ClientNotFoundError(f"Client {self.client_id} not found")
             
             # Parse and normalize date_of_birth if present
             try:
