@@ -117,12 +117,12 @@ class ClientRepository(BaseClientRepository):
             DuplicateEmailError: If email already exists
             DuplicatePhoneError: If phone already exists
         """
-        # Check for duplicate email
+        # Check for duplicate email (active users)
         existing_email = self.get_by_email(client_data.email)
         if existing_email:
             raise DuplicateEmailError(f"Email {client_data.email} already exists")
         
-        # Check for duplicate phone
+        # Check for duplicate phone (active users)
         existing_phone = self.get_by_phone(client_data.phone)
         if existing_phone:
             raise DuplicatePhoneError(f"Phone {client_data.phone} already exists")
@@ -177,13 +177,13 @@ class ClientRepository(BaseClientRepository):
         if not update_data:
             return existing_client
         
-        # Check for duplicate email if email is being updated
+        # Check for duplicate email if email is being updated (active users)
         if 'email' in update_data:
             email_client = self.get_by_email(update_data['email'])
             if email_client and email_client.client_id != client_id:
                 raise DuplicateEmailError(f"Email {update_data['email']} already exists")
         
-        # Check for duplicate phone if phone is being updated
+        # Check for duplicate phone if phone is being updated (active users)
         if 'phone' in update_data:
             phone_client = self.get_by_phone(update_data['phone'])
             if phone_client and phone_client.client_id != client_id:

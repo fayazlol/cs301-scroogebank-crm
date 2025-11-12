@@ -3,19 +3,16 @@ Client Service Layer with Design Patterns and SOLID Principles.
 
 Design Patterns Used:
 - Dependency Inversion: Depends on repository abstraction
-- Strategy Pattern: Verification strategies are interchangeable
-- Template Method Pattern: Verification workflow has fixed steps
 - Null Object Pattern: Placeholder logger satisfies interface
 - Factory Pattern: Logger factory function
 
 SOLID Principles:
 - Single Responsibility: Service handles business logic only
-- Open/Closed: New verification strategies can be added without modification
 - Liskov Substitution: Repository implementations are substitutable
 - Interface Segregation: Logger interface is minimal and focused
-- Dependency Inversion: Depends on abstractions (repository, logger, strategy)
+- Dependency Inversion: Depends on abstractions (repository, logger, email_notifier)
 """
-from typing import List, Optional
+from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 from app.repositories.base_client_repository import BaseClientRepository
 from app.repositories.client_repository import ClientRepository
@@ -23,7 +20,7 @@ from app.models.client import ClientCreate, ClientUpdate, ClientResponse
 from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 from app.services.logger import ClientLogger, get_client_logger
-from app.services.verification_strategy import VerificationStrategy, DefaultVerificationStrategy, EmailNotificationMixin
+from app.services.email_notifier import EmailNotifier
 
 
 class ClientService:
@@ -34,8 +31,7 @@ class ClientService:
     - Coordinates business operations
     - Delegates data access to repository
     - Delegates logging to logger
-    - Delegates verification to strategy
-    - Delegates email notifications to mixin
+    - Delegates email notifications to email notifier service
     """
     
     def __init__(
@@ -43,29 +39,26 @@ class ClientService:
         session: Session,
         repository: Optional[BaseClientRepository] = None,
         logger: Optional[ClientLogger] = None,
-        verification_strategy: Optional[VerificationStrategy] = None
+        email_notifier: Optional[EmailNotifier] = None
     ):
         """
         Initialize client service with dependencies.
         
         Follows Dependency Inversion Principle:
-        - Accepts abstractions (BaseClientRepository, ClientLogger, VerificationStrategy)
+        - Accepts abstractions (BaseClientRepository, ClientLogger, EmailNotifier)
         - Concrete implementations injected via dependency injection
         
         Args:
             session: SQLAlchemy database session
             repository: Client repository (defaults to ClientRepository)
             logger: Logger instance (defaults to placeholder logger)
-            verification_strategy: Verification strategy (defaults to default strategy)
+            email_notifier: Email notifier instance (defaults to new EmailNotifier)
         """
         # Dependency Injection with defaults
         self.repository = repository or ClientRepository(session)
         self.logger = logger or get_client_logger()
-        self.verification_strategy = verification_strategy or DefaultVerificationStrategy()
+        self.email_notifier = email_notifier or EmailNotifier()
         self.session = session
-        
-        # Email notification mixin
-        self.email_notifier = EmailNotificationMixin()
     
     def create_client(self, client_data: ClientCreate) -> ClientResponse:
         """
@@ -92,14 +85,6 @@ class ClientService:
         # Create client via repository
         client = self.repository.create(client_data)
         
-        # Send welcome email
-        client_full_name = f"{client.first_name} {client.last_name}"
-        self.email_notifier.send_welcome_email(
-            client_id=client.client_id,
-            client_email=client.email,
-            client_name=client_full_name
-        )
-        
         # Log action (Null Object Pattern - logger is no-op if not implemented)
         self.logger.log_client_action(
             action="CREATE_CLIENT",
@@ -108,8 +93,7 @@ class ClientService:
             details={
                 "first_name": client.first_name,
                 "last_name": client.last_name,
-                "email": client.email,
-                "welcome_email_sent": True
+                "email": client.email
             }
         )
         
@@ -212,23 +196,13 @@ class ClientService:
         updated_client = self.repository.update(client_id, client_data)
         
         if updated_client:
-            # Send update notification email
-            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
-            self.email_notifier.send_update_email(
-                client_id=updated_client.client_id,
-                client_email=updated_client.email,
-                client_name=client_full_name,
-                agent_id=updated_client.agent_id
-            )
-            
             # Log action
             self.logger.log_client_action(
                 action="UPDATE_CLIENT",
                 client_id=client_id,
                 agent_id=updated_client.agent_id,
                 details={
-                    "updated_fields": client_data.dict(exclude_unset=True),
-                    "update_email_sent": True
+                    "updated_fields": client_data.dict(exclude_unset=True)
                 }
             )
         
@@ -274,16 +248,8 @@ class ClientService:
             status
         )
         
-        # Log action
         if updated_client:
-            client_full_name = f"{updated_client.first_name} {updated_client.last_name}"
-            self.verification_strategy.send_verification_request(
-                client_id=updated_client.client_id,
-                client_email=updated_client.email,
-                client_name=client_full_name
-            )
-            
-            # Step f: Log action
+            # Log action
             self.logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
                 client_id=client_id,
@@ -295,7 +261,7 @@ class ClientService:
         
         return updated_client
     
-    def delete_client(self, client_id: str) -> bool:
+    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
         """
         Delete client profile (soft delete).
         
@@ -303,43 +269,40 @@ class ClientService:
         a. System receives request to delete client profile
         b. System verifies the request
         c. System deletes client profile from database (soft delete)
-        d. Deletion notification email sent to client
-        e. Log entry created
+        d. Log entry created
         
         Args:
             client_id: Unique client identifier
             
         Returns:
-            bool: True if deletion successful, False if client not found
+            Dict with client info for email notification if deletion successful, None if client not found
         """
         # Verify client exists and get their info before deletion
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
-            return False
+            return None
         
-        # Store client info for email notification
-        client_full_name = f"{existing_client.first_name} {existing_client.last_name}"
-        client_email = existing_client.email
-        agent_id = existing_client.agent_id
+        # Store client info for email notification (before deletion)
+        client_info = {
+            "client_id": client_id,
+            "client_email": existing_client.email,
+            "client_name": f"{existing_client.first_name} {existing_client.last_name}",
+            "agent_id": existing_client.agent_id
+        }
         
         # Delete client via repository (soft delete)
         success = self.repository.delete(client_id)
         
         if success:
-            # Send deletion notification email
-            self.email_notifier.send_deletion_email(
-                client_id=client_id,
-                client_email=client_email,
-                client_name=client_full_name
-            )
-            
             # Log action
             self.logger.log_client_action(
                 action="DELETE_CLIENT",
                 client_id=client_id,
-                agent_id=agent_id,
-                details={"deletion_email_sent": True}
+                agent_id=client_info["agent_id"],
+                details={}
             )
+            # Return client info for email notification
+            return client_info
         
-        return success
+        return None
     

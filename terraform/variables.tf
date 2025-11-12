@@ -59,11 +59,11 @@ variable "databases" {
       enable_redis        = true
       enable_read_replica = true
     }
-    # transaction = {
-    #   db_name             = "transactionservice"
-    #   enable_redis        = false
-    #   enable_read_replica = true
-    # }
+    transaction = {
+      db_name             = "transactionservice"
+      enable_redis        = false
+      enable_read_replica = true
+    }
   }
 }
 

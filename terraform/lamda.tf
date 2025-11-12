@@ -3,60 +3,61 @@
 # ------------------------------------------------------------------------------
 
 # Transaction Processing Lambda 
-# module "transaction_lambda" {
-#   source = "./modules/lambda"
+module "transaction_lambda" {
+  source = "./modules/lambda"
 
-#   project_name             = var.project_name
-#   environment              = var.environment
-#   lambda_name              = "transaction-processor"
-#   lambda_handler           = "lambda_handler.lambda_handler"
+  project_name             = var.project_name
+  environment              = var.environment
+  lambda_name              = "transaction-processor"
+  lambda_handler           = "lambda_handler.lambda_handler"
   
-#   # Networking
-#   vpc_id                   = module.network.vpc_id
-#   private_subnet_ids       = module.network.private_subnet_ids
-#   lambda_security_group_id = module.network.lambda_security_group_id
+  # Networking
+  vpc_id                   = module.network.vpc_id
+  private_subnet_ids       = module.network.private_subnet_ids
+  lambda_security_group_id = module.network.lambda_security_group_id
 
-#   sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
-#   db_password_secret_arn   = module.databases["transaction"].db_password_secret_arn
+  sftp_secret_name         = aws_secretsmanager_secret.sftp_credentials.name
+  db_password_secret_arn   = module.databases["user"].db_password_secret_arn
 
-#   # Grant permissions to send messages to both queue and DLQ 
-#   sqs_send_message_arns = [
-#     module.logging_queue.queue_arn,
-#     module.logging_queue.dlq_arn
-#   ]
+  # Grant permissions to send messages to both queue and DLQ 
+  sqs_send_message_arns = [
+    module.logging_queue.queue_arn,
+    module.logging_queue.dlq_arn
+  ]
 
-#   # Environment variables for transaction processing
-#   environment_variables = {
-#     SFTP_SECRET_NAME       = aws_secretsmanager_secret.sftp_credentials.name
-#     SFTP_PATH              = var.sftp_path
-#     DB_ENDPOINT            = module.databases["transaction"].db_cluster_endpoint
-#     DB_READER              = module.databases["transaction"].db_cluster_reader_endpoint
-#     DB_NAME                = module.databases["transaction"].db_name
-#     DB_USERNAME            = var.db_username
-#     DB_PASSWORD_SECRET_ARN = module.databases["transaction"].db_password_secret_arn
-#     SQS_LOG_QUEUE_URL      = module.logging_queue.queue_url
-#     SQS_LOG_DLQ_URL        = module.logging_queue.dlq_url
-#     DEFAULT_LIST_LIMIT     = "100"
-#     CORS_ALLOW_ORIGIN      = "*"
-#   }
+  # Environment variables for transaction processing
+  environment_variables = {
+    SFTP_SECRET_NAME       = aws_secretsmanager_secret.sftp_credentials.name
+    SFTP_PATH              = var.sftp_path
+    DB_ENDPOINT            = module.databases["user"].db_cluster_endpoint
+    DB_READER              = module.databases["user"].db_cluster_reader_endpoint
+    DB_NAME                = module.databases["user"].db_name
+    DB_USERNAME            = var.db_username
+    DB_PASSWORD_SECRET_ARN = module.databases["user"].db_password_secret_arn
+    SQS_LOG_QUEUE_URL      = module.logging_queue.queue_url
+    SQS_LOG_DLQ_URL        = module.logging_queue.dlq_url
+    DEFAULT_LIST_LIMIT     = "100"
+    CORS_ALLOW_ORIGIN      = "*"
+  }
 
-#   # EventBridge schedule configuration
-#   enable_schedule      = false
-#   # schedule_expression  = "rate(15 minutes)"
-#   # schedule_description = "Trigger transaction processing Lambda every 15 minutes"
+  # EventBridge schedule configuration
+  enable_schedule      = false
+  # schedule_expression  = "rate(15 minutes)"
+  # schedule_description = "Trigger transaction processing Lambda every 15 minutes"
 
-#   # Lambda configuration
-#   lambda_runtime     = "python3.11"
-#   lambda_timeout     = 300  # 5 minutes
-#   lambda_memory_size = 256
-#   log_retention_days = 7
+  # Lambda configuration
+  lambda_runtime     = "python3.11"
+  lambda_timeout     = 300  # 5 minutes
+  lambda_memory_size = 256
+  log_retention_days = 7
 
-#   lambda_tags = {
-#     Purpose = "Process transaction files from SFTP server"
-#   }
+  lambda_tags = {
+    Purpose = "Process transaction files from SFTP server"
+  }
 
-#   depends_on = [module.databases, module.sftp_server, module.logging_queue]
-# }
+  # depends_on = [module.databases, module.sftp_server, module.logging_queue]
+  depends_on = [module.databases,module.logging_queue]
+}
 
 # User Management Lambda 
 module "user_lambda" {
@@ -121,7 +122,7 @@ module "user_auth_lambda" {
     COGNITO_CLIENT_ID      = module.cognito.user_pool_client_id
     COGNITO_CLIENT_SECRET  = module.cognito.user_pool_client_secret
     COGNITO_USER_POOL_ID   = module.cognito.user_pool_id
-    OAUTH_LOGOUT_URI       = "https://${var.domain_name}/login"
+    OAUTH_LOGOUT_URI       = "https://${var.domain_name}/"
     OAUTH_REDIRECT_URI     = "https://${var.domain_name}/authorize"
     OAUTH_SCOPES           = "openid profile"
     FLASK_SECRET_KEY       = var.flask_secret_key
@@ -312,8 +313,7 @@ module "logging_queue" {
 
   create_queue_policy = true
   allowed_sender_arns = [
-    # module.ecs_services["client"].task_role_arn,
-    # module.ecs_services["account"].task_role_arn,
-    # module.transaction_lambda.lambda_role_arn  
+    module.ecs_services["client"].task_role_arn,
+    module.ecs_services["account"].task_role_arn
   ]
 }

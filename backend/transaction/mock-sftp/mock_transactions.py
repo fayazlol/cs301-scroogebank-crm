@@ -8,7 +8,8 @@ os.makedirs(TRANSACTIONS_DIR, exist_ok=True)
 
 def generate_mock_data():
     now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    account_id = f"ACCT-{random.randint(1000, 10000)}"
+    import random
+    account_id = f"ACCT-{random.choice(['1002', '2001', '3001'])}"
     transaction_type = random.choice(["Deposit", "Withdrawal", "Transfer"])
     
     # Only generate receiver_id for Transfer transactions
@@ -22,7 +23,7 @@ def generate_mock_data():
     status = random.choice(["Completed", "Pending"])
 
     return {
-	"account_id": account_id,
+ "account_id": account_id,
         "receiver": receiver_id,
         "transaction": transaction_type,
         "amount": amount,

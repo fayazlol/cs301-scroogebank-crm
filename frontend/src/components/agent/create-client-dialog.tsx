@@ -112,7 +112,10 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
     if (!formData.phoneNumber || formData.phoneNumber.length === 0) {
       return "Phone number is required"
     }
-    const combinedPhone = `+${formData.areaCode.replace(/^\+/, "")}${formData.phoneNumber}`
+    // Validate phone number format (ignore spaces during validation)
+    const areaCodeDigits = formData.areaCode.replace(/^\+/, "").replace(/\D/g, "")
+    const phoneNumberDigits = formData.phoneNumber.replace(/\D/g, "")
+    const combinedPhone = `+${areaCodeDigits}${phoneNumberDigits}`
     if (!/^\+\d{10,15}$/.test(combinedPhone)) {
       return "Phone number must be in format +1234567890 with 10-15 digits after +"
     }
@@ -177,11 +180,11 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
 
   // Helper function to map frontend data to backend request format
   const mapFrontendClientToBackend = (frontendData: typeof formData) => {
-    // Combine area code and phone number in the correct format: +areacode+phonenumber
+    // Combine area code and phone number in the correct format: +XX YYYYYYYY (with space)
     // Remove any existing + from area code and add it at the start
     const areaCode = frontendData.areaCode.replace(/^\+/, "") // Remove leading + if present
     const phoneNumber = frontendData.phoneNumber.replace(/\D/g, "") // Remove any non-digits
-    const phone = `+${areaCode}${phoneNumber}` // Format: +areacode+phonenumber
+    const phone = `+${areaCode} ${phoneNumber}` // Format: +XX YYYYYYYY with space
     
     return {
       first_name: frontendData.firstName,
@@ -189,7 +192,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
       date_of_birth: frontendData.dateOfBirth,
       gender: frontendData.gender,
       email: frontendData.email,
-      phone: phone, // Combined format: +areacode+phonenumber
+      phone: phone, // Combined format: +XX YYYYYYYY with space
       address: frontendData.address,
       city: frontendData.city,
       state: frontendData.state,
@@ -374,7 +377,7 @@ export function CreateClientDialog({ open, onOpenChange, onSuccess }: CreateClie
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Format: +{formData.areaCode.replace(/^\+/, "")}{formData.phoneNumber || "XXXXXXXX"}
+                Format: +{formData.areaCode.replace(/^\+/, "")} {formData.phoneNumber || "XXXXXXXX"}
               </p>
             </div>
           </div>
