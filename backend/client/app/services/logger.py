@@ -85,8 +85,8 @@ class SQSClientLogger(ClientLogger):
         self,
         action: str,
         client_id: str,
-        agent_id: Optional[str] = None,
-        agent_name: Optional[str] = None,
+        user_id: Optional[str] = None,
+        user_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
         """
@@ -95,22 +95,22 @@ class SQSClientLogger(ClientLogger):
         Args:
             action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
             client_id: Client identifier
-            agent_id: Agent identifier (optional, for audit purposes)
-            agent_name: Agent name (optional, for frontend display)
+            user_id: User identifier (optional, for audit purposes)
+            user_name: User name (optional, for frontend display)
             details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
         """
         if not self.enabled:
             return
         
-        log_entry = self._build_log_entry(action, client_id, agent_id, agent_name, details)
+        log_entry = self._build_log_entry(action, client_id, user_id, user_name, details)
         self._send_to_sqs(log_entry)
     
     def _build_log_entry(
         self,
         action: str,
         client_id: str,
-        agent_id: Optional[str],
-        agent_name: Optional[str],
+        user_id: Optional[str],
+        user_name: Optional[str],
         details: Optional[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """
@@ -123,36 +123,33 @@ class SQSClientLogger(ClientLogger):
         Args:
             action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
             client_id: Client identifier
-            agent_id: Agent identifier (optional)
-            agent_name: Agent name (optional)
+            user_id: User identifier (optional)
+            user_name: User name (optional)
             details: Additional details to log (optional)
             
         Returns:
             Dict: Formatted log entry ready for SQS
         """
         # Map action to CRUD operation
-        crud = self._map_action_to_crud(action)
+        activity_type = self._map_action_to_crud(action)
         
-        # Activity is fixed to "Client Profile" for this service
-        activity = "Client Profile"
+        # Build attributes_changed for UPDATE operations
+        attributes_changed = self._build_attributes_changed(activity_type, details)
         
-        # Build attributesChanged for UPDATE operations
-        attributes_changed = self._build_attributes_changed(crud, details)
-        
-        # Build log entry according to specified format
+        # Build log entry with field names matching DynamoDB schema
         log_entry = {
-            "logId": str(uuid.uuid4()),
-            "clientId": client_id,
-            "agentId": agent_id or "",
-            "agentName": agent_name or "",
-            "crud": crud,
-            "activity": activity,
-            "dateTime": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            "event_type": "client_profile_action",  # Required for log processor routing
+            "activity_id": str(uuid.uuid4()),
+            "client_id": client_id,
+            "user_id": user_id or "",
+            "user_name": user_name or "",
+            "activity_type": activity_type,
+            "date_time": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         }
         
-        # Only include attributesChanged for UPDATE operations
+        # Only include attributes_changed for UPDATE operations
         if attributes_changed:
-            log_entry["attributesChanged"] = attributes_changed
+            log_entry["attributes_changed"] = attributes_changed
         
         return log_entry
     
@@ -198,8 +195,7 @@ class SQSClientLogger(ClientLogger):
         if updated_fields:
             attributes_changed = {}
             for field_name, field_data in updated_fields.items():
-                # Format field name for display (e.g., "first_name" -> "First Name")
-                display_name = field_name.replace("_", " ").title()
+                # Keep field name with underscores for consistency (e.g., "first_name" stays "first_name")
                 
                 # Handle both old format (just value) and new format (dict with before/after)
                 if isinstance(field_data, dict) and "before" in field_data and "after" in field_data:
@@ -211,7 +207,7 @@ class SQSClientLogger(ClientLogger):
                     before_value = None
                     after_value = field_data
                 
-                attributes_changed[display_name] = {
+                attributes_changed[field_name] = {
                     "before": str(before_value) if before_value is not None else "",
                     "after": str(after_value) if after_value is not None else ""
                 }
@@ -232,7 +228,7 @@ class SQSClientLogger(ClientLogger):
                 after_status = str(verification_status_data) if verification_status_data is not None else ""
             
             return {
-                "Verification Status": {
+                "verification_status": {
                     "before": str(before_status) if before_status is not None else "",
                     "after": str(after_status) if after_status is not None else ""
                 }
@@ -256,19 +252,15 @@ class SQSClientLogger(ClientLogger):
                 MessageBody=json.dumps(log_entry, default=str),
                 MessageAttributes={
                     'CRUD': {
-                        'StringValue': log_entry.get('crud', 'unknown'),
-                        'DataType': 'String'
-                    },
-                    'Activity': {
-                        'StringValue': log_entry.get('activity', 'unknown'),
+                        'StringValue': log_entry.get('activity_type', 'unknown'),
                         'DataType': 'String'
                     },
                     'ClientId': {
-                        'StringValue': log_entry.get('clientId', ''),
+                        'StringValue': log_entry.get('client_id', ''),
                         'DataType': 'String'
                     },
                     'DateTime': {
-                        'StringValue': log_entry.get('dateTime', ''),
+                        'StringValue': log_entry.get('date_time', ''),
                         'DataType': 'String'
                     },
                     'Service': {

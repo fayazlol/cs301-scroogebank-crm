@@ -298,8 +298,8 @@ class CreateClientCommand(RouteCommand):
             logger.log_client_action(
                 action="CREATE_CLIENT",
                 client_id=self.created_client.client_id,
-                agent_id=self.created_client.agent_id,
-                agent_name=agent_name,
+                user_id=self.created_client.agent_id,
+                user_name=agent_name,
                 details={}
             )
     
@@ -363,8 +363,8 @@ class GetClientCommand(RouteCommand):
             logger.log_client_action(
                 action="VIEW_CLIENT",
                 client_id=self.client_id,
-                agent_id=self.viewed_client.agent_id,
-                agent_name=agent_name,
+                user_id=self.viewed_client.agent_id,
+                user_name=agent_name,
                 details={}
             )
 
@@ -492,8 +492,8 @@ class UpdateClientCommand(RouteCommand):
             logger.log_client_action(
                 action="UPDATE_CLIENT",
                 client_id=self.client_id,
-                agent_id=self.updated_client.agent_id,
-                agent_name=agent_name,
+                user_id=self.updated_client.agent_id,
+                user_name=agent_name,
                 details={
                     "updated_fields": updated_fields_with_before_after
                 }
@@ -618,8 +618,8 @@ class VerifyClientCommand(RouteCommand):
             logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
                 client_id=self.client_id,
-                agent_id=self.verified_client.agent_id,
-                agent_name=agent_name,
+                user_id=self.verified_client.agent_id,
+                user_name=agent_name,
                 details={
                     "verification_status": {
                         "before": before_status,
@@ -685,8 +685,8 @@ class RejectClientVerificationCommand(RouteCommand):
             logger.log_client_action(
                 action="UPDATE_VERIFICATION_STATUS",
                 client_id=self.client_id,
-                agent_id=self.rejected_client.agent_id,
-                agent_name=agent_name,
+                user_id=self.rejected_client.agent_id,
+                user_name=agent_name,
                 details={
                     "verification_status": {
                         "before": before_status,
@@ -736,8 +736,8 @@ class DeleteClientCommand(RouteCommand):
             logger.log_client_action(
                 action="DELETE_CLIENT",
                 client_id=self.client_id,
-                agent_id=self.deleted_client_info.get("agent_id"),
-                agent_name=agent_name,
+                user_id=self.deleted_client_info.get("agent_id"),
+                user_name=agent_name,
                 details={}
             )
     

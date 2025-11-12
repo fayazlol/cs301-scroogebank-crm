@@ -1,5 +1,6 @@
 """Handler for user activity log events."""
 import json
+import uuid
 from typing import Dict, Any
 from datetime import datetime, timezone
 
@@ -11,4 +12,40 @@ class UserActivityHandler(BaseLogHandler):
     """Handler for user activity log events."""
 
     def create_dynamodb_item(self, audit_payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Create DynamoDB item for user activity."""
+        """
+        Create DynamoDB item for user activity.
+        
+        Handles client_profile_action events from client service.
+        Payload fields now match DynamoDB field names (snake_case).
+        Maps to user_activity table schema:
+        - activity_id (hash key): activity_id from payload
+        - timestamp (range key): Unix timestamp from date_time
+        - user_id (GSI): user_id from payload
+        - activity_type (GSI): activity_type from payload
+        """
+        # Get activity_id or generate one
+        activity_id = audit_payload.get('activity_id') or str(uuid.uuid4())
+        
+        # Get timestamp and convert to Unix timestamp
+        date_time = audit_payload.get('date_time', datetime.now(timezone.utc).isoformat())
+        numeric_timestamp = get_unix_timestamp(date_time)
+        
+        # Build DynamoDB item - payload fields now match DynamoDB schema
+        item = {
+            'activity_id': activity_id,  # Hash key
+            'timestamp': numeric_timestamp,  # Range key (Unix timestamp)
+            'user_id': audit_payload.get('user_id', ''),  # GSI: UserActivityIndex hash key
+            'activity_type': audit_payload.get('activity_type', ''),  # GSI: ActivityTypeIndex hash key
+            'event_type': audit_payload.get('event_type', 'client_profile_action'),
+            'client_id': audit_payload.get('client_id', ''),
+            'user_name': audit_payload.get('user_name', ''),
+            'date_time': date_time,  # Keep ISO format for reference
+        }
+        
+        # Add attributes_changed if present (for UPDATE operations)
+        attributes_changed = audit_payload.get('attributes_changed')
+        if attributes_changed:
+            item['attributes_changed'] = attributes_changed
+        
+        # Clean None values and return
+        return clean_none_values(item)

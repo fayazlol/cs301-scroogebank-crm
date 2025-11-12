@@ -8,7 +8,9 @@ TRANSACTION_LOGS_TABLE = os.getenv("TRANSACTION_LOGS_TABLE")
 APPLICATION_LOGS_TABLE = os.getenv("APPLICATION_LOGS_TABLE")
 
 # Event type routing configuration
-USER_ACTIVITY_EVENTS: Set[str] = {}
+USER_ACTIVITY_EVENTS: Set[str] = {
+    'client_profile_action'
+}
 
 TRANSACTION_LOG_EVENTS: Set[str] = {
     'file_processing_completed',
