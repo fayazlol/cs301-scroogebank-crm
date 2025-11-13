@@ -2,12 +2,15 @@
 import json
 import logging
 import os
-from typing import Dict, Any, Optional
+import sys
+from typing import Dict, Any, Optional, List
 from collections import defaultdict
 import uuid
+from decimal import Decimal
 
 import boto3
 from botocore.exceptions import ClientError
+from boto3.dynamodb.conditions import Key
 
 from config import (
     USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
@@ -20,6 +23,15 @@ from application_handler import ApplicationLogHandler
 # Configuration
 logger = logging.getLogger()
 logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
+
+# Ensure logs are written to stdout (CloudWatch Logs)
+if not logger.handlers:
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setLevel(logging.INFO)
+    formatter = logging.Formatter(
+        '[%(levelname)s] %(asctime)s %(name)s - %(message)s')
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
 
 # Initialize DynamoDB
 dynamodb = boto3.resource('dynamodb')
@@ -37,7 +49,7 @@ HANDLERS = {
 
 def get_table_name_from_event(event_type: str) -> str:
     """Route event_type to table name."""
-    
+
     if event_type in USER_ACTIVITY_EVENTS:
         return USER_ACTIVITY_TABLE
     elif event_type in TRANSACTION_LOG_EVENTS:
@@ -45,7 +57,8 @@ def get_table_name_from_event(event_type: str) -> str:
     elif event_type in APPLICATION_LOG_EVENTS:
         return APPLICATION_LOGS_TABLE
     else:
-        logger.warning(f"Unknown event_type '{event_type}', routing to APPLICATION_LOGS")
+        logger.warning(
+            f"Unknown event_type '{event_type}', routing to APPLICATION_LOGS")
         return APPLICATION_LOGS_TABLE
 
 
@@ -63,42 +76,227 @@ def process_audit_record(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Process SQS record and return table_name + item."""
     try:
         audit_payload = json.loads(record.get('body', '{}'))
-        
+
         event_type = audit_payload.get('event_type')
         if not event_type:
-            logger.error(f"Missing event_type in message {record.get('messageId')}")
+            logger.error(
+                f"Missing event_type in message {record.get('messageId')}")
             return None
-        
+
         # Route to table
         table_name = get_table_name_from_event(event_type)
-        
+
         # Get handler
         handler = HANDLERS[table_name]
-        
+
         # Process record
         item = handler.process_record(audit_payload)
-        
+
         return {'table_name': table_name, 'item': item}
-    
+
     except Exception as e:
         logger.error(f"Error processing record: {e}", exc_info=True)
         return None
 
 
-def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
-    """Main Lambda handler."""
+def is_alb_event(event: Dict[str, Any]) -> bool:
+    """Detect ALB (HTTP) invocation payload shape."""
+    if not isinstance(event, dict):
+        return False
+
+    # Check for HTTP method first (most reliable)
+    if "httpMethod" in event:
+        return True
+
+    # Classic ALB payloads include "requestContext": {"elb": {...}}
+    rc = event.get("requestContext", {})
+    if isinstance(rc, dict) and "elb" in rc:
+        return True
+
+    # Lambda as ALB target (HTTP API) may include requestContext.http
+    if isinstance(rc, dict) and "http" in rc:
+        return True
+
+    return False
+
+
+def is_sqs_event(event: Dict[str, Any]) -> bool:
+    """Detect SQS event."""
+    return isinstance(event, dict) and "Records" in event and len(event.get("Records", [])) > 0
+
+
+def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
+    """Return ALB-compatible Lambda response."""
+    return {
+        "statusCode": status_code,
+        "statusDescription": f"{status_code} {'OK' if status_code == 200 else 'ERROR'}",
+        "isBase64Encoded": False,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": os.getenv("CORS_ALLOW_ORIGIN", "*"),
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        },
+        "body": json.dumps(body, default=decimal_default),
+    }
+
+
+def decimal_default(obj):
+    """JSON serializer for Decimal objects."""
+    if isinstance(obj, Decimal):
+        return float(obj)
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+
+def parse_attributes_changed(attributes_changed: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Parse DynamoDB's nested Map structure for attributes_changed.
+
+    DynamoDB structure:
+    {
+        "postal_code": {
+            "M": {
+                "before": {"S": "123456"},
+                "after": {"S": "123455"}
+            }
+        }
+    }
+
+    Converted to:
+    {
+        "postal_code": {
+            "before": "123456",
+            "after": "123455"
+        }
+    }
+    """
+    if not attributes_changed:
+        return {}
+
+    parsed = {}
+    for key, value in attributes_changed.items():
+        if isinstance(value, dict) and 'M' in value:
+            # DynamoDB Map type
+            m_value = value['M']
+            parsed[key] = {
+                'before': m_value.get('before', {}).get('S', '') if 'before' in m_value else '',
+                'after': m_value.get('after', {}).get('S', '') if 'after' in m_value else ''
+            }
+        elif isinstance(value, dict) and 'before' in value and 'after' in value:
+            # Already parsed
+            parsed[key] = value
+        else:
+            # Unknown format, keep as-is
+            parsed[key] = value
+
+    return parsed
+
+
+def get_user_activities(user_id: str = None, limit: int = 50) -> List[Dict[str, Any]]:
+    """
+    Get user activities from DynamoDB.
+
+    For agents: Filter by user_id (their own activities)
+    For admins: Get all system activities
+    """
+    try:
+        table = user_activity_table
+
+        if user_id:
+            # Agent: Query by user_id using GSI
+            response = table.query(
+                IndexName='UserActivityIndex',
+                KeyConditionExpression=Key('user_id').eq(user_id),
+                Limit=limit,
+                ScanIndexForward=False  # Sort by timestamp descending
+            )
+        else:
+            # Admin: Scan all activities
+            response = table.scan(
+                Limit=limit
+            )
+
+        items = response.get('Items', [])
+
+        # Parse and format activities
+        activities = []
+        for item in items:
+            # Parse attributes_changed if present
+            attributes_changed = item.get('attributes_changed')
+            if attributes_changed:
+                item['attributes_changed'] = parse_attributes_changed(
+                    attributes_changed)
+
+            activities.append(item)
+
+        # Sort by timestamp descending
+        activities.sort(key=lambda x: x.get('timestamp', 0), reverse=True)
+
+        return activities
+
+    except Exception as e:
+        logger.error(f"Failed to get user activities: {str(e)}", exc_info=True)
+        raise
+
+
+def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    """
+    ALB -> Lambda HTTP handler for activity logs.
+
+    - GET /health -> health check
+    - GET /api/activities?user_id={user_id}&limit={limit} -> get activities
+    """
+    # Determine method/path
+    method = event.get("httpMethod") or event.get(
+        "requestContext", {}).get("http", {}).get("method")
+    path = event.get("path") or event.get("rawPath") or "/"
+    query = event.get("queryStringParameters") or {}
+
+    logger.info(f"ALB request: {method} {path}")
+
+    # Health check
+    if method == "GET" and path == "/health":
+        return _alb_response({"status": "ok", "service": "log-processor"}, 200)
+
+    # GET activities
+    if method == "GET" and path == "/api/logs":
+        try:
+            user_id = query.get("user_id")
+            limit = int(query.get("limit", "50"))
+
+            # Validate limit
+            if limit > 100:
+                limit = 100
+
+            activities = get_user_activities(user_id=user_id, limit=limit)
+
+            return _alb_response({
+                "activities": activities,
+                "count": len(activities),
+                "user_id": user_id
+            }, 200)
+
+        except Exception as e:
+            logger.error(f"Error getting activities: {str(e)}", exc_info=True)
+            return _alb_response({"error": str(e)}, 500)
+
+    return _alb_response({"message": "not found"}, 404)
+
+
+def handle_sqs_event(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    """Handle SQS event for batch log processing."""
     logger.info(f"Processing {len(event.get('Records', []))} records")
-    
+
     items_by_table = defaultdict(list)
     failed = 0
-    
+
     for record in event.get('Records', []):
         result = process_audit_record(record)
         if result:
             items_by_table[result['table_name']].append(result['item'])
         else:
             failed += 1
-    
+
     # Batch write
     total_written = 0
     for table_name, items in items_by_table.items():
@@ -109,7 +307,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                     batch.put_item(Item=item)
             total_written += len(items)
             logger.info(f"Wrote {len(items)} to {table_name}")
-    
+
     return {
         "statusCode": 200,
         "body": json.dumps({
@@ -117,3 +315,22 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             "failed": failed
         })
     }
+
+
+def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    """Main Lambda handler - routes based on invocation source."""
+    logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
+
+    # Check ALB first (more specific)
+    if is_alb_event(event):
+        logger.info("Detected ALB invocation")
+        return handle_alb_request(event, context)
+
+    # Then check SQS
+    if is_sqs_event(event):
+        logger.info("Detected SQS invocation")
+        return handle_sqs_event(event, context)
+
+    logger.warning(
+        f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
+    return _alb_response({"message": "unknown invocation source"}, 400)
