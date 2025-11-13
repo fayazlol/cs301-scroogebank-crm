@@ -58,8 +58,8 @@ export function ChatbotWidget() {
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: response.reply,
-        timestamp: new Date(response.timestamp),
+        content: response.response,
+        timestamp: new Date(),
       }
 
       setMessages((prev) => [...prev, assistantMessage])
@@ -179,27 +179,4 @@ export function ChatbotWidget() {
       )}
     </>
   )
-}
-
-import { NextRequest, NextResponse } from "next/server"
-
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json()
-    const { message } = body
-
-    // Mock response for testing
-    const reply = `You said: "${message}". This is a mock response from the chatbot API. Replace this with actual AI integration later.`
-
-    return NextResponse.json({
-      reply,
-      timestamp: new Date().toISOString(),
-    })
-  } catch (error) {
-    console.error("Chatbot API error:", error)
-    return NextResponse.json(
-      { error: "Failed to process message" },
-      { status: 500 }
-    )
-  }
 }

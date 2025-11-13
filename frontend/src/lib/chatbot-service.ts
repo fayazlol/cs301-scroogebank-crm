@@ -4,8 +4,10 @@
 const CHATBOT_API_BASE_URL = (process.env.NEXT_PUBLIC_CHATBOT_API_URL as string) ?? '/api/assistant'
 
 export interface ChatbotQueryResponse {
-  reply: string
-  timestamp: string
+  response: string
+  session_id?: string
+  authenticated_user?: string
+  user_role?: string
 }
 
 export interface ChatbotQueryRequest {
