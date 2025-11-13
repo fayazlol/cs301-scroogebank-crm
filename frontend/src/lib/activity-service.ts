@@ -11,7 +11,8 @@ export interface UserActivity {
     user_id: string
     activity_type: 'CREATE' | 'UPDATE' | 'READ' | 'DELETE'
     event_type: string
-    client_id: string
+    client_id?: string
+    account_id?: string
     user_name: string
     date_time: string
     attributes_changed?: Record<string, AttributeChange>
@@ -21,6 +22,7 @@ export interface ActivityResponse {
     activities: UserActivity[]
     count: number
     user_id?: string
+    next_token?: string // Pagination token for fetching more results
 }
 
 class ActivityService {
@@ -28,12 +30,25 @@ class ActivityService {
      * Get activities for a specific user (agent view)
      * @param userId - The user ID to filter activities
      * @param limit - Maximum number of activities to return (default: 50)
+     * @param eventType - Filter by event type (optional)
+     * @param nextToken - Pagination token from previous request (optional)
      */
-    async getActivitiesForUser(userId: string, limit: number = 50): Promise<ActivityResponse> {
+    async getActivitiesForUser(
+        userId: string,
+        limit: number = 50,
+        eventType?: string,
+        nextToken?: string
+    ): Promise<ActivityResponse> {
         try {
-            const response = await apiClient.get<ActivityResponse>(
-                `/api/logs?user_id=${userId}&limit=${limit}`
-            )
+            let url = `/api/logs?user_id=${userId}&limit=${limit}`
+            if (eventType) {
+                url += `&event_type=${eventType}`
+            }
+            if (nextToken) {
+                url += `&next_token=${encodeURIComponent(nextToken)}`
+            }
+
+            const response = await apiClient.get<ActivityResponse>(url)
             if (!response.data) {
                 return { activities: [], count: 0, user_id: userId }
             }
@@ -47,12 +62,24 @@ class ActivityService {
     /**
      * Get all activities (admin view)
      * @param limit - Maximum number of activities to return (default: 50)
+     * @param eventType - Filter by event type (optional)
+     * @param nextToken - Pagination token from previous request (optional)
      */
-    async getAllActivities(limit: number = 50): Promise<ActivityResponse> {
+    async getAllActivities(
+        limit: number = 50,
+        eventType?: string,
+        nextToken?: string
+    ): Promise<ActivityResponse> {
         try {
-            const response = await apiClient.get<ActivityResponse>(
-                `/api/logs?limit=${limit}`
-            )
+            let url = `/api/logs?limit=${limit}`
+            if (eventType) {
+                url += `&event_type=${eventType}`
+            }
+            if (nextToken) {
+                url += `&next_token=${encodeURIComponent(nextToken)}`
+            }
+
+            const response = await apiClient.get<ActivityResponse>(url)
             if (!response.data) {
                 return { activities: [], count: 0 }
             }

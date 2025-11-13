@@ -5,7 +5,7 @@ import { RoleGuard } from "@/components/auth/role-guard"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ActivityResponse, activityService } from "@/lib/activity-service"
+import { activityService } from "@/lib/activity-service"
 import { fetchAllAgents } from "@/lib/users-service"
 import { Activity, UserCheck, Users } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -34,16 +34,17 @@ export default function AdminDashboard() {
     try {
       setLoading(true)
 
-      // Fetch all agents from user service (same as /admin/users page)
-      const agents = await fetchAllAgents()
-
-      // Try to fetch all activities (admin view) - might fail if API not deployed yet
-      let allActivities: ActivityResponse = { activities: [], count: 0 }
-      try {
-        allActivities = await activityService.getAllActivities(200)
-      } catch (activityError) {
-        console.warn("Failed to fetch activities, using fallback values:", activityError)
-      }
+      // Fetch all required data in parallel for better performance
+      const [agents, allActivities] = await Promise.all([
+        fetchAllAgents().catch(err => {
+          console.warn("Failed to fetch agents:", err)
+          return []
+        }),
+        activityService.getAllActivities(100).catch(err => {
+          console.warn("Failed to fetch activities:", err)
+          return { activities: [], count: 0 }
+        })
+      ])
 
       // Calculate stats from activities
       const now = Date.now()
@@ -67,13 +68,20 @@ export default function AdminDashboard() {
       }).length
 
       setStats({
-        totalAgents: agents.length, // Use actual agents count from user service
+        totalAgents: agents.length,
         activeAgents: activeAgentIds.size,
         recentActivities: recentActivitiesCount,
         totalActions: allActivities.count,
       })
     } catch (error) {
       console.error("Failed to fetch stats:", error)
+      // Set default values on error
+      setStats({
+        totalAgents: 0,
+        activeAgents: 0,
+        recentActivities: 0,
+        totalActions: 0,
+      })
     } finally {
       setLoading(false)
     }

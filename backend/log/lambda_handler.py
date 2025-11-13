@@ -192,29 +192,58 @@ def parse_attributes_changed(attributes_changed: Dict[str, Any]) -> Dict[str, An
     return parsed
 
 
-def get_user_activities(user_id: str = None, limit: int = 50) -> List[Dict[str, Any]]:
+def get_user_activities(
+    user_id: str = None,
+    limit: int = 50,
+    event_type: str = None,
+    last_evaluated_key: Dict[str, Any] = None
+) -> Dict[str, Any]:
     """
     Get user activities from DynamoDB.
 
     For agents: Filter by user_id (their own activities)
     For admins: Get all system activities
+    Supports filtering by event_type and pagination
+
+    Args:
+        user_id: Filter by user ID (for agent view)
+        limit: Maximum number of activities to return
+        event_type: Filter by event type (e.g., 'client_profile_action', 'account_action', 'user_management_action')
+        last_evaluated_key: Pagination token from previous request
+
+    Returns:
+        Dict with activities, count, and optional next_token for pagination
     """
     try:
         table = user_activity_table
 
+        # Build query/scan parameters
+        params = {
+            'Limit': limit,
+            'ScanIndexForward': False  # Sort by timestamp descending
+        }
+
+        # Add pagination token if provided
+        if last_evaluated_key:
+            params['ExclusiveStartKey'] = last_evaluated_key
+
         if user_id:
             # Agent: Query by user_id using GSI
-            response = table.query(
-                IndexName='UserActivityIndex',
-                KeyConditionExpression=Key('user_id').eq(user_id),
-                Limit=limit,
-                ScanIndexForward=False  # Sort by timestamp descending
-            )
+            params['IndexName'] = 'UserActivityIndex'
+            params['KeyConditionExpression'] = Key('user_id').eq(user_id)
+
+            # Add filter expression for event_type if specified
+            if event_type:
+                params['FilterExpression'] = Key('event_type').eq(event_type)
+
+            response = table.query(**params)
         else:
             # Admin: Scan all activities
-            response = table.scan(
-                Limit=limit
-            )
+            # Add filter expression for event_type if specified
+            if event_type:
+                params['FilterExpression'] = Key('event_type').eq(event_type)
+
+            response = table.scan(**params)
 
         items = response.get('Items', [])
 
@@ -229,10 +258,20 @@ def get_user_activities(user_id: str = None, limit: int = 50) -> List[Dict[str, 
 
             activities.append(item)
 
-        # Sort by timestamp descending
+        # Sort by timestamp descending (in case scan returned unordered)
         activities.sort(key=lambda x: x.get('timestamp', 0), reverse=True)
 
-        return activities
+        # Build response
+        result = {
+            'activities': activities,
+            'count': len(activities)
+        }
+
+        # Include pagination token if there are more results
+        if 'LastEvaluatedKey' in response:
+            result['next_token'] = response['LastEvaluatedKey']
+
+        return result
 
     except Exception as e:
         logger.error(f"Failed to get user activities: {str(e)}", exc_info=True)
@@ -263,18 +302,42 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         try:
             user_id = query.get("user_id")
             limit = int(query.get("limit", "50"))
+            event_type = query.get("event_type")
 
-            # Validate limit
-            if limit > 100:
-                limit = 100
+            # Parse pagination token if provided
+            last_evaluated_key = None
+            next_token = query.get("next_token")
+            if next_token:
+                try:
+                    import base64
+                    last_evaluated_key = json.loads(
+                        base64.b64decode(next_token))
+                except Exception as e:
+                    logger.warning(f"Invalid next_token: {e}")
 
-            activities = get_user_activities(user_id=user_id, limit=limit)
+            # Validate limit (remove max limit for proper pagination)
+            if limit < 1:
+                limit = 50
 
-            return _alb_response({
-                "activities": activities,
-                "count": len(activities),
-                "user_id": user_id
-            }, 200)
+            result = get_user_activities(
+                user_id=user_id,
+                limit=limit,
+                event_type=event_type,
+                last_evaluated_key=last_evaluated_key
+            )
+
+            # Encode next_token if present
+            if 'next_token' in result:
+                import base64
+                result['next_token'] = base64.b64encode(
+                    json.dumps(result['next_token'],
+                               default=decimal_default).encode()
+                ).decode()
+
+            # Add user_id to response for context
+            result['user_id'] = user_id
+
+            return _alb_response(result, 200)
 
         except Exception as e:
             logger.error(f"Error getting activities: {str(e)}", exc_info=True)
