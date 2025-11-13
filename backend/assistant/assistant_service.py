@@ -10,7 +10,7 @@ from typing import List, Dict, Any, Optional
 from google import genai
 from google.genai import types
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__) 
 
 
 def get_google_api_key() -> str:

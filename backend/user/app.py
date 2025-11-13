@@ -50,7 +50,7 @@ def _json_body() -> Dict[str, Any]:
     return data
 
 
-@app.route("/api/users", methods=["GET"])
+@app.route("/api/users", methods=["GET"]) 
 @require_admin
 def get_all_users():
     try:

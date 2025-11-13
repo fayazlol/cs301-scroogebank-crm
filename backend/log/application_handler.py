@@ -11,4 +11,4 @@ class ApplicationLogHandler(BaseLogHandler):
     """Handler for application log events."""
 
     def create_dynamodb_item(self, audit_payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Create DynamoDB item for application logs."""
+        """Create DynamoDB item for application logs.""" 

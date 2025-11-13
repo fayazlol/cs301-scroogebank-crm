@@ -9,5 +9,5 @@ class DatabaseError(Exception):
 
 
 class S3Error(Exception):
-    """Raised when there's an error with S3 operations"""
+    """Raised when there's an error with S3 operations""" 
     pass

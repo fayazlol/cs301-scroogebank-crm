@@ -18,7 +18,7 @@ from sqs_logger import initialize_sqs_logger, SQSLogger
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
-logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO")) 
 
 # Ensure logs are written to stdout (CloudWatch Logs)
 if not logger.handlers:
