@@ -51,29 +51,38 @@ class RouteCommand(ABC):
         self.session: Optional[Session] = None
         self.service: Optional[ClientService] = None
     
-    def _get_agent_name_from_session(self, fallback_agent_id: Optional[str] = None) -> str:
+    def _get_user_id_from_session(self) -> Optional[str]:
+        """
+        Extract user ID from Flask session/context.
+        
+        Returns:
+            str: User ID (sub) from session, or None if not available
+        """
+        if hasattr(g, 'current_user') and g.current_user:
+            return getattr(g.current_user, 'sub', None)
+        return None
+    
+    def _get_agent_name_from_session(self, fallback_agent_id: Optional[str] = None) -> Optional[str]:
         """
         Extract agent name from Flask session.
         
+        For compliance logging, returns None if name is not available rather than
+        creating fake/placeholder data that would corrupt the audit trail.
+        
         Args:
-            fallback_agent_id: Optional agent ID to use if name is not available in session
+            fallback_agent_id: Unused parameter (kept for backward compatibility)
             
         Returns:
-            str: Agent's full name, or fallback string if not available
+            Optional[str]: Agent's full name from session, or None if not available
         """
         user_data = session.get('user', {})
         agent_given_name = user_data.get('given_name', '')
         agent_family_name = user_data.get('family_name', '')
         agent_name = f"{agent_given_name} {agent_family_name}".strip()
         
-        # Fallback to agent_id if name is not available
-        if not agent_name:
-            if fallback_agent_id:
-                agent_name = f"Agent {fallback_agent_id}"
-            else:
-                agent_name = "Your Agent"
-        
-        return agent_name
+        # Return None if name is not available (logger handles None/empty with user_name or "")
+        # This ensures audit trail integrity - no fake data in compliance logs
+        return agent_name if agent_name else None
     
     def _format_updated_fields(self, field_names: list) -> list:
         """
@@ -346,12 +355,14 @@ class GetClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log VIEW_CLIENT action after successful commit"""
         if self.viewed_client:
-            agent_name = self._get_agent_name_from_session(self.viewed_client.agent_id)
+            # Get user info from session (the user viewing the client, not the client's agent)
+            user_id = self._get_user_id_from_session()
+            agent_name = self._get_agent_name_from_session(user_id)
             logger = get_client_logger()
             logger.log_client_action(
                 action="VIEW_CLIENT",
                 client_id=self.client_id,
-                user_id=self.viewed_client.agent_id,
+                user_id=user_id,
                 user_name=agent_name,
                 details={}
             )
@@ -464,28 +475,7 @@ class UpdateClientCommand(RouteCommand):
             return updated_client.model_dump(mode='json'), 200
             
         except ValidationError as e:
-            # Extract meaningful error messages from Pydantic ValidationError (same as create)
-            # Pydantic wraps custom exceptions, so we need to extract the message from error details
-            error_messages = []
-            
-            for error in e.errors():
-                # Pydantic stores custom exception messages in the 'msg' field
-                # The message format is usually the exception message itself
-                if 'msg' in error:
-                    msg = error['msg']
-                    # Check if this looks like one of our custom error messages
-                    # Custom exceptions have descriptive messages like:
-                    # "Phone number must be in format +1234567890 with 10-15 digits after +"
-                    error_messages.append(msg)
-                elif 'type' in error:
-                    # Fallback to error type if message not available
-                    error_messages.append(f"Validation error: {error.get('type', 'unknown')}")
-                else:
-                    error_messages.append(str(error))
-            
-            # Return the first error message (most relevant)
-            # This will be the actual validation error message from our custom exceptions
-            error_message = error_messages[0] if error_messages else 'Validation error'
+            error_message = extract_validation_error_message(e)
             return {'error': error_message}, 400
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
@@ -501,13 +491,13 @@ class UpdateClientCommand(RouteCommand):
             updated_fields_with_before_after = {}
             for field_name in self.updated_fields:
                 if field_name in changed_fields_dict:
-                    # Get before value from existing client
-                    before_value = getattr(self.existing_client, field_name, None)
+                # Get before value from existing client
+                before_value = getattr(self.existing_client, field_name, None)
                     after_value = changed_fields_dict[field_name]
-                    updated_fields_with_before_after[field_name] = {
-                        "before": before_value,
+                updated_fields_with_before_after[field_name] = {
+                    "before": before_value,
                         "after": after_value
-                    }
+                }
             
             logger = get_client_logger()
             logger.log_client_action(
