@@ -12,8 +12,13 @@ const nextConfig = {
   },
   experimental: {
     ppr: false,
+    // Disable server components and RSC for static export
+    serverActions: false,
+    serverComponentsExternalPackages: [],
   },
   reactStrictMode: true,
+  // Disable automatic static optimization that might trigger RSC requests
+  swcMinify: true,
 }
 
 export default nextConfig
