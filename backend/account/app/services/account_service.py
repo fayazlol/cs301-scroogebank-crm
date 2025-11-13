@@ -22,7 +22,7 @@ class AccountService:
         # Log account creation
         self.logger.log_account_action(
             action="CREATE_ACCOUNT",
-            account_id=account.id,
+            account_id=account.account_id,
             user_id=token_payload.user_id if hasattr(token_payload, 'user_id') else None,
             user_name=token_payload.preferred_username,
             details={
