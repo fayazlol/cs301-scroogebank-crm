@@ -103,7 +103,7 @@ def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
     }
 
 def get_transaction_components():
-    """Lazily initialize and return (repo, service, processor)."""
+    """Lazily initialize and return (repo, service, processor).""" 
     global repo, service, processor, sqs_logger
     if service is None:
         repo = TransactionRepository()
@@ -119,13 +119,13 @@ def serialize_to_json(items: List[Any]) -> List[Dict[str, Any]]:
     ]
 
 def lambda_handler(event: Dict[str, Any], context: Any) -> Any:
-    """Main Lambda handler - routes based on invocation source."""
+    """Main Lambda handler - routes based on invocation source.""" 
     logger.info(f"Lambda invoked with event keys: {list(event.keys())}")
     
     # Check ALB first (more specific)
     if is_alb_event(event):
         logger.info("Detected ALB invocation")
-        return handle_alb_request(event, context)
+        return handle_alb_request(event, context) 
     
     # Then check EventBridge
     if is_eventbridge_scheduled(event):
