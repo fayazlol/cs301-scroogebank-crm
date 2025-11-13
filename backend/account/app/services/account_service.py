@@ -19,6 +19,8 @@ class AccountService:
             preferred_username=token_payload.preferred_username
         )
         
+        print(f"[SERVICE] Account created: {account.account_id}, logging to SQS...")
+        
         # Log account creation
         self.logger.log_account_action(
             action="CREATE_ACCOUNT",
@@ -30,6 +32,8 @@ class AccountService:
                 "account_type": account.account_type.value if hasattr(account.account_type, 'value') else str(account.account_type)
             }
         )
+        
+        print(f"[SERVICE] Account {account.account_id} logged successfully")
         
         return account
     
@@ -64,11 +68,13 @@ class AccountService:
         
         # Log account deletion
         if success:
+            print(f"[SERVICE] Account deleted: {account_id}, logging to SQS...")
             self.logger.log_account_action(
                 action="DELETE_ACCOUNT",
                 account_id=account_id,
                 user_id=user_id,
                 user_name=user_name
             )
+            print(f"[SERVICE] Account {account_id} deletion logged successfully")
         
         return success

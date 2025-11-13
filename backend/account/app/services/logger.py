@@ -99,8 +99,10 @@ class SQSAccountLogger(AccountLogger):
             details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
         """
         if not self.enabled:
+            print(f"[LOGGER] SQS logging disabled - skipping {action} for account {account_id}")
             return
         
+        print(f"[LOGGER] Logging {action} for account {account_id}")
         log_entry = self._build_log_entry(action, account_id, user_id, user_name, details)
         self._send_to_sqs(log_entry)
     
@@ -247,23 +249,30 @@ class SQSAccountLogger(AccountLogger):
                 }
             )
             
-            logger.debug(f"SQS account log sent successfully: {response.get('MessageId')}")
+            message_id = response.get('MessageId')
+            print(f"[LOGGER] ✓ SQS message sent successfully: {message_id}")
+            print(f"[LOGGER]   Action: {log_entry.get('activity_type')}, Account: {log_entry.get('account_id')}")
+            logger.debug(f"SQS account log sent successfully: {message_id}")
             return True
             
         except ClientError as e:
             error_code = e.response['Error']['Code']
+            print(f"[LOGGER] ✗ Failed to send to SQS ({error_code}): {str(e)}")
             logger.error(f"Failed to send SQS account log ({error_code}): {str(e)}")
             
             # Send to DLQ if available
             if self.dlq_url:
+                print(f"[LOGGER] → Sending to DLQ...")
                 self._send_to_dlq(log_entry, f"SQS send failed: {error_code} - {str(e)}")
             
             return False
         except Exception as e:
+            print(f"[LOGGER] ✗ Unexpected error: {str(e)}")
             logger.error(f"Unexpected error sending SQS account log: {str(e)}")
             
             # Send to DLQ if available
             if self.dlq_url:
+                print(f"[LOGGER] → Sending to DLQ...")
                 self._send_to_dlq(log_entry, f"Unexpected SQS error: {str(e)}")
             
             return False
