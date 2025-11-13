@@ -71,7 +71,16 @@ def login():
     try:
         session.clear()
         
+        # Debug: Log the original request
+        logger.info(f"LOGIN ROUTE - Original request URL: {request.url}")
+        logger.info(f"LOGIN ROUTE - Request path: {request.path}")
+        logger.info(f"LOGIN ROUTE - Request full_path: {request.full_path}")
+        logger.info(f"LOGIN ROUTE - Request referrer: {request.referrer}")
+        logger.info(f"LOGIN ROUTE - Request headers: {dict(request.headers)}")
+        print(f"DEBUG LOGIN - URL: {request.url}, Path: {request.path}, Referrer: {request.referrer}")
+        
         redirect_uri = AuthConfig.REDIRECT_URI
+        logger.info(f"LOGIN ROUTE - Using redirect_uri: {redirect_uri}")
         response = oauth.oidc.authorize_redirect(
             redirect_uri,
             prompt='login'  
@@ -89,7 +98,15 @@ def login():
 @app.route('/authorize')
 def authorize():
     try:
+        # Debug: Log the original request
+        logger.info(f"AUTHORIZE ROUTE - Original request URL: {request.url}")
+        logger.info(f"AUTHORIZE ROUTE - Request path: {request.path}")
+        logger.info(f"AUTHORIZE ROUTE - Request referrer: {request.referrer}")
+        logger.info(f"AUTHORIZE ROUTE - Request headers: {dict(request.headers)}")
         print("authorize debug")
+        print(f"Request URL: {request.url}")
+        print(f"Request path: {request.path}")
+        print(f"Request referrer: {request.referrer}")
         print(f"Request args: {request.args}")
         print(f"Request form: {request.form}")
         token = oauth.oidc.authorize_access_token()
