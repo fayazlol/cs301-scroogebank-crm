@@ -42,7 +42,7 @@ backend/transaction/python/  # Lambda dependencies folder
 .venv/
 venv/
 env/
-
+load_tests/
 # Environment Variables
 .env
 .env.local

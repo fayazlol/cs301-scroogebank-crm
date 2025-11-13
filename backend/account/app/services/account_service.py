@@ -3,23 +3,48 @@ from sqlalchemy.orm import Session
 from app.repositories.account_repository import AccountRepository
 from app.models.account import AccountCreate, AccountDB
 from app.api.decorators import TokenPayload
+from app.services.logger import get_account_logger
 
 class AccountService:
     """Account business logic service"""
     
     def __init__(self, session: Session):
         self.repository = AccountRepository(session)
+        self.logger = get_account_logger()
     
     def create_account(self, account_data: AccountCreate, token_payload: TokenPayload) -> AccountDB:
         """Create new account"""
-        return self.repository.create(
+        account = self.repository.create(
             account_data=account_data,
             preferred_username=token_payload.preferred_username
         )
+        
+        # Log account creation
+        self.logger.log_account_action(
+            action="CREATE_ACCOUNT",
+            account_id=account.id,
+            user_id=token_payload.user_id if hasattr(token_payload, 'user_id') else None,
+            user_name=token_payload.preferred_username,
+            details={
+                "client_id": account.client_id,
+                "account_type": account.account_type.value if hasattr(account.account_type, 'value') else str(account.account_type)
+            }
+        )
+        
+        return account
     
     def get_account_by_id(self, account_id: str) -> Optional[AccountDB]:
         """Get account by ID NOT IN USE"""
-        return self.repository.get_by_id(account_id)
+        account = self.repository.get_by_id(account_id)
+        
+        # Log account view (optional - only if you want to track reads)
+        # if account:
+        #     self.logger.log_account_action(
+        #         action="VIEW_ACCOUNT",
+        #         account_id=account_id
+        #     )
+        
+        return account
     
     def get_account_by_client_id(self, client_id: str) -> Optional[AccountDB]:
         """Get account by client ID NOT IN USE"""
@@ -33,6 +58,17 @@ class AccountService:
         """Get all accounts (admin only) NOT IN USE"""
         return self.repository.get_all(skip=skip, limit=limit)
     
-    def delete_account(self, account_id: str) -> bool:
+    def delete_account(self, account_id: str, user_id: Optional[str] = None, user_name: Optional[str] = None) -> bool:
         """Delete account (soft delete)"""
-        return self.repository.delete(account_id)
+        success = self.repository.delete(account_id)
+        
+        # Log account deletion
+        if success:
+            self.logger.log_account_action(
+                action="DELETE_ACCOUNT",
+                account_id=account_id,
+                user_id=user_id,
+                user_name=user_name
+            )
+        
+        return success
