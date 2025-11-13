@@ -1,0 +1,73 @@
+config:
+  target: "https://crm.itsag1t3.com"
+  phases:
+    # 100 concurrent users, all starting immediately
+    - duration: 5
+      arrivalRate: 100  # 100 users per second
+      maxVusers: 100    # Hard cap - max 100 concurrent users
+      name: "Spike test - 100 concurrent users"
+  
+  http:
+    timeout: 10
+  
+  # Add your session cookie here
+  defaults:
+    headers:
+      Cookie: "session=YOUR_SESSION_VALUE_HERE"
+  
+  # Enable detailed metrics by endpoint
+  plugins:
+    metrics-by-endpoint:
+      stripQueryString: false
+      useOnlyRequestNames: true
+
+scenarios:
+  # Quick single request scenarios - no think time
+  - name: "Get all clients"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/clients/agent"
+          name: "GET /api/clients/agent"
+          expect:
+            - statusCode: 200
+
+  - name: "Get client details"
+    weight: 30
+    flow:
+      - get:
+          url: "/api/clients/CLI-089C062281B5"
+          name: "GET /api/clients/:id"
+          expect:
+            - statusCode: [200, 404]
+
+  - name: "Get all accounts"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/accounts/agent/my-accounts"
+          name: "GET /api/accounts/agent/my-accounts"
+          expect:
+            - statusCode: 200
+
+  - name: "Create account"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/accounts"
+          name: "POST /api/accounts"
+          json:
+            client_id: "CLI-089C062281B5"
+            account_type: "Savings"
+            opening_date: "2024-01-01"
+            initial_deposit: "1000.00"
+            currency: "SGD"
+            branch_id: "BR001"
+          expect:
+            - statusCode: [201, 400, 404]
+
+# Performance thresholds
+ensure:
+  maxErrorRate: 10
+  p95: 2000
+  p99: 5000
