@@ -46,6 +46,9 @@ export default function AdminDashboard() {
         })
       ])
 
+      // Ensure activities array exists
+      const activities = allActivities?.activities || []
+
       // Calculate stats from activities
       const now = Date.now()
       const oneDayAgo = now - (24 * 60 * 60 * 1000)
@@ -53,7 +56,7 @@ export default function AdminDashboard() {
 
       // Get agents active in last 7 days from activities
       const activeAgentIds = new Set(
-        allActivities.activities
+        activities
           .filter(activity => {
             const activityTime = activity.timestamp * 1000
             return activityTime >= sevenDaysAgo
@@ -62,7 +65,7 @@ export default function AdminDashboard() {
       )
 
       // Count recent activities (last 24 hours)
-      const recentActivitiesCount = allActivities.activities.filter(activity => {
+      const recentActivitiesCount = activities.filter(activity => {
         const activityTime = activity.timestamp * 1000
         return activityTime >= oneDayAgo
       }).length
@@ -71,7 +74,7 @@ export default function AdminDashboard() {
         totalAgents: agents.length,
         activeAgents: activeAgentIds.size,
         recentActivities: recentActivitiesCount,
-        totalActions: allActivities.count,
+        totalActions: allActivities?.count || 0,
       })
     } catch (error) {
       console.error("Failed to fetch stats:", error)

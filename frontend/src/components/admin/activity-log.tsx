@@ -124,14 +124,17 @@ export function ActivityLog() {
         reset ? undefined : nextToken
       )
 
+      // Ensure activities array exists
+      const newActivities = response?.activities || []
+
       if (reset) {
-        setActivities(response.activities)
+        setActivities(newActivities)
       } else {
-        setActivities(prev => [...prev, ...response.activities])
+        setActivities(prev => [...prev, ...newActivities])
       }
 
-      setNextToken(response.next_token)
-      setHasMore(!!response.next_token)
+      setNextToken(response?.next_token)
+      setHasMore(!!response?.next_token)
     } catch (err) {
       console.error("Failed to fetch activities:", err)
       setError("Failed to load activities")
