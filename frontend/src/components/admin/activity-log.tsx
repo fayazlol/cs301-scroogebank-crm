@@ -124,8 +124,11 @@ export function ActivityLog() {
         reset ? undefined : nextToken
       )
 
+      console.log('Admin activity fetch result:', response)
+
       // Ensure activities array exists
       const newActivities = response?.activities || []
+      console.log('Admin activities to display:', newActivities.length, newActivities)
 
       if (reset) {
         setActivities(newActivities)

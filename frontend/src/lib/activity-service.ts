@@ -49,9 +49,24 @@ class ActivityService {
             }
 
             const response = await apiClient.get<ActivityResponse>(url)
+            console.log('Agent activity response:', response.data)
+
             if (!response.data) {
                 return { activities: [], count: 0, user_id: userId }
             }
+
+            // Handle both old and new response formats
+            // Old format might have activities directly in response.data
+            // New format has activities in response.data.activities
+            if (Array.isArray(response.data)) {
+                // Old format: response.data is the activities array
+                return {
+                    activities: response.data as any,
+                    count: response.data.length,
+                    user_id: userId
+                }
+            }
+
             return response.data
         } catch (error) {
             console.error('Failed to fetch user activities:', error)
@@ -80,9 +95,23 @@ class ActivityService {
             }
 
             const response = await apiClient.get<ActivityResponse>(url)
+            console.log('Admin activity response:', response.data)
+
             if (!response.data) {
                 return { activities: [], count: 0 }
             }
+
+            // Handle both old and new response formats
+            // Old format might have activities directly in response.data
+            // New format has activities in response.data.activities
+            if (Array.isArray(response.data)) {
+                // Old format: response.data is the activities array
+                return {
+                    activities: response.data as any,
+                    count: response.data.length
+                }
+            }
+
             return response.data
         } catch (error) {
             console.error('Failed to fetch all activities:', error)

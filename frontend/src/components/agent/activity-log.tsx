@@ -113,6 +113,8 @@ export function ActivityLog() {
       const results = await Promise.all(fetchPromises)
       const activityResponse = results[0]
 
+      console.log('Agent activity fetch result:', activityResponse)
+
       // Build client name map on first load
       if (reset && results[1]) {
         const clients = results[1] as any[]
@@ -125,6 +127,7 @@ export function ActivityLog() {
 
       // Ensure activities array exists
       const newActivities = activityResponse?.activities || []
+      console.log('Agent activities to display:', newActivities.length, newActivities)
 
       if (reset) {
         setActivities(newActivities)
