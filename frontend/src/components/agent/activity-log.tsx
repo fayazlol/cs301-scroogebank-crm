@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { activityService, UserActivity } from "@/lib/activity-service"
 import { getUser } from "@/lib/auth"
+import { fetchClientsForAgent } from "@/lib/clients-service"
 import { formatDistanceToNow } from "date-fns"
 import { Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -13,26 +14,27 @@ import { useEffect, useState } from "react"
  * Helper function to format the activity into a concise, human-readable sentence
  * focused on client-level CRUD actions from agent's perspective.
  */
-function formatActivityMessage(activity: UserActivity): string {
+function formatActivityMessage(activity: UserActivity, clientName?: string): string {
   const { activity_type, client_id, attributes_changed } = activity
+  const clientDisplay = clientName || client_id
 
   switch (activity_type) {
     case "CREATE":
-      return `Created profile for client ${client_id}`
+      return `Created profile for ${clientDisplay}`
     case "UPDATE":
       if (attributes_changed) {
         const changedFields = Object.keys(attributes_changed)
           .map(field => field.replace(/_/g, ' '))
           .join(', ')
-        return `Updated ${changedFields} for client ${client_id}`
+        return `Updated ${changedFields} for ${clientDisplay}`
       }
-      return `Updated profile for client ${client_id}`
+      return `Updated profile for ${clientDisplay}`
     case "DELETE":
-      return `Deleted profile for client ${client_id}`
+      return `Deleted profile for ${clientDisplay}`
     case "READ":
-      return `Viewed profile for client ${client_id}`
+      return `Viewed profile for ${clientDisplay}`
     default:
-      return `Performed action on client ${client_id}`
+      return `Performed action on ${clientDisplay}`
   }
 }
 
@@ -52,6 +54,7 @@ export function ActivityLog() {
   const [activities, setActivities] = useState<UserActivity[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [clientNames, setClientNames] = useState<Map<string, string>>(new Map())
 
   useEffect(() => {
     fetchActivities()
@@ -70,9 +73,19 @@ export function ActivityLog() {
         return
       }
 
-      // Fetch activities for this agent
-      const response = await activityService.getActivitiesForUser(user.id, 50)
-      setActivities(response.activities)
+      // Fetch activities and clients in parallel
+      const [activityResponse, clients] = await Promise.all([
+        activityService.getActivitiesForUser(user.id, 50),
+        fetchClientsForAgent()
+      ])
+
+      // Build client name map
+      const nameMap = new Map<string, string>()
+      clients.forEach(client => {
+        nameMap.set(client.id, `${client.firstName} ${client.lastName}`)
+      })
+      setClientNames(nameMap)
+      setActivities(activityResponse.activities)
     } catch (err) {
       console.error("Failed to fetch activities:", err)
       setError("Failed to load activities")
@@ -118,6 +131,7 @@ export function ActivityLog() {
               {activities.map((activity) => {
                 const detailedChanges = getDetailedChanges(activity.attributes_changed)
                 const timestamp = activity.date_time || new Date(activity.timestamp * 1000).toISOString()
+                const clientName = clientNames.get(activity.client_id)
 
                 return (
                   <div key={activity.activity_id} className="flex items-start gap-4">
@@ -132,7 +146,7 @@ export function ActivityLog() {
                     <div className="flex-1 space-y-1">
                       {/* Formatted Message */}
                       <p className="text-sm font-medium leading-relaxed">
-                        {formatActivityMessage(activity)}
+                        {formatActivityMessage(activity, clientName)}
                       </p>
 
                       {/* Detailed changes for UPDATE actions */}

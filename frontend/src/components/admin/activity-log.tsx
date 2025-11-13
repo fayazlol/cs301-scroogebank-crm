@@ -10,7 +10,7 @@ import { useEffect, useState } from "react"
 
 /**
  * Helper function to format the activity into a system-level message for admins.
- * Admins see WHO did WHAT at a system level (agent activities).
+ * Admins see WHO did WHAT at a system level (agent activities) - simplified view.
  */
 function formatAdminActivityMessage(activity: UserActivity): string {
   const { activity_type, user_name, attributes_changed } = activity
@@ -49,8 +49,9 @@ export function ActivityLog() {
       setLoading(true)
       setError(null)
 
-      // Fetch all activities (admin view - no user_id filter)
-      const response = await activityService.getAllActivities(50)
+      // Fetch more activities (admin view - no user_id filter)
+      // Request more to ensure we get all recent activities from DynamoDB scan
+      const response = await activityService.getAllActivities(200)
       setActivities(response.activities)
     } catch (err) {
       console.error("Failed to fetch activities:", err)
