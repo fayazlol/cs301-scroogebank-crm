@@ -203,6 +203,28 @@ def auth_status():
             'user': None
         }), 400
 
+# Catch-all route to see ALL unmatched requests (for debugging)
+@app.route('/<path:any_path>')
+def catch_all(any_path):
+    """Catch-all route to see all unmatched paths - TEMPORARY FOR DEBUGGING"""
+    print("=" * 80)
+    print("CATCH-ALL ROUTE - UNMATCHED PATH DETECTED")
+    print(f"CATCH-ALL - Path: /{any_path}")
+    print(f"CATCH-ALL - Request URL: {request.url}")
+    print(f"CATCH-ALL - Request path: {request.path}")
+    print(f"CATCH-ALL - Request full_path: {request.full_path}")
+    print(f"CATCH-ALL - Request referrer: {request.referrer}")
+    print(f"CATCH-ALL - Request method: {request.method}")
+    print(f"CATCH-ALL - Request headers: {dict(request.headers)}")
+    print(f"CATCH-ALL - Request args: {dict(request.args)}")
+    logger.error(f"CATCH-ALL - Unmatched path: /{any_path}, URL: {request.url}")
+    return jsonify({
+        'error': 'Path not found',
+        'path': f'/{any_path}',
+        'url': request.url,
+        'referrer': request.referrer
+    }), 404
+
 if __name__ == '__main__':
     print("Starting User Authentication Service...")
     print(f"Cognito User Pool: {AuthConfig.COGNITO_USER_POOL_ID}")

@@ -10,10 +10,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  experimental: {
-    ppr: false,
-  },
+  // Next.js 14 doesn't have RSC prefetching issues with static export
   reactStrictMode: true,
+  // Disable automatic static optimization that might trigger RSC requests
+  swcMinify: true,
 }
 
 export default nextConfig
