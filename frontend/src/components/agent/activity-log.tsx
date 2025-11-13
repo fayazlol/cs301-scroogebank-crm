@@ -1,99 +1,96 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { formatDistanceToNow, parseISO } from "date-fns"
+import { activityService, UserActivity } from "@/lib/activity-service"
+import { getUser } from "@/lib/auth"
+import { formatDistanceToNow } from "date-fns"
 import { Loader2 } from "lucide-react"
-
-interface Activity {
-  id: string
-  clientId: string
-  clientName: string
-  action: "Create" | "Update" | "Delete"
-  dateTime: string
-}
-
-// Placeholder Data for demonstration (Simplified attributes for profile-level actions)
-const DUMMY_ACTIVITIES: Activity[] = [
-  {
-    id: "a1",
-    clientId: "1001",
-    clientName: "John Doe", 
-    action: "Create",
-    dateTime: new Date(Date.now() - 1000 * 60 * 5).toISOString(), 
-  },
-  {
-    id: "a2",
-    clientId: "1001",
-    clientName: "John Doe",
-    action: "Update",
-    dateTime: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-  },
-  {
-    id: "a3",
-    clientId: "9002",
-    clientName: "Jane Smith",
-    action: "Update",
-    dateTime: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-  },
-  {
-    id: "a4",
-    clientId: "1003",
-    clientName: "Alex Green",
-    action: "Create",
-    dateTime: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-  },
-  {
-    id: "a5",
-    clientId: "9002",
-    clientName: "Jane Smith",
-    action: "Delete",
-    dateTime: new Date(Date.now() - 1000 * 60 * 60 * 30).toISOString(),
-  }
-]
+import { useEffect, useState } from "react"
 
 /**
  * Helper function to format the activity into a concise, human-readable sentence
- * focused on simple profile-level CRUD actions.
+ * focused on client-level CRUD actions from agent's perspective.
  */
-function formatActivityMessage(activity: Activity): string {
-  const { action, clientName } = activity
+function formatActivityMessage(activity: UserActivity): string {
+  const { activity_type, client_id, attributes_changed } = activity
 
-  switch (action) {
-    case "Create":
-      return `Created profile for client ${clientName}.`
-    case "Update":
-      return `Updated profile for client ${clientName}.`
-    case "Delete":
-      return `Deleted profile for client ${clientName}.`
+  switch (activity_type) {
+    case "CREATE":
+      return `Created profile for client ${client_id}`
+    case "UPDATE":
+      if (attributes_changed) {
+        const changedFields = Object.keys(attributes_changed)
+          .map(field => field.replace(/_/g, ' '))
+          .join(', ')
+        return `Updated ${changedFields} for client ${client_id}`
+      }
+      return `Updated profile for client ${client_id}`
+    case "DELETE":
+      return `Deleted profile for client ${client_id}`
+    case "READ":
+      return `Viewed profile for client ${client_id}`
     default:
-      return `Performed action on client ${clientName}.`
+      return `Performed action on client ${client_id}`
   }
 }
 
+/**
+ * Get detailed attribute changes for tooltip or expansion
+ */
+function getDetailedChanges(attributes_changed?: Record<string, { before: string; after: string }>): string[] {
+  if (!attributes_changed) return []
+
+  return Object.entries(attributes_changed).map(([field, change]) => {
+    const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+    return `${fieldName}: "${change.before}" → "${change.after}"`
+  })
+}
+
 export function ActivityLog() {
-  const [activities, setActivities] = useState<Activity[]>([])
+  const [activities, setActivities] = useState<UserActivity[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    // For demonstration, we use DUMMY_ACTIVITIES and a simulated delay
-    setTimeout(() => {
-        setActivities(DUMMY_ACTIVITIES); 
-        setLoading(false);
-    }, 1500);
-
+    fetchActivities()
   }, [])
+
+  const fetchActivities = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+
+      // Get current user
+      const user = getUser()
+      if (!user) {
+        setError("User not authenticated")
+        setLoading(false)
+        return
+      }
+
+      // Fetch activities for this agent
+      const response = await activityService.getActivitiesForUser(user.id, 50)
+      setActivities(response.activities)
+    } catch (err) {
+      console.error("Failed to fetch activities:", err)
+      setError("Failed to load activities")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const getActionColor = (action: string) => {
     switch (action) {
-      case "Create":
+      case "CREATE":
         return "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
-      case "Update":
+      case "UPDATE":
         return "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
-      case "Delete":
+      case "DELETE":
         return "bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20"
+      case "READ":
+        return "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20"
       default:
         return "bg-gray-500/10 text-gray-700 dark:text-gray-400 border border-gray-500/20"
     }
@@ -112,32 +109,51 @@ export function ActivityLog() {
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
               <span className="ml-2 text-muted-foreground">Loading activities...</span>
             </div>
+          ) : error ? (
+            <div className="text-center text-red-500 py-8">{error}</div>
           ) : activities.length === 0 ? (
             <div className="text-center text-muted-foreground py-8">No activities recorded yet.</div>
           ) : (
             <div className="space-y-6">
-              {activities.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-4">
-                  {/* Action Badge */}
-                  <Badge 
-                    variant="outline" 
-                    className={`min-w-[80px] justify-center pt-1 pb-1.5 font-medium ${getActionColor(activity.action)}`}
-                  >
-                    {activity.action}
-                  </Badge>
+              {activities.map((activity) => {
+                const detailedChanges = getDetailedChanges(activity.attributes_changed)
+                const timestamp = activity.date_time || new Date(activity.timestamp * 1000).toISOString()
 
-                  <div className="flex-1 space-y-1">
-                    {/* Formatted Message */}
-                    <p className="text-sm font-medium leading-relaxed">
-                      {formatActivityMessage(activity)}
+                return (
+                  <div key={activity.activity_id} className="flex items-start gap-4">
+                    {/* Action Badge */}
+                    <Badge
+                      variant="outline"
+                      className={`min-w-[80px] justify-center pt-1 pb-1.5 font-medium ${getActionColor(activity.activity_type)}`}
+                    >
+                      {activity.activity_type}
+                    </Badge>
+
+                    <div className="flex-1 space-y-1">
+                      {/* Formatted Message */}
+                      <p className="text-sm font-medium leading-relaxed">
+                        {formatActivityMessage(activity)}
+                      </p>
+
+                      {/* Detailed changes for UPDATE actions */}
+                      {detailedChanges.length > 0 && (
+                        <div className="text-xs text-muted-foreground space-y-0.5 mt-1">
+                          {detailedChanges.map((change, idx) => (
+                            <div key={idx} className="pl-2 border-l-2 border-blue-200 dark:border-blue-800">
+                              {change}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Timestamp */}
+                    <p className="text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDistanceToNow(new Date(timestamp), { addSuffix: true })}
                     </p>
                   </div>
-                  {/* Timestamp */}
-                  <p className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(parseISO(activity.dateTime), { addSuffix: true })}
-                  </p>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </ScrollArea>

@@ -1,14 +1,16 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { ActivityLog } from "@/components/agent/activity-log"
+import { RoleGuard } from "@/components/auth/role-guard"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Users, Building2, Activity } from "lucide-react"
-import { ActivityLog } from "@/components/agent/activity-log"
+import { fetchAccountsForAgent } from "@/lib/accounts-service"
+import { activityService } from "@/lib/activity-service"
 import { getUser } from "@/lib/auth"
-import { RoleGuard } from "@/components/auth/role-guard"
-import { apiClient } from "@/lib/api-client"
+import { fetchClientsForAgent } from "@/lib/clients-service"
+import { Activity, AlertCircle, Building2, Users } from "lucide-react"
+import { useEffect, useState } from "react"
 
 interface DashboardStats {
   totalClients: number
@@ -24,27 +26,45 @@ export default function AgentDashboard() {
     pendingVerifications: 0,
     recentActivities: 0,
   })
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Placeholder stats until API is implemented
-    setStats({
-      totalClients: 10,
-      totalAccounts: 5,
-      pendingVerifications: 2,
-      recentActivities: 15,
-    })
-    // fetchStats()
+    fetchStats()
   }, [])
 
   const fetchStats = async () => {
     try {
+      setLoading(true)
       const user = getUser()
-      const response = await apiClient.get<DashboardStats>(`/api/agent/stats?agentId=${user?.id}`)
-      if (response.data) {
-        setStats(response.data)
-      }
+      if (!user) return
+
+      // Fetch clients for this agent
+      const clients = await fetchClientsForAgent()
+
+      // Fetch accounts for this agent
+      const accounts = await fetchAccountsForAgent()
+
+      // Fetch recent activities (last 7 days worth)
+      const activities = await activityService.getActivitiesForUser(user.id, 100)
+
+      // Calculate stats
+      const now = Date.now()
+      const sevenDaysAgo = now - (7 * 24 * 60 * 60 * 1000)
+      const recentActivitiesCount = activities.activities.filter(activity => {
+        const activityTime = activity.timestamp * 1000 // Convert to milliseconds
+        return activityTime >= sevenDaysAgo
+      }).length
+
+      setStats({
+        totalClients: clients.length,
+        totalAccounts: accounts.length,
+        pendingVerifications: clients.filter(c => c.verificationStatus === 'Pending').length,
+        recentActivities: recentActivitiesCount,
+      })
     } catch (error) {
       console.error("Failed to fetch stats:", error)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -71,7 +91,11 @@ export default function AgentDashboard() {
                     <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.totalClients}</div>
+                    {loading ? (
+                      <div className="text-2xl font-bold text-muted-foreground">--</div>
+                    ) : (
+                      <div className="text-2xl font-bold">{stats.totalClients}</div>
+                    )}
                     <p className="text-xs text-muted-foreground">Total clients managed</p>
                   </CardContent>
                 </Card>
@@ -82,7 +106,11 @@ export default function AgentDashboard() {
                     <Building2 className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.totalAccounts}</div>
+                    {loading ? (
+                      <div className="text-2xl font-bold text-muted-foreground">--</div>
+                    ) : (
+                      <div className="text-2xl font-bold">{stats.totalAccounts}</div>
+                    )}
                     <p className="text-xs text-muted-foreground">Active accounts</p>
                   </CardContent>
                 </Card>
@@ -90,10 +118,14 @@ export default function AgentDashboard() {
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Pending Verifications</CardTitle>
-                    <Activity className="h-4 w-4 text-muted-foreground" />
+                    <AlertCircle className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.pendingVerifications}</div>
+                    {loading ? (
+                      <div className="text-2xl font-bold text-muted-foreground">--</div>
+                    ) : (
+                      <div className="text-2xl font-bold">{stats.pendingVerifications}</div>
+                    )}
                     <p className="text-xs text-muted-foreground">Awaiting verification</p>
                   </CardContent>
                 </Card>
@@ -104,7 +136,11 @@ export default function AgentDashboard() {
                     <Activity className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.recentActivities}</div>
+                    {loading ? (
+                      <div className="text-2xl font-bold text-muted-foreground">--</div>
+                    ) : (
+                      <div className="text-2xl font-bold">{stats.recentActivities}</div>
+                    )}
                     <p className="text-xs text-muted-foreground">Last 7 days</p>
                   </CardContent>
                 </Card>

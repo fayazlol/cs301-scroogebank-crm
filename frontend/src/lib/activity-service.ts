@@ -1,0 +1,130 @@
+import { apiClient } from './api-client'
+import config from './config'
+
+export interface AttributeChange {
+    before: string
+    after: string
+}
+
+export interface UserActivity {
+    activity_id: string
+    timestamp: number
+    user_id: string
+    activity_type: 'CREATE' | 'UPDATE' | 'READ' | 'DELETE'
+    event_type: string
+    client_id: string
+    user_name: string
+    date_time: string
+    attributes_changed?: Record<string, AttributeChange>
+}
+
+export interface ActivityResponse {
+    activities: UserActivity[]
+    count: number
+    user_id?: string
+}
+
+class ActivityService {
+    private baseUrl = `${config.backendUrl}/log`
+
+    /**
+     * Get activities for a specific user (agent view)
+     * @param userId - The user ID to filter activities
+     * @param limit - Maximum number of activities to return (default: 50)
+     */
+    async getActivitiesForUser(userId: string, limit: number = 50): Promise<ActivityResponse> {
+        try {
+            const response = await apiClient.get<ActivityResponse>(
+                `${this.baseUrl}/api/activities?user_id=${userId}&limit=${limit}`
+            )
+            if (!response.data) {
+                return { activities: [], count: 0, user_id: userId }
+            }
+            return response.data
+        } catch (error) {
+            console.error('Failed to fetch user activities:', error)
+            throw error
+        }
+    }
+
+    /**
+     * Get all activities (admin view)
+     * @param limit - Maximum number of activities to return (default: 50)
+     */
+    async getAllActivities(limit: number = 50): Promise<ActivityResponse> {
+        try {
+            const response = await apiClient.get<ActivityResponse>(
+                `${this.baseUrl}/api/activities?limit=${limit}`
+            )
+            if (!response.data) {
+                return { activities: [], count: 0 }
+            }
+            return response.data
+        } catch (error) {
+            console.error('Failed to fetch all activities:', error)
+            throw error
+        }
+    }
+
+    /**
+     * Format activity message for display
+     */
+    formatActivityMessage(activity: UserActivity): string {
+        const { activity_type, user_name, client_id, attributes_changed } = activity
+
+        switch (activity_type) {
+            case 'CREATE':
+                return `${user_name} created profile for client ${client_id}`
+            case 'UPDATE':
+                if (attributes_changed) {
+                    const changedFields = Object.keys(attributes_changed).join(', ')
+                    return `${user_name} updated ${changedFields} for client ${client_id}`
+                }
+                return `${user_name} updated profile for client ${client_id}`
+            case 'DELETE':
+                return `${user_name} deleted profile for client ${client_id}`
+            case 'READ':
+                return `${user_name} viewed profile for client ${client_id}`
+            default:
+                return `${user_name} performed action on client ${client_id}`
+        }
+    }
+
+    /**
+     * Format activity message for admin (system-level view)
+     */
+    formatAdminActivityMessage(activity: UserActivity): string {
+        const { activity_type, user_name, attributes_changed } = activity
+
+        switch (activity_type) {
+            case 'CREATE':
+                return `${user_name} created a new client profile`
+            case 'UPDATE':
+                if (attributes_changed) {
+                    const changedFields = Object.keys(attributes_changed).join(', ')
+                    return `${user_name} updated client information (${changedFields})`
+                }
+                return `${user_name} updated client information`
+            case 'DELETE':
+                return `${user_name} deleted a client profile`
+            case 'READ':
+                return `${user_name} accessed client information`
+            default:
+                return `${user_name} performed a system action`
+        }
+    }
+
+    /**
+     * Get detailed changes from attributes_changed
+     */
+    getDetailedChanges(attributes_changed?: Record<string, AttributeChange>): string[] {
+        if (!attributes_changed) return []
+
+        return Object.entries(attributes_changed).map(([field, change]) => {
+            const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+            return `${fieldName}: "${change.before}" → "${change.after}"`
+        })
+    }
+}
+
+export const activityService = new ActivityService()
