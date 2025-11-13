@@ -397,3 +397,4 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     logger.warning(
         f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
     return _alb_response({"message": "unknown invocation source"}, 400)
+
