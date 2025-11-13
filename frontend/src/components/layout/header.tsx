@@ -25,7 +25,7 @@ export function Header() {
           <span className="text-sm text-muted-foreground">CRM System</span>
         </div>
 
-        <DropdownMenu>
+        <DropdownMenu modal={true}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="gap-2 cursor-pointer">
               <User className="h-4 w-4" />
