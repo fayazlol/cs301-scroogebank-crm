@@ -1,5 +1,4 @@
 import { apiClient } from './api-client'
-import config from './config'
 
 export interface AttributeChange {
     before: string
@@ -25,8 +24,6 @@ export interface ActivityResponse {
 }
 
 class ActivityService {
-    private baseUrl = config.backendUrl
-
     /**
      * Get activities for a specific user (agent view)
      * @param userId - The user ID to filter activities
@@ -35,7 +32,7 @@ class ActivityService {
     async getActivitiesForUser(userId: string, limit: number = 50): Promise<ActivityResponse> {
         try {
             const response = await apiClient.get<ActivityResponse>(
-                `${this.baseUrl}/api/logs?user_id=${userId}&limit=${limit}`
+                `/api/logs?user_id=${userId}&limit=${limit}`
             )
             if (!response.data) {
                 return { activities: [], count: 0, user_id: userId }
@@ -54,7 +51,7 @@ class ActivityService {
     async getAllActivities(limit: number = 50): Promise<ActivityResponse> {
         try {
             const response = await apiClient.get<ActivityResponse>(
-                `${this.baseUrl}/api/logs?limit=${limit}`
+                `/api/logs?limit=${limit}`
             )
             if (!response.data) {
                 return { activities: [], count: 0 }
