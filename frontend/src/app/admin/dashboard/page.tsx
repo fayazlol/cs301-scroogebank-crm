@@ -5,7 +5,8 @@ import { RoleGuard } from "@/components/auth/role-guard"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { activityService } from "@/lib/activity-service"
+import { ActivityResponse, activityService } from "@/lib/activity-service"
+import { fetchAllAgents } from "@/lib/users-service"
 import { Activity, UserCheck, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -33,20 +34,23 @@ export default function AdminDashboard() {
     try {
       setLoading(true)
 
-      // Fetch all activities (admin view)
-      const allActivities = await activityService.getAllActivities(200)
+      // Fetch all agents from user service (same as /admin/users page)
+      const agents = await fetchAllAgents()
+
+      // Try to fetch all activities (admin view) - might fail if API not deployed yet
+      let allActivities: ActivityResponse = { activities: [], count: 0 }
+      try {
+        allActivities = await activityService.getAllActivities(200)
+      } catch (activityError) {
+        console.warn("Failed to fetch activities, using fallback values:", activityError)
+      }
 
       // Calculate stats from activities
       const now = Date.now()
       const oneDayAgo = now - (24 * 60 * 60 * 1000)
       const sevenDaysAgo = now - (7 * 24 * 60 * 60 * 1000)
 
-      // Get unique agent user_ids from activities
-      const uniqueAgents = new Set(
-        allActivities.activities.map(activity => activity.user_id)
-      )
-
-      // Get agents active in last 7 days
+      // Get agents active in last 7 days from activities
       const activeAgentIds = new Set(
         allActivities.activities
           .filter(activity => {
@@ -63,7 +67,7 @@ export default function AdminDashboard() {
       }).length
 
       setStats({
-        totalAgents: uniqueAgents.size,
+        totalAgents: agents.length, // Use actual agents count from user service
         activeAgents: activeAgentIds.size,
         recentActivities: recentActivitiesCount,
         totalActions: allActivities.count,

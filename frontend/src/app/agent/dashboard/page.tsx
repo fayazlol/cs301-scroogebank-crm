@@ -6,7 +6,7 @@ import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { fetchAccountsForAgent } from "@/lib/accounts-service"
-import { activityService } from "@/lib/activity-service"
+import { ActivityResponse, activityService } from "@/lib/activity-service"
 import { getUser } from "@/lib/auth"
 import { fetchClientsForAgent } from "@/lib/clients-service"
 import { Activity, AlertCircle, Building2, Users } from "lucide-react"
@@ -44,8 +44,13 @@ export default function AgentDashboard() {
       // Fetch accounts for this agent
       const accounts = await fetchAccountsForAgent()
 
-      // Fetch recent activities (last 7 days worth)
-      const activities = await activityService.getActivitiesForUser(user.id, 100)
+      // Try to fetch recent activities - might fail if API not deployed yet
+      let activities: ActivityResponse = { activities: [], count: 0 }
+      try {
+        activities = await activityService.getActivitiesForUser(user.id, 100)
+      } catch (activityError) {
+        console.warn("Failed to fetch activities, using fallback values:", activityError)
+      }
 
       // Calculate stats
       const now = Date.now()
