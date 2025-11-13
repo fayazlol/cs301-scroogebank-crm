@@ -72,6 +72,13 @@ def login():
         session.clear()
         
         # Debug: Log the original request
+        print("=" * 80)
+        print("LOGIN ROUTE - DEBUG START")
+        print(f"LOGIN ROUTE - Original request URL: {request.url}")
+        print(f"LOGIN ROUTE - Request path: {request.path}")
+        print(f"LOGIN ROUTE - Request full_path: {request.full_path}")
+        print(f"LOGIN ROUTE - Request referrer: {request.referrer}")
+        print(f"LOGIN ROUTE - Request headers: {dict(request.headers)}")
         logger.info(f"LOGIN ROUTE - Original request URL: {request.url}")
         logger.info(f"LOGIN ROUTE - Request path: {request.path}")
         logger.info(f"LOGIN ROUTE - Request full_path: {request.full_path}")
@@ -99,6 +106,12 @@ def login():
 def authorize():
     try:
         # Debug: Log the original request
+        print("=" * 80)
+        print("AUTHORIZE ROUTE - DEBUG START")
+        print(f"AUTHORIZE ROUTE - Original request URL: {request.url}")
+        print(f"AUTHORIZE ROUTE - Request path: {request.path}")
+        print(f"AUTHORIZE ROUTE - Request referrer: {request.referrer}")
+        print(f"AUTHORIZE ROUTE - Request headers: {dict(request.headers)}")
         logger.info(f"AUTHORIZE ROUTE - Original request URL: {request.url}")
         logger.info(f"AUTHORIZE ROUTE - Request path: {request.path}")
         logger.info(f"AUTHORIZE ROUTE - Request referrer: {request.referrer}")
