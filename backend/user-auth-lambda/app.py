@@ -31,7 +31,7 @@ app.config['SESSION_COOKIE_SECURE'] = COOKIE_SECURE
 app.config['SESSION_COOKIE_DOMAIN'] = COOKIE_DOMAIN
 app.config['SESSION_COOKIE_SAMESITE'] = COOKIE_SAMESITE
 app.config['SESSION_COOKIE_HTTPONLY'] = True
-
+# set cookie
 def set_cookie(response, name: str, value: str, max_age: Optional[int], http_only: bool = True):
     cookie_kwargs = {
         'secure': COOKIE_SECURE,
