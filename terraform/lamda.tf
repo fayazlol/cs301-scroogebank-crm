@@ -268,7 +268,7 @@ module "assistant_lambda" {
   # Environment variables for AI assistant
   environment_variables = {
     GOOGLE_API_KEY_SECRET_NAME = data.aws_secretsmanager_secret.gemini_api_key.name
-    GEMINI_MODEL               = "gemini-2.0-flash-exp"
+    GEMINI_MODEL               = "gemini-2.5-flash"
     GEMINI_TEMPERATURE         = "0.7"
     CORS_ALLOW_ORIGIN          = "https://${var.domain_name}"
     LOG_LEVEL                  = "INFO"

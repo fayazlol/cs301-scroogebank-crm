@@ -191,7 +191,15 @@ def delete_account(account_id):
         session = get_db_session()
         account_service = AccountService(session)
         
-        success = account_service.delete_account(account_id)
+        # Get user info from g.current_user for logging
+        user_id = getattr(g.current_user, 'user_id', None) if hasattr(g, 'current_user') else None
+        user_name = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
+        
+        success = account_service.delete_account(
+            account_id=account_id,
+            user_id=user_id,
+            user_name=user_name
+        )
         
         if not success:
             return jsonify({'error': 'Account not found'}), 404

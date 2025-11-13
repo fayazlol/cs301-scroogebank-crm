@@ -15,12 +15,12 @@ logger = logging.getLogger(__name__)
 
 def get_google_api_key() -> str:
     """Fetch Google API key from Secrets Manager or environment variable."""
-    # First try to get from environment variable directly
+    
     api_key = os.getenv("GOOGLE_API_KEY")
     if api_key:
         return api_key
     
-    # If not set, fetch from Secrets Manager
+    # fetch from secret manager
     secret_name = os.getenv("GOOGLE_API_KEY_SECRET_NAME", "gemini-api-key")
     
     try:
@@ -28,15 +28,15 @@ def get_google_api_key() -> str:
         secrets_client = boto3.client('secretsmanager')
         response = secrets_client.get_secret_value(SecretId=secret_name)
         secret_data = json.loads(response['SecretString'])
-        api_key = secret_data.get('GOOGLE_API_KEY')
+        api_key = secret_data.get('gemini-api-key')
         if api_key:
             logger.info("Successfully retrieved API key from Secrets Manager")
             return api_key
         else:
-            logger.error("GOOGLE_API_KEY not found in secret")
-            raise ValueError("GOOGLE_API_KEY not found in Secrets Manager secret")
+            logger.error("gemini-api-key not found in secret")
+            raise ValueError("gemini-api-key not found in Secrets Manager secret")
     except Exception as e:
-        logger.error(f"Failed to retrieve Google API key from Secrets Manager: {str(e)}")
+        logger.error(f"Failed to retrieve gemini-api-key from Secrets Manager: {str(e)}")
         raise RuntimeError(f"Could not retrieve API key: {str(e)}")
 
 
@@ -145,7 +145,7 @@ Key Terminology
     def __init__(self):
         """Initialize the assistant service with Gemini client."""
         self.client = None
-        self.model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-exp")
+        self.model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
         self.temperature = float(os.getenv("GEMINI_TEMPERATURE", "0.7"))
         self._initialize_client()
     
