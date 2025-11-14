@@ -37,30 +37,22 @@ def _initialize_database_schema():
         logger.warning(f"SQL initialization script not found at {sql_file_path}")
     except Exception as e:
         logger.error(f"Failed to initialize database schema: {str(e)}")
-        # Don't raise the exception - let the app continue even if schema init fails
-        # This allows the manual endpoint to be used as a fallback
+ 
 
 
 def create_app():
     """Application factory pattern"""
     app = Flask(__name__)
     
-    # Load settings
     settings = get_settings()
     app.config['DEBUG'] = settings.DEBUG
     
-    # Set Flask secret key for session management
-    # Must be the same as user-auth-lambda for session compatibility
     import os
     secret_key = os.getenv('FLASK_SECRET_KEY')
     if not secret_key:
         raise ValueError("FLASK_SECRET_KEY environment variable must be set for session management")
     app.config['SECRET_KEY'] = secret_key
-    
-    # Enable CORS
-    # For local development, allow requests from the frontend dev server and
-    # support credentials so cookies can be used for authentication.
-    # In production, replace the origin with your deployed frontend domain.
+
     CORS(app, resources={
         r"/*": {
             "origins": "https://crm.itsag1t3.com",
@@ -68,14 +60,10 @@ def create_app():
             "allow_headers": ["Content-Type", "Authorization", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Identity"]
         }
     }, supports_credentials=True)
-    
-    # Initialize database
     db_connection.initialize()
-    
-    # Automatically initialize database schema on startup
     _initialize_database_schema()
     
-    # Temporary endpoint to manually reinitialize database schema if needed
+    # manual endpoint to reinitialize database schema 
     @app.route('/api/accounts/_internal/init-db', methods=['POST'])
     def init_database():
         """Manual endpoint to reinitialize database tables"""

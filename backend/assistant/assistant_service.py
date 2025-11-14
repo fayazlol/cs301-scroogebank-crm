@@ -183,7 +183,7 @@ Key Terminology
         
         try:
             # Add role context to system instruction
-            role_context = f"\n\nCurrent user role: {user_role.upper()}"
+            role_context = f"\n\nCurrent user role: {user_role.upper()}, only allow queries for YOUR role and email functionality"
             system_instruction = self.SYSTEM_INSTRUCTION + role_context
             
             logger.info(f"Processing query for {user_role}: {query[:100]}...")

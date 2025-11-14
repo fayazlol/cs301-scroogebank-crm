@@ -65,48 +65,6 @@ def create_account():
     finally:
         session.close()
 
-@accounts_bp.route('/<account_id>', methods=['GET'])
-@require_agent_or_admin
-def get_account_by_id(account_id):
-    """Get account by ID (Agent or Admin) NOT IN USE"""
-    try:
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        account = account_service.get_account_by_id(account_id)
-        
-        if not account:
-            return jsonify({'error': 'Account not found'}), 404
-        
-        return jsonify(account_to_response(account)), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch account by id")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
-@accounts_bp.route('/client/<client_id>', methods=['GET'])
-@require_agent_or_admin
-def get_account_by_client_id(client_id):
-    """Get account by client ID (Agent or Admin) NOT IN USE"""
-    try:
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        account = account_service.get_account_by_client_id(client_id)
-        
-        if not account:
-            return jsonify({'error': 'Account not found for this client'}), 404
-        
-        return jsonify(account_to_response(account)), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch account by client id")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
 @accounts_bp.route('/agent/my-accounts', methods=['GET'])
 @require_agent_or_admin
 def get_my_accounts():
@@ -126,33 +84,6 @@ def get_my_accounts():
         
     except Exception as e:
         current_app.logger.exception("Failed to fetch agent accounts")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
-@accounts_bp.route('/', methods=['GET'])
-@require_admin
-def get_all_accounts():
-    """Get all accounts with pagination NOT IN USE"""
-    try:
-        skip = request.args.get('skip', 0, type=int)
-        limit = request.args.get('limit', 100, type=int)
-        
-        # Validate pagination params
-        if skip < 0:
-            return jsonify({'error': 'skip must be >= 0'}), 400
-        if limit < 1 or limit > 500:
-            return jsonify({'error': 'limit must be between 1 and 500'}), 400
-        
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        accounts = account_service.get_all_accounts(skip=skip, limit=limit)
-        
-        return jsonify([account_to_response(acc) for acc in accounts]), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch all accounts")
         return jsonify({'error': str(e)}), 500
     finally:
         session.close()

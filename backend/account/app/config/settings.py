@@ -13,9 +13,9 @@ class Settings:
     
     # Database Configuration - Values from ECS environment
     DB_HOST: str = os.getenv('DB_HOST')  # From ECS env
-    DB_PORT: int = int(os.getenv('DB_PORT', 5432))  # From ECS env
-    DB_NAME: str = os.getenv('DB_NAME', 'userservicedb')  # From ECS env
-    DB_USER: str = os.getenv('DB_USER', 'postgres')  # From ECS env
+    DB_PORT: int = int(os.getenv('DB_PORT'))  # From ECS env
+    DB_NAME: str = os.getenv('DB_NAME')  # From ECS env
+    DB_USER: str = os.getenv('DB_USER')  # From ECS env
     DB_PASSWORD: Optional[str] = os.getenv('DB_PASSWORD')  # ECS fetches from Secrets Manager via valueFrom
     DB_ENGINE: str = os.getenv('DB_ENGINE', 'postgresql')
     
@@ -25,8 +25,8 @@ class Settings:
     DB_SECRET_ARN: Optional[str] = os.getenv('DB_SECRET_ARN')  # Not used - ECS handles secret fetch
     
     # Redis Configuration - From ECS environment
-    REDIS_HOST: str = os.getenv('REDIS_HOST', 'scrooge-crm-user-redis-dev.zbyxus.0001.apse1.cache.amazonaws.com')
-    REDIS_PORT: int = int(os.getenv('REDIS_PORT', 6379))
+    REDIS_HOST: str = os.getenv('REDIS_HOST')
+    REDIS_PORT: int = int(os.getenv('REDIS_PORT'))
     
     # CORS Configuration
     CORS_ORIGINS: str = os.getenv('CORS_ORIGINS', 'https://crm.itsag1t3.com')
@@ -41,11 +41,8 @@ class Settings:
         Construct database URL. Password will be fetched dynamically for IAM auth.
         For Secrets Manager, password is fetched at connection time.
         """
-        # Choose driver based on engine
-        if self.DB_ENGINE == 'postgresql':
-            driver = 'postgresql+psycopg2'
-        else:
-            driver = 'mysql+pymysql'
+
+        driver = 'postgresql+psycopg2'
         
         if self.DB_PASSWORD:
             return f"{driver}://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

@@ -37,7 +37,7 @@ module "transaction_lambda" {
     SQS_LOG_QUEUE_URL      = module.logging_queue.queue_url
     SQS_LOG_DLQ_URL        = module.logging_queue.dlq_url
     DEFAULT_LIST_LIMIT     = "100"
-    CORS_ALLOW_ORIGIN      = "*"
+    CORS_ALLOW_ORIGIN      = "https://${var.domain_name}"
   }
 
   # EventBridge schedule configuration

@@ -9,6 +9,7 @@ on:
             - YSL-41
             - YSL-33
             - YSL-36
+            - YSL-35
         paths:
             - "backend/log/**"
             - "backend/transaction/**"

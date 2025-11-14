@@ -158,7 +158,7 @@ module "alb" {
         on_unauthenticated_request = "authenticate"
         scope                      = "openid profile"
         session_cookie_name        = "AWSELBAuthSessionCookie"
-        session_timeout            = 604800
+        session_timeout            = 3600
       }
     }
 
