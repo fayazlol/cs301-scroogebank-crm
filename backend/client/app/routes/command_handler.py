@@ -492,11 +492,11 @@ class UpdateClientCommand(RouteCommand):
             for field_name in self.updated_fields:
                 if field_name in changed_fields_dict:
                 # Get before value from existing client
-                before_value = getattr(self.existing_client, field_name, None)
+                    before_value = getattr(self.existing_client, field_name, None)
                     after_value = changed_fields_dict[field_name]
-                updated_fields_with_before_after[field_name] = {
-                    "before": before_value,
-                        "after": after_value
+                    updated_fields_with_before_after[field_name] = {
+                        "before": before_value,
+                            "after": after_value
                 }
             
             logger = get_client_logger()
