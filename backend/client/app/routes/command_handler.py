@@ -396,27 +396,13 @@ class UpdateClientCommand(RouteCommand):
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_CLIENT action after successful commit"""
-        if self.updated_client and self.update_data and self.existing_client:
-            # Get the actual changed field values (already filtered to only changed fields)
-            changed_fields_dict = self.update_data.dict(exclude_unset=True)
-            
-            # Build before/after mapping for each changed field
-            # Only log fields that actually changed (self.updated_fields contains the changed field names)
-            updated_fields_with_before_after = {}
-            for field_name in self.updated_fields:
-                if field_name in changed_fields_dict:
-                    # Get before value from existing client
-                    before_value = getattr(self.existing_client, field_name, None)
-                    after_value = changed_fields_dict[field_name]
-                    updated_fields_with_before_after[field_name] = {
-                        "before": before_value,
-                        "after": after_value
-                    }
-            
+        if self.updated_client and self.update_data and self.existing_client and self.updated_fields:
             log_handler = get_client_log_handler()
             log_handler.log_update_client(
                 client_id=self.client_id,
-                updated_fields=updated_fields_with_before_after,
+                existing_client=self.existing_client,
+                update_data=self.update_data,
+                updated_field_names=self.updated_fields,
                 agent_id=self.updated_client.agent_id
             )
     

@@ -12,7 +12,7 @@ This handler separates logging logic from route handlers, making it:
 - Easy to maintain and extend
 """
 import logging
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from flask import g, session
 from .logger import ClientLogger, get_client_logger
 
@@ -143,19 +143,55 @@ class ClientLogHandler:
     def log_update_client(
         self,
         client_id: str,
-        updated_fields: Dict[str, Dict[str, Any]],
+        existing_client: Any,
+        update_data: Any,
+        updated_field_names: List[str],
         agent_id: Optional[str] = None
     ) -> None:
         """
         Log UPDATE_CLIENT action with field change tracking.
         
+        Builds before/after mapping for changed fields internally.
+        This follows Single Responsibility Principle by keeping
+        logging formatting logic in the handler, not the command.
+        
         Args:
             client_id: Client identifier
-            updated_fields: Dictionary of changed fields with before/after values
+            existing_client: Existing client object (to get before values)
+            update_data: Update data object (ClientUpdate) or dict with after values
+            updated_field_names: List of field names that were changed
             agent_id: Agent identifier (optional, will extract from context if not provided)
         """
-        details = {"updated_fields": updated_fields} if updated_fields else {}
-        self.log_action("UPDATE_CLIENT", client_id, agent_id, details)
+        try:
+            # Get the actual changed field values
+            if hasattr(update_data, 'dict'):
+                # Pydantic model
+                changed_fields_dict = update_data.dict(exclude_unset=True)
+            elif isinstance(update_data, dict):
+                # Already a dict
+                changed_fields_dict = update_data
+            else:
+                logger.warning(f"Cannot build updated_fields for client '{client_id}': update_data is not a dict or Pydantic model")
+                changed_fields_dict = {}
+            
+            # Build before/after mapping for each changed field
+            updated_fields_with_before_after = {}
+            for field_name in updated_field_names:
+                if field_name in changed_fields_dict:
+                    # Get before value from existing client
+                    before_value = getattr(existing_client, field_name, None)
+                    after_value = changed_fields_dict[field_name]
+                    updated_fields_with_before_after[field_name] = {
+                        "before": before_value,
+                        "after": after_value
+                    }
+            
+            details = {"updated_fields": updated_fields_with_before_after} if updated_fields_with_before_after else {}
+            self.log_action("UPDATE_CLIENT", client_id, agent_id, details)
+        except Exception as e:
+            logger.error(f"Failed to build updated_fields for client '{client_id}': {str(e)}", exc_info=True)
+            # Log without details if building fails
+            self.log_action("UPDATE_CLIENT", client_id, agent_id, {})
     
     def log_update_verification_status(
         self,
