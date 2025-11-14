@@ -10,7 +10,7 @@ from pathlib import Path
 # Add app to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-def test_iam_token_generation():
+def test_iam_token_generation(): 
     """Test IAM token generation"""
     print("\n=== Testing IAM Token Generation ===")
     from app.database.aurora_auth import get_aurora_auth_manager
