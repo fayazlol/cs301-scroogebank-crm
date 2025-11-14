@@ -8,12 +8,18 @@ Design Patterns:
 """
 from app.services.client_service import ClientService
 from app.services.logger import ClientLogger, get_client_logger
+from app.services.log_handler import ClientLogHandler, get_client_log_handler
 from app.services.email_notifier import EmailNotifier
+from app.services.email_handler import ClientEmailHandler, get_client_email_handler
 
 __all__ = [
     'ClientService',
     'ClientLogger',
     'get_client_logger',
-    'EmailNotifier'
+    'ClientLogHandler',
+    'get_client_log_handler',
+    'EmailNotifier',
+    'ClientEmailHandler',
+    'get_client_email_handler'
 ]
 

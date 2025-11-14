@@ -11,14 +11,14 @@ from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
 import logging
 import traceback
-from flask import request, jsonify, g, session
+from flask import request, jsonify, g
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, OperationalError, DatabaseError
 from pydantic import ValidationError
 from app.database.connection import get_db_session
 from app.services import ClientService
-from app.services.logger import get_client_logger
-from app.services.email_notifier import EmailNotifier
+from app.services.log_handler import get_client_log_handler
+from app.services.email_handler import get_client_email_handler
 from app.models.client import ClientCreate, ClientUpdate
 from app.models.enums import VerificationStatus
 from app.utils.date_parser import DateParser
@@ -62,59 +62,6 @@ class RouteCommand(ABC):
             return getattr(g.current_user, 'sub', None)
         return None
     
-    def _get_agent_name_from_session(self, fallback_agent_id: Optional[str] = None) -> Optional[str]:
-        """
-        Extract agent name from Flask session.
-        
-        For compliance logging, returns None if name is not available rather than
-        creating fake/placeholder data that would corrupt the audit trail.
-        
-        Args:
-            fallback_agent_id: Unused parameter (kept for backward compatibility)
-            
-        Returns:
-            Optional[str]: Agent's full name from session, or None if not available
-        """
-        user_data = session.get('user', {})
-        agent_given_name = user_data.get('given_name', '')
-        agent_family_name = user_data.get('family_name', '')
-        agent_name = f"{agent_given_name} {agent_family_name}".strip()
-        
-        # Return None if name is not available (logger handles None/empty with user_name or "")
-        # This ensures audit trail integrity - no fake data in compliance logs
-        return agent_name if agent_name else None
-    
-    def _format_updated_fields(self, field_names: list) -> list:
-        """
-        Format field names from snake_case to readable format.
-        
-        Args:
-            field_names: List of field names in snake_case
-            
-        Returns:
-            List of formatted field names (e.g., "first_name" -> "First Name")
-        """
-        field_mapping = {
-            'first_name': 'First Name',
-            'last_name': 'Last Name',
-            'date_of_birth': 'Date of Birth',
-            'gender': 'Gender',
-            'email': 'Email',
-            'phone': 'Phone',
-            'address': 'Address',
-            'city': 'City',
-            'state': 'State',
-            'country': 'Country',
-            'postal_code': 'Postal Code',
-            'verification_status': 'Verification Status',
-            'is_active': 'Account Status'
-        }
-        
-        formatted = []
-        for field in field_names:
-            formatted.append(field_mapping.get(field, field.replace('_', ' ').title()))
-        
-        return formatted
     
     def execute(self) -> tuple[Any, int]:
         """
@@ -293,44 +240,20 @@ class CreateClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log CREATE_CLIENT action after successful commit"""
         if self.created_client:
-            agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="CREATE_CLIENT",
-                client_id=self.created_client.client_id,
-                user_id=self.created_client.agent_id,
-                user_name=agent_name,
-                details={}
-            )
+            log_handler = get_client_log_handler()
+            log_handler.log_create_client(self.created_client)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send welcome email after successful commit"""
-        logger = logging.getLogger(__name__)
-        logger.info("=== CREATE_CLIENT_EMAIL: Starting email send after commit ===")
-        logger.info(f"=== CREATE_CLIENT_EMAIL: self.created_client = {self.created_client} ===")
-        
         if self.created_client:
-            logger.info(f"=== CREATE_CLIENT_EMAIL: Client exists - ID: {self.created_client.client_id}, Email: {self.created_client.email} ===")
-            try:
-                logger.info("=== CREATE_CLIENT_EMAIL: Importing EmailNotifier ===")
-                email_notifier = EmailNotifier()
-                logger.info(f"=== CREATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
-                client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
-                agent_name = self._get_agent_name_from_session(self.created_client.agent_id)
-                logger.info(f"=== CREATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
-                logger.info(f"=== CREATE_CLIENT_EMAIL: Attempting to send welcome email to {self.created_client.email}, Name: {client_full_name} ===")
-                success = email_notifier.send_welcome_email(
-                    client_id=self.created_client.client_id,
-                    client_email=self.created_client.email,
-                    client_name=client_full_name,
-                    agent_name=agent_name
-                )
-                logger.info(f"=== CREATE_CLIENT_EMAIL: Welcome email send result: {success} ===")
-            except Exception as e:
-                logger.error(f"=== CREATE_CLIENT_EMAIL: Exception during email send: {str(e)} ===", exc_info=True)
-                raise
-        else:
-            logger.warning("=== CREATE_CLIENT_EMAIL: No client created (self.created_client is None), skipping email ===")
+            email_handler = get_client_email_handler()
+            client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
+            email_handler.send_welcome_email(
+                client_id=self.created_client.client_id,
+                client_email=self.created_client.email,
+                client_name=client_full_name,
+                agent_id=self.created_client.agent_id
+            )
 
 
 class GetClientCommand(RouteCommand):
@@ -355,17 +278,10 @@ class GetClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log VIEW_CLIENT action after successful commit"""
         if self.viewed_client:
+            log_handler = get_client_log_handler()
             # Get user info from session (the user viewing the client, not the client's agent)
             user_id = self._get_user_id_from_session()
-            agent_name = self._get_agent_name_from_session(user_id)
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="VIEW_CLIENT",
-                client_id=self.client_id,
-                user_id=user_id,
-                user_name=agent_name,
-                details={}
-            )
+            log_handler.log_view_client(self.client_id, user_id)
 
 
 class GetAgentClientsCommand(RouteCommand):
@@ -481,8 +397,6 @@ class UpdateClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_CLIENT action after successful commit"""
         if self.updated_client and self.update_data and self.existing_client:
-            agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
-            
             # Get the actual changed field values (already filtered to only changed fields)
             changed_fields_dict = self.update_data.dict(exclude_unset=True)
             
@@ -491,62 +405,33 @@ class UpdateClientCommand(RouteCommand):
             updated_fields_with_before_after = {}
             for field_name in self.updated_fields:
                 if field_name in changed_fields_dict:
-                # Get before value from existing client
-                before_value = getattr(self.existing_client, field_name, None)
+                    # Get before value from existing client
+                    before_value = getattr(self.existing_client, field_name, None)
                     after_value = changed_fields_dict[field_name]
-                updated_fields_with_before_after[field_name] = {
-                    "before": before_value,
+                    updated_fields_with_before_after[field_name] = {
+                        "before": before_value,
                         "after": after_value
-                }
+                    }
             
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="UPDATE_CLIENT",
+            log_handler = get_client_log_handler()
+            log_handler.log_update_client(
                 client_id=self.client_id,
-                user_id=self.updated_client.agent_id,
-                user_name=agent_name,
-                details={
-                    "updated_fields": updated_fields_with_before_after
-                }
+                updated_fields=updated_fields_with_before_after,
+                agent_id=self.updated_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send update email after successful commit"""
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.info("=== UPDATE_CLIENT_EMAIL: Starting email send after commit ===")
-        logger.info(f"=== UPDATE_CLIENT_EMAIL: self.updated_client = {self.updated_client} ===")
-        
         if self.updated_client:
-            logger.info(f"=== UPDATE_CLIENT_EMAIL: Client exists - ID: {self.updated_client.client_id}, Email: {self.updated_client.email} ===")
-            try:
-                logger.info("=== UPDATE_CLIENT_EMAIL: Importing EmailNotifier ===")
-                email_notifier = EmailNotifier()
-                logger.info(f"=== UPDATE_CLIENT_EMAIL: EmailNotifier created, email_queue_url = {email_notifier.email_queue_url} ===")
-                client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
-                
-                # Extract agent name from session
-                agent_name = self._get_agent_name_from_session(self.updated_client.agent_id)
-                logger.info(f"=== UPDATE_CLIENT_EMAIL: Agent name extracted: {agent_name} ===")
-                
-                # Format updated fields for display
-                updated_attributes = self._format_updated_fields(self.updated_fields) if self.updated_fields else []
-                logger.info(f"=== UPDATE_CLIENT_EMAIL: Updated fields: {self.updated_fields}, Formatted: {updated_attributes} ===")
-                
-                logger.info(f"=== UPDATE_CLIENT_EMAIL: Attempting to send update email to {self.updated_client.email}, Name: {client_full_name} ===")
-                success = email_notifier.send_update_email(
-                    client_id=self.updated_client.client_id,
-                    client_email=self.updated_client.email,
-                    client_name=client_full_name,
-                    agent_name=agent_name,
-                    updated_attributes=updated_attributes
-                )
-                logger.info(f"=== UPDATE_CLIENT_EMAIL: Update email send result: {success} ===")
-            except Exception as e:
-                logger.error(f"=== UPDATE_CLIENT_EMAIL: Exception during email send: {str(e)} ===", exc_info=True)
-                raise
-        else:
-            logger.warning("=== UPDATE_CLIENT_EMAIL: No client updated (self.updated_client is None), skipping email ===")
+            email_handler = get_client_email_handler()
+            client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
+            email_handler.send_update_email(
+                client_id=self.updated_client.client_id,
+                client_email=self.updated_client.email,
+                client_name=client_full_name,
+                updated_fields=self.updated_fields,
+                agent_id=self.updated_client.agent_id
+            )
 
 
 class VerificationCommandFactory:
@@ -616,38 +501,27 @@ class VerifyClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
         if self.verified_client and self.existing_client:
-            agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
-            
             # Get before value from existing client
             before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
             
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="UPDATE_VERIFICATION_STATUS",
+            log_handler = get_client_log_handler()
+            log_handler.log_update_verification_status(
                 client_id=self.client_id,
-                user_id=self.verified_client.agent_id,
-                user_name=agent_name,
-                details={
-                    "verification_status": {
-                        "before": before_status,
-                        "after": "Verified"
-                    }
-                }
+                before_status=before_status,
+                after_status="Verified",
+                agent_id=self.verified_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification success email after successful commit"""
         if self.verified_client:
-            from app.services.email_notifier import EmailNotifier
-            email_notifier = EmailNotifier()
+            email_handler = get_client_email_handler()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
-            agent_name = self._get_agent_name_from_session(self.verified_client.agent_id)
-            
-            email_notifier.send_verification_email(
+            email_handler.send_verification_email(
                 client_id=self.verified_client.client_id,
                 client_email=self.verified_client.email,
                 client_name=client_full_name,
-                agent_name=agent_name
+                agent_id=self.verified_client.agent_id
             )
 
 
@@ -681,38 +555,27 @@ class RejectClientVerificationCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_VERIFICATION_STATUS action after successful commit"""
         if self.rejected_client and self.existing_client:
-            agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
-            
             # Get before value from existing client
             before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
             
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="UPDATE_VERIFICATION_STATUS",
+            log_handler = get_client_log_handler()
+            log_handler.log_update_verification_status(
                 client_id=self.client_id,
-                user_id=self.rejected_client.agent_id,
-                user_name=agent_name,
-                details={
-                    "verification_status": {
-                        "before": before_status,
-                        "after": "Rejected"
-                    }
-                }
+                before_status=before_status,
+                after_status="Rejected",
+                agent_id=self.rejected_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification rejection email after successful commit"""
         if self.rejected_client:
-            from app.services.email_notifier import EmailNotifier
-            email_notifier = EmailNotifier()
+            email_handler = get_client_email_handler()
             client_full_name = f"{self.rejected_client.first_name} {self.rejected_client.last_name}"
-            agent_name = self._get_agent_name_from_session(self.rejected_client.agent_id)
-            
-            email_notifier.send_verification_rejected_email(
+            email_handler.send_verification_rejected_email(
                 client_id=self.rejected_client.client_id,
                 client_email=self.rejected_client.email,
                 client_name=client_full_name,
-                agent_name=agent_name
+                agent_id=self.rejected_client.agent_id
             )
 
 
@@ -735,25 +598,18 @@ class DeleteClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log DELETE_CLIENT action after successful commit"""
         if self.deleted_client_info:
-            agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
-            logger = get_client_logger()
-            logger.log_client_action(
-                action="DELETE_CLIENT",
-                client_id=self.client_id,
-                user_id=self.deleted_client_info.get("agent_id"),
-                user_name=agent_name,
-                details={}
-            )
+            log_handler = get_client_log_handler()
+            agent_id = self.deleted_client_info.get("agent_id")
+            log_handler.log_delete_client(self.client_id, agent_id)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send deletion email after successful commit"""
         if self.deleted_client_info:
-            from app.services.email_notifier import EmailNotifier
-            email_notifier = EmailNotifier()
-            agent_name = self._get_agent_name_from_session(self.deleted_client_info.get("agent_id"))
-            email_notifier.send_deletion_email(
+            email_handler = get_client_email_handler()
+            agent_id = self.deleted_client_info.get("agent_id")
+            email_handler.send_deletion_email(
                 client_id=self.deleted_client_info["client_id"],
                 client_email=self.deleted_client_info["client_email"],
                 client_name=self.deleted_client_info["client_name"],
-                agent_name=agent_name
+                agent_id=agent_id
             )
