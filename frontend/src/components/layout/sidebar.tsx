@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { LayoutDashboard, Users, ArrowRightLeft, CreditCard, ListChecks } from "lucide-react"
@@ -16,13 +16,17 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { user } = useAuth()
+  const prevPathnameRef = useRef<string>(pathname)
 
-  // Close sidebar when route changes on mobile
+  // Close sidebar when route changes on mobile (only when pathname actually changes)
   useEffect(() => {
-    if (isOpen && onClose) {
+    // Only close if pathname actually changed (not on initial mount)
+    if (prevPathnameRef.current !== pathname && isOpen && onClose) {
       onClose()
     }
-  }, [pathname, isOpen, onClose])
+    prevPathnameRef.current = pathname
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]) // Only depend on pathname, not isOpen or onClose
 
   // Prevent body scroll when sidebar is open on mobile
   useEffect(() => {
@@ -86,7 +90,10 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
       {isOpen && onClose && (
         <div
           className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={onClose}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (onClose) onClose()
+          }}
           aria-hidden="true"
         />
       )}
