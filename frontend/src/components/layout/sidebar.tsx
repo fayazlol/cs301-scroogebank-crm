@@ -24,11 +24,6 @@ export function Sidebar() {
       icon: Users,
       href: "/admin/users",
     },
-    {
-      label: "View Transactions",
-      icon: ArrowRightLeft,
-      href: "/admin/transactions",
-    },
   ]
 
   const agentRoutes = [
