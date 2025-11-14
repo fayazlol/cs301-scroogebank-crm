@@ -4,7 +4,7 @@ from typing import List, Optional, Tuple
 import json
 import base64
 import zlib
-from model.user_role import UserRole
+from .model.user_role import UserRole
 
 
 class TokenPayload:

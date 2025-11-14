@@ -2,9 +2,9 @@ import boto3
 import os
 from typing import Optional, List, Dict, Any
 from botocore.exceptions import ClientError
-from model.user import User
-from model.user_role import UserRole
-from repository.base_user_repository import BaseUserRepository
+from ..model.user import User
+from ..model.user_role import UserRole
+from .base_user_repository import BaseUserRepository
 from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, AuthenticationError
 
 class UserRepository(BaseUserRepository):

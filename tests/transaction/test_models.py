@@ -1,61 +1,65 @@
 import pytest
-from decimal import Decimal
-from datetime import datetime, timezone
-
-from backend.transaction import Transaction, TransactionType, TransactionStatus
+from backend.transaction.models import Transaction, TransactionType, TransactionStatus
 
 
 def test_transaction_creation():
+    """Test creating a transaction with the new schema."""
     tx = Transaction(
         id="t1",
-        account_id="a1",
-        client_id="c1",
-        transaction_type=TransactionType.DEPOSIT,
-        amount=Decimal("50.00"),
-        currency="USD",
-        transaction_date=datetime.now(timezone.utc),
-        status=TransactionStatus.PENDING,
-        reference="ref",
+        account_id="A123",
+        receiver="A456",
+        transaction="Deposit",
+        amount=50.00,
+        date="2025-11-14T10:00:00Z",
+        status="Completed"
     )
     assert tx.id == "t1"
-    assert tx.amount == Decimal("50.00")
-    assert tx.transaction_type == TransactionType.DEPOSIT
+    assert tx.amount == 50.00
+    assert tx.transaction == "Deposit"
+    assert tx.account_id == "A123"
 
 
 def test_transaction_to_dict():
+    """Test converting transaction to dictionary."""
     tx = Transaction(
         id="t2",
-        account_id="a2",
-        client_id="c2",
-        transaction_type=TransactionType.WITHDRAWAL,
-        amount=Decimal("25.75"),
-        currency="EUR",
-        transaction_date=datetime(2025, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
-        status=TransactionStatus.COMPLETED,
-        reference=None,
+        account_id="A789",
+        receiver="A456",
+        transaction="Withdrawal",
+        amount=25.75,
+        date="2025-01-01T12:00:00Z",
+        status="Completed"
     )
-    d = tx.to_dict()
+    d = tx.model_dump()
     assert d["id"] == "t2"
-    assert d["transaction_type"] == "withdrawal"
-    assert d["status"] == "completed"
-    assert d["amount"] == "25.75"
-    assert "2025-01-01" in d["transaction_date"]
+    assert d["transaction"] == "Withdrawal"
+    assert d["status"] == "Completed"
+    assert d["amount"] == 25.75
 
 
-def test_transaction_from_file_line():
-    line = "tx999,acc100,client200,deposit,123.45,USD,2025-10-18 10:00:00,ref123,pending"
-    tx = Transaction.from_file_line(line)
-    assert tx.id == "tx999"
-    assert tx.account_id == "acc100"
-    assert tx.client_id == "client200"
-    assert tx.transaction_type == TransactionType.DEPOSIT
-    assert tx.amount == Decimal("123.45")
-    assert tx.currency == "USD"
-    assert tx.status == TransactionStatus.PENDING
-    assert tx.reference == "ref123"
+def test_transaction_validation_account_id():
+    """Test account_id must start with 'A'."""
+    with pytest.raises(ValueError, match='account_id must start with "A"'):
+        Transaction(
+            id="t3",
+            account_id="123",  # Invalid - doesn't start with A
+            receiver="A456",
+            transaction="Deposit",
+            amount=100.00,
+            date="2025-11-14T10:00:00Z",
+            status="Completed"
+        )
 
 
-def test_transaction_from_file_line_missing_fields():
-    line = "txshort,acc1,client1,deposit,10.00,USD"
-    with pytest.raises(Exception):  # adjust to your actual validation error
-        Transaction.from_file_line(line)
+def test_transaction_validation_transaction_type():
+    """Test transaction type must be valid."""
+    with pytest.raises(ValueError, match='transaction must be'):
+        Transaction(
+            id="t4",
+            account_id="A123",
+            receiver="A456",
+            transaction="Invalid",  # Invalid type
+            amount=100.00,
+            date="2025-11-14T10:00:00Z",
+            status="Completed"
+        )

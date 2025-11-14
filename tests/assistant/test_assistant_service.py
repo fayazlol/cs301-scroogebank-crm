@@ -113,7 +113,7 @@ class TestAssistantService:
 class TestAssistantLambdaHandler:
     """Test Lambda handler for assistant service."""
     
-    @patch('backend.assistant.lambda_handler.AssistantService')
+    @patch('backend.assistant.assistant_service.AssistantService')
     def test_lambda_handler_success(self, mock_service_class):
         """Test successful Lambda invocation."""
         from backend.assistant.lambda_handler import lambda_handler
@@ -124,6 +124,8 @@ class TestAssistantLambdaHandler:
         mock_service_class.return_value = mock_service
         
         event = {
+            "httpMethod": "POST",
+            "path": "/api/assistant/query",
             "body": '{"query": "How do I create a client?", "user_role": "agent"}'
         }
         
@@ -134,13 +136,15 @@ class TestAssistantLambdaHandler:
         assert response["statusCode"] == 200
         assert "Test response" in response["body"]
     
-    @patch('backend.assistant.lambda_handler.AssistantService')
+    @patch('backend.assistant.assistant_service.AssistantService')
     def test_lambda_handler_missing_query(self, mock_service_class):
         """Test Lambda handler with missing query."""
         from backend.assistant.lambda_handler import lambda_handler
         
         # Arrange
         event = {
+            "httpMethod": "POST",
+            "path": "/api/assistant/query",
             "body": '{"user_role": "agent"}'
         }
         

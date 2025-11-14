@@ -9,13 +9,13 @@ import uuid
 import boto3
 from botocore.exceptions import ClientError
 
-from config import (
+from .config import (
     USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
     USER_ACTIVITY_EVENTS, TRANSACTION_LOG_EVENTS, APPLICATION_LOG_EVENTS,
 )
-from transaction_handler import TransactionLogHandler
-from user_activity_handler import UserActivityHandler
-from application_handler import ApplicationLogHandler
+from .transaction_handler import TransactionLogHandler
+from .user_activity_handler import UserActivityHandler
+from .application_handler import ApplicationLogHandler
 
 # Configuration
 logger = logging.getLogger()

@@ -37,7 +37,9 @@ jobs:
                   # Mock AWS credentials for boto3
                   AWS_ACCESS_KEY_ID: test-access-key-id
                   AWS_SECRET_ACCESS_KEY: test-secret-access-key
-                  AWS_DEFAULT_REGION: us-east-1
+                  AWS_DEFAULT_REGION: ap-southeast-1
+                  AWS_SECURITY_TOKEN: testing
+                  AWS_SESSION_TOKEN: testing
                   # Service-specific environment variables
                   FLASK_SECRET_KEY: test-secret-key-for-testing-only
                   LOG_LEVEL: INFO

@@ -1,4 +1,4 @@
-from processor import VerificationProcessor
+from .processor import VerificationProcessor
 
 
 def handler(event, context):

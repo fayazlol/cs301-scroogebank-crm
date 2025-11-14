@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 class TestVerificationLambda:
     """Test verification document processor Lambda."""
     
-    @patch('backend.verification.handler.VerificationProcessor')
+    @patch('backend.verification.processor.VerificationProcessor')
     def test_handler_success(self, mock_processor_class):
         """Test successful document verification."""
         from backend.verification.handler import handler
@@ -36,7 +36,7 @@ class TestVerificationLambda:
         mock_processor_class.assert_called_once_with(event)
         mock_processor.process.assert_called_once()
     
-    @patch('backend.verification.handler.VerificationProcessor')
+    @patch('backend.verification.processor.VerificationProcessor')
     def test_handler_processing_error(self, mock_processor_class):
         """Test handling processing errors."""
         from backend.verification.handler import handler
