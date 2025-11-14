@@ -151,6 +151,15 @@ module "alb" {
       lambda_function_name = module.transaction_lambda.lambda_function_name
       path_patterns        = ["/api/transactions", "/api/transactions/*"]
       priority             = 101
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 3600
+      }
     }
 
     assistant-chatbot = {
