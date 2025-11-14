@@ -12,8 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Filter, X } from "lucide-react"
+import { Filter, X, ChevronDown } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { UserManagementDialog } from "@/components/admin/user-management-dialog"
 import { UserEditDialog } from "@/components/admin/user-edit-dialog"
@@ -54,6 +53,7 @@ export default function ManageUsersPage() {
   const [selectedUser, setSelectedUser] = useState<BackendUser | null>(null)
   const [roleFilter, setRoleFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
+  const [filterOpen, setFilterOpen] = useState(false)
   
   // Get current user to check if they are RootAdmin
   const currentUser = typeof window !== "undefined" ? getUser() : null
@@ -134,75 +134,88 @@ export default function ManageUsersPage() {
                         className="pl-9"
                       />
                     </div>
-                    {/* Combined Filter */}
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className="gap-2 w-full sm:w-auto">
-                          <Filter className="h-4 w-4" />
-                          Filters
-                          {(roleFilter || statusFilter) && (
-                            <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                              {(roleFilter ? 1 : 0) + (statusFilter ? 1 : 0)}
-                            </span>
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-80" align="end">
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-medium text-sm">Filter Users</h4>
-                            {(roleFilter || statusFilter) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setRoleFilter(null)
-                                  setStatusFilter(null)
-                                }}
-                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="h-3 w-3 mr-1" />
-                                Clear all
-                              </Button>
-                            )}
-                          </div>
-                          <div className="space-y-3">
-                            <div className="space-y-2">
-                              <Label className="text-sm font-medium">Role</Label>
-                              <Select
-                                value={roleFilter || "all"}
-                                onValueChange={(value) => setRoleFilter(value === "all" ? null : value)}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="all">All Roles</SelectItem>
-                                  <SelectItem value="Admin">Administrator</SelectItem>
-                                  <SelectItem value="Agent">Agent</SelectItem>
-                                </SelectContent>
-                              </Select>
+                    {/* Custom Filter Dropdown */}
+                    <div className="relative">
+                      <Button
+                        variant="outline"
+                        onClick={() => setFilterOpen(!filterOpen)}
+                        className="gap-2 w-full sm:w-auto"
+                      >
+                        <Filter className="h-4 w-4" />
+                        Filters
+                        {(roleFilter || statusFilter) && (
+                          <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                            {(roleFilter ? 1 : 0) + (statusFilter ? 1 : 0)}
+                          </span>
+                        )}
+                        <ChevronDown className={`h-4 w-4 transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
+                      </Button>
+                      {filterOpen && (
+                        <>
+                          {/* Backdrop to close on outside click */}
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setFilterOpen(false)}
+                          />
+                          {/* Dropdown content */}
+                          <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-md border bg-popover p-4 shadow-md">
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-medium text-sm">Filter Users</h4>
+                                {(roleFilter || statusFilter) && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setRoleFilter(null)
+                                      setStatusFilter(null)
+                                    }}
+                                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                  >
+                                    <X className="h-3 w-3 mr-1" />
+                                    Clear all
+                                  </Button>
+                                )}
+                              </div>
+                              <div className="space-y-3">
+                                <div className="space-y-2">
+                                  <Label className="text-sm font-medium">Role</Label>
+                                  <Select
+                                    value={roleFilter || "all"}
+                                    onValueChange={(value) => setRoleFilter(value === "all" ? null : value)}
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="all">All Roles</SelectItem>
+                                      <SelectItem value="Admin">Administrator</SelectItem>
+                                      <SelectItem value="Agent">Agent</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-sm font-medium">Status</Label>
+                                  <Select
+                                    value={statusFilter || "all"}
+                                    onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="all">All Status</SelectItem>
+                                      <SelectItem value="Active">Active</SelectItem>
+                                      <SelectItem value="Disabled">Disabled</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
                             </div>
-                            <div className="space-y-2">
-                              <Label className="text-sm font-medium">Status</Label>
-                              <Select
-                                value={statusFilter || "all"}
-                                onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="all">All Status</SelectItem>
-                                  <SelectItem value="Active">Active</SelectItem>
-                                  <SelectItem value="Disabled">Disabled</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
                           </div>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   {/* Loading State */}
