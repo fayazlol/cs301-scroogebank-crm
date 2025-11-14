@@ -1,117 +1,531 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { activityService, UserActivity } from "@/lib/activity-service"
 import { formatDistanceToNow } from "date-fns"
-import { apiClient } from "@/lib/api-client"
+import { Filter, Loader2, RefreshCw, Search } from "lucide-react"
+import { useEffect, useState } from "react"
 
-interface Activity {
-  id: string
-  agentId: string
-  agentName: string
-  clientId: string
-  action: "Create" | "Read" | "Update" | "Delete"
-  attribute: string
-  dateTime: string
+/**
+ * Helper function to format the activity into a system-level message for admins.
+ * Admins see WHO did WHAT at a system level - simplified view.
+ */
+function formatAdminActivityMessage(activity: UserActivity): string {
+  const { activity_type, user_name, attributes_changed, event_type } = activity
+
+  // For user management actions
+  if (event_type === "user_management_action") {
+    switch (activity_type) {
+      case "CREATE":
+        return `${user_name} created a new agent account`
+      case "UPDATE":
+        return `${user_name} updated agent information`
+      case "DELETE":
+        return `${user_name} deleted an agent account`
+      default:
+        return `${user_name} performed user management action`
+    }
+  }
+
+  // For account actions
+  if (event_type === "account_action") {
+    switch (activity_type) {
+      case "CREATE":
+        return `${user_name} created a new account`
+      case "UPDATE":
+        if (attributes_changed) {
+          const changedFields = Object.keys(attributes_changed)
+            .map(field => field.replace(/_/g, ' '))
+            .join(', ')
+          return `${user_name} updated account (${changedFields})`
+        }
+        return `${user_name} updated an account`
+      case "DELETE":
+        return `${user_name} deleted an account`
+      default:
+        return `${user_name} performed account action`
+    }
+  }
+
+  // For client profile actions (default)
+  switch (activity_type) {
+    case "CREATE":
+      return `${user_name} created a new client profile`
+    case "UPDATE":
+      if (attributes_changed) {
+        const changedFields = Object.keys(attributes_changed)
+          .map(field => field.replace(/_/g, ' '))
+          .join(', ')
+        return `${user_name} updated client information (${changedFields})`
+      }
+      return `${user_name} updated client information`
+    case "DELETE":
+      return `${user_name} deleted a client profile`
+    case "READ":
+      return `${user_name} accessed client information`
+    default:
+      return `${user_name} performed a system action`
+  }
 }
 
 export function ActivityLog() {
-  const [activities, setActivities] = useState<Activity[]>([])
-  const [loading, setLoading] = useState(true)
+  const [activities, setActivities] = useState<UserActivity[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [pageTokens, setPageTokens] = useState<Map<number, string>>(new Map())
+  const itemsPerPage = 10
+
+  // Filters
+  const [activeTab, setActiveTab] = useState<string>("all")
+  const [actionFilter, setActionFilter] = useState<string>("all")
+  const [searchQuery, setSearchQuery] = useState("")
+
+  // Reset action filter when tab changes
+  const handleTabChange = (value: string) => {
+    setActiveTab(value)
+    setActionFilter("all") // Reset filter when changing tabs
+  }
+
+  // Reset to page 1 when filters change
   useEffect(() => {
-    // fetchActivities()
-    setActivities([
-  {
-    id: "1",
-    agentId: "2",
-    agentName: "John Agent",
-    clientId: "C001",
-    action: "Create" as const,
-    attribute: "Client Profile",
-    dateTime: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-  },
-  {
-    id: "2",
-    agentId: "2",
-    agentName: "John Agent",
-    clientId: "C001",
-    action: "Update" as const,
-    attribute: "Address",
-    dateTime: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
-  },
-  {
-    id: "3",
-    agentId: "3",
-    agentName: "Jane Smith",
-    clientId: "C002",
-    action: "Create" as const,
-    attribute: "Account",
-    dateTime: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-  },
-])
-  setLoading(false)
-  }, [])
+    setCurrentPage(1)
+    setPageTokens(new Map())
+    fetchActivities(1)
+  }, [activeTab, actionFilter])
 
-  const fetchActivities = async () => {
+  const fetchActivities = async (page: number) => {
     try {
-      const response = await apiClient.get<Activity[]>("/api/admin/activities")
-      if (response.data) {
-        setActivities(response.data)
+      setLoading(true)
+      setError(null)
+
+      // Determine event_type filter based on active tab
+      let eventType: string | undefined
+      if (activeTab === "agent-activities") {
+        eventType = "client_profile_action"
+      } else if (activeTab === "user-management") {
+        eventType = "user_management_action"
       }
-    } catch (error) {
-      console.error("Failed to fetch activities:", error)
+
+      // Get token for the requested page (undefined for page 1)
+      const nextToken = page > 1 ? pageTokens.get(page) : undefined
+
+      // Fetch activities with pagination
+      const response = await activityService.getAllActivities(
+        itemsPerPage,
+        eventType,
+        actionFilter !== "all" ? actionFilter : undefined,
+        nextToken
+      )
+
+      console.log('Admin activity fetch result:', response)
+
+      const newActivities = response?.activities || []
+      console.log('Admin activities to display:', newActivities.length, newActivities)
+      console.log('Next token received:', response?.next_token)
+      console.log('Current page:', page, 'Page tokens map:', Array.from(pageTokens.entries()))
+
+      // Sort activities by timestamp descending (client-side)
+      const sortedActivities = [...newActivities].sort((a, b) => {
+        const timeA = a.timestamp || 0
+        const timeB = b.timestamp || 0
+        return timeB - timeA // Descending order (newest first)
+      })
+
+      setActivities(sortedActivities)
+
+      // Only store token and enable Next if we have BOTH a token AND activities
+      // This prevents "Next" button on empty filtered results
+      if (response?.next_token && newActivities.length > 0) {
+        const newTokens = new Map(pageTokens)
+        newTokens.set(page + 1, response.next_token)
+        setPageTokens(newTokens)
+        console.log('Storing token for page', page + 1, ':', response.next_token)
+        // Allow at least one more page
+        setTotalPages(Math.max(totalPages, page + 1))
+      } else {
+        // No more data OR no results - this is the last page
+        console.log('Last page - no token or no results')
+        setTotalPages(page)
+        // Clear any tokens for pages beyond current
+        const newTokens = new Map(pageTokens)
+        newTokens.forEach((_, p) => {
+          if (p > page) newTokens.delete(p)
+        })
+        setPageTokens(newTokens)
+      }
+    } catch (err) {
+      console.error("Failed to fetch activities:", err)
+      setError("Failed to load activities")
     } finally {
       setLoading(false)
     }
   }
 
+  const goToPage = (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return
+    setCurrentPage(page)
+    fetchActivities(page)
+  }
+
   const getActionColor = (action: string) => {
     switch (action) {
-      case "Create":
-        return "bg-green-500/10 text-green-700 dark:text-green-400"
-      case "Update":
-        return "bg-blue-500/10 text-blue-700 dark:text-blue-400"
-      case "Delete":
-        return "bg-red-500/10 text-red-700 dark:text-red-400"
+      case "CREATE":
+        return "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
+      case "UPDATE":
+        return "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
+      case "DELETE":
+        return "bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20"
+      case "READ":
+        return "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20"
       default:
-        return "bg-gray-500/10 text-gray-700 dark:text-gray-400"
+        return "bg-gray-500/10 text-gray-700 dark:text-gray-400 border border-gray-500/20"
     }
   }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent Activity</CardTitle>
-        <CardDescription>All agent activities across the system</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ScrollArea className="h-[400px] pr-4">
-          {loading ? (
-            <div className="text-center text-muted-foreground py-8">Loading activities...</div>
-          ) : activities.length === 0 ? (
-            <div className="text-center text-muted-foreground py-8">No activities yet</div>
-          ) : (
-            <div className="space-y-4">
-              {activities.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-4 pb-4 border-b last:border-0">
-                  <Badge className={getActionColor(activity.action)}>{activity.action}</Badge>
-                  <div className="flex-1 space-y-1">
-                    <p className="text-sm font-medium">
-                      {activity.agentName} {activity.action.toLowerCase()}d {activity.attribute}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Client ID: {activity.clientId}</p>
-                  </div>
+  // Filter activities based on search query only (action filter handled by backend)
+  const filteredActivities = activities.filter(activity => {
+    // Search filter
+    if (searchQuery) {
+      const searchLower = searchQuery.toLowerCase()
+      const message = formatAdminActivityMessage(activity).toLowerCase()
+      const userName = activity.user_name.toLowerCase()
+      const clientId = activity.client_id?.toLowerCase() || ""
+
+      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower)) {
+        return false
+      }
+    }
+
+    return true
+  })
+
+  const renderActivityList = () => {
+    if (loading) {
+      return (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <span className="ml-2 text-muted-foreground">Loading activities...</span>
+        </div>
+      )
+    }
+
+    if (error) {
+      return <div className="text-center text-red-500 py-8">{error}</div>
+    }
+
+    if (filteredActivities.length === 0) {
+      return <div className="text-center text-muted-foreground py-8">No activities yet</div>
+    }
+
+    return (
+      <>
+        <div className="space-y-6">
+          {filteredActivities.map((activity) => {
+            const timestamp = activity.date_time || new Date(activity.timestamp * 1000).toISOString()
+
+            return (
+              <div key={activity.activity_id} className="flex items-start gap-4">
+                {/* Action Badge */}
+                <Badge
+                  variant="outline"
+                  className={`min-w-[80px] justify-center pt-1 pb-1.5 font-medium ${getActionColor(activity.activity_type)}`}
+                >
+                  {activity.activity_type}
+                </Badge>
+
+                <div className="flex-1 space-y-1">
+                  {/* Formatted Message */}
+                  <p className="text-sm font-medium leading-relaxed">
+                    {formatAdminActivityMessage(activity)}
+                  </p>
+
+                  {/* Additional context */}
                   <p className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(new Date(activity.dateTime), { addSuffix: true })}
+                    {activity.event_type === "client_profile_action" && activity.client_id && (
+                      <>Client ID: {activity.client_id}</>
+                    )}
+                    {activity.event_type === "account_action" && activity.account_id && (
+                      <>Account ID: {activity.account_id}</>
+                    )}
                   </p>
                 </div>
-              ))}
+
+                {/* Timestamp */}
+                <p className="text-xs text-muted-foreground whitespace-nowrap">
+                  {formatDistanceToNow(new Date(timestamp), { addSuffix: true })}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle className="text-xl font-semibold">System Activity</CardTitle>
+        <CardDescription>Monitor all system activities with filters and search</CardDescription>
+      </CardHeader>
+      <CardContent className="p-0">
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <div className="border-b px-4 sm:px-6">
+            <TabsList className="h-auto p-0 bg-transparent">
+              <TabsTrigger
+                value="all"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
+              >
+                All Activities
+              </TabsTrigger>
+              <TabsTrigger
+                value="agent-activities"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
+              >
+                Agent Activities
+              </TabsTrigger>
+              <TabsTrigger
+                value="user-management"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
+              >
+                User Management
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Filters */}
+          <div className="border-b px-4 sm:px-6 py-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3">
+              {/* Search */}
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search activities..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+
+              {/* Action Filter */}
+              <Select value={actionFilter} onValueChange={setActionFilter}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Action type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Actions</SelectItem>
+                  <SelectItem value="CREATE">Create</SelectItem>
+                  <SelectItem value="UPDATE">Update</SelectItem>
+                  <SelectItem value="DELETE">Delete</SelectItem>
+                  <SelectItem value="READ">Read</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Refresh */}
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => fetchActivities(currentPage)}
+                disabled={loading}
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              </Button>
             </div>
-          )}
-        </ScrollArea>
+          </div>
+
+          {/* Activity Lists */}
+          <TabsContent value="all" className="m-0 flex flex-col" style={{ height: '650px' }}>
+            <ScrollArea className="flex-1 p-4 sm:p-6">
+              {renderActivityList()}
+            </ScrollArea>
+            {/* Sticky Pagination */}
+            {!loading && !error && filteredActivities.length > 0 && (
+              <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1 || loading}
+                >
+                  Previous
+                </Button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                    let pageNum: number
+                    if (totalPages <= 5) {
+                      pageNum = i + 1
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i
+                    } else {
+                      pageNum = currentPage - 2 + i
+                    }
+
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={currentPage === pageNum ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => goToPage(pageNum)}
+                        disabled={loading}
+                        className="min-w-[2.5rem]"
+                      >
+                        {pageNum}
+                      </Button>
+                    )
+                  })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage === totalPages || loading}
+                >
+                  Next
+                </Button>
+
+                <span className="text-sm text-muted-foreground ml-2">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="agent-activities" className="m-0 flex flex-col" style={{ height: '650px' }}>
+            <ScrollArea className="flex-1 p-4 sm:p-6">
+              {renderActivityList()}
+            </ScrollArea>
+            {/* Sticky Pagination */}
+            {!loading && !error && filteredActivities.length > 0 && (
+              <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1 || loading}
+                >
+                  Previous
+                </Button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                    let pageNum: number
+                    if (totalPages <= 5) {
+                      pageNum = i + 1
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i
+                    } else {
+                      pageNum = currentPage - 2 + i
+                    }
+
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={currentPage === pageNum ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => goToPage(pageNum)}
+                        disabled={loading}
+                        className="min-w-[2.5rem]"
+                      >
+                        {pageNum}
+                      </Button>
+                    )
+                  })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage === totalPages || loading}
+                >
+                  Next
+                </Button>
+
+                <span className="text-sm text-muted-foreground ml-2">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="user-management" className="m-0 flex flex-col" style={{ height: '650px' }}>
+            <ScrollArea className="flex-1 p-4 sm:p-6">
+              {renderActivityList()}
+            </ScrollArea>
+            {/* Sticky Pagination */}
+            {!loading && !error && filteredActivities.length > 0 && (
+              <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1 || loading}
+                >
+                  Previous
+                </Button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                    let pageNum: number
+                    if (totalPages <= 5) {
+                      pageNum = i + 1
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i
+                    } else {
+                      pageNum = currentPage - 2 + i
+                    }
+
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={currentPage === pageNum ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => goToPage(pageNum)}
+                        disabled={loading}
+                        className="min-w-[2.5rem]"
+                      >
+                        {pageNum}
+                      </Button>
+                    )
+                  })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage === totalPages || loading}
+                >
+                  Next
+                </Button>
+
+                <span className="text-sm text-muted-foreground ml-2">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   )
