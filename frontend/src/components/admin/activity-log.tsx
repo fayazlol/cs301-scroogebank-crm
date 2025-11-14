@@ -200,8 +200,9 @@ export function ActivityLog() {
       const message = formatAdminActivityMessage(activity).toLowerCase()
       const userName = activity.user_name.toLowerCase()
       const clientId = activity.client_id?.toLowerCase() || ""
+      const targetUserId = activity.target_user_id?.toLowerCase() || ""
 
-      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower)) {
+      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower) && !targetUserId.includes(searchLower)) {
         return false
       }
     }
@@ -250,14 +251,32 @@ export function ActivityLog() {
                   </p>
 
                   {/* Additional context */}
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground space-y-1">
                     {activity.event_type === "client_profile_action" && activity.client_id && (
-                      <>Client ID: {activity.client_id}</>
+                      <p>Client ID: {activity.client_id}</p>
                     )}
                     {activity.event_type === "account_action" && activity.account_id && (
-                      <>Account ID: {activity.account_id}</>
+                      <p>Account ID: {activity.account_id}</p>
                     )}
-                  </p>
+                    {activity.event_type === "user_management_action" && activeTab === "user-management" && (
+                      <div className="space-y-1 mt-2">
+                        {activity.target_user_id && (
+                          <p className="font-medium">Target User ID: {activity.target_user_id}</p>
+                        )}
+                        {activity.attributes_changed && Object.keys(activity.attributes_changed).length > 0 && (
+                          <div className="mt-2 pl-2 border-l-2 border-muted">
+                            <p className="font-medium mb-1">Changes:</p>
+                            {Object.entries(activity.attributes_changed).map(([field, change]) => (
+                              <p key={field} className="text-xs">
+                                <span className="font-medium">{field.replace(/_/g, ' ')}:</span>{' '}
+                                <span className="text-red-600">({change.before})</span> → <span className="text-green-600">({change.after})</span>
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Timestamp */}
