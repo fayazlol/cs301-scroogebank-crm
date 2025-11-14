@@ -52,11 +52,11 @@ class UserService(BaseUserService):
 
     """create methods"""
 
-    def create_user(self, user: User) -> User:
+    def create_user(self, user: User, current_username: str = None) -> User:
         """Create a new user in the system"""
         try:
             # Business rules
-            self.access_policy.assert_can_create(user)
+            self.access_policy.assert_can_create(user, current_username)
             
             # Business validation: Check if user already exists
             if self._username_exists(user.username):
@@ -82,8 +82,23 @@ class UserService(BaseUserService):
 
     """update methods"""
 
-    def update_user(self, username: str, user_data: Dict[str, Any]) -> User:
-        """Update user information"""
+    def update_user(self, username: str, user_data: Dict[str, Any], current_username: str = None) -> tuple[User, User]:
+        """
+        Update user information.
+        
+        Args:
+            username: Username of the user to update
+            user_data: Dictionary of fields to update
+            current_username: Username of the current user performing the action (for authorization)
+            
+        Returns:
+            tuple: (existing_user, updated_user) - both User objects
+            
+        Raises:
+            UserNotFoundError: If user is not found
+            UserAlreadyExistsError: If email update conflicts with existing user
+            InvalidUserDataError: If update data is invalid
+        """
         try:
             # Business validation: Check if user exists
             existing_user = self.user_repository.get_user_by_username(username)
@@ -91,7 +106,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username '{username}' not found")
             
             # Business rules (check after fetching user to get enabled status)
-            self.access_policy.assert_can_update(existing_user)
+            self.access_policy.assert_can_update(existing_user, current_username)
             
             # Business validation: Check if email is being changed and already exists
             if 'email' in user_data and user_data['email'] != existing_user.email:
@@ -103,7 +118,10 @@ class UserService(BaseUserService):
             self.validator.validate_update_data(user_data)
             
             # Update user via repository
-            return self.user_repository.update_user(username, user_data)
+            updated_user = self.user_repository.update_user(username, user_data)
+            
+            # Return both existing and updated users to avoid redundant calls
+            return (existing_user, updated_user)
             
         except (UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError):
             # Re-raise repository exceptions 
@@ -115,8 +133,14 @@ class UserService(BaseUserService):
 
     """delete methods (soft delete)"""
 
-    def disable_user(self, username: str) -> User:
-        """Disable a user account (soft delete)"""
+    def disable_user(self, username: str, current_username: str = None) -> User:
+        """
+        Disable a user account (soft delete)
+        
+        Args:
+            username: Username of the user to disable
+            current_username: Username of the current user performing the action (for authorization)
+        """
         try:
             # Check existence
             user = self.user_repository.get_user_by_username(username)
@@ -124,7 +148,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username {username} not found")
             
             # Business rules
-            self.access_policy.assert_can_disable(user)
+            self.access_policy.assert_can_disable(user, current_username)
             
             # Disable user via repository
             return self.user_repository.disable_user(username)

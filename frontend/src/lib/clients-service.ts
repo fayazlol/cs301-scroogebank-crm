@@ -81,14 +81,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       // Keep message short but helpful — include first chunk of HTML for debugging
       throw new Error(
         `Unexpected HTML response from clients API (status ${response.status}). ` +
-          `This often means the API route is missing or CLIENTS_API_BASE_URL is wrong. ` +
-          `Preview: ${html.slice(0, 240)}`,
+        `This often means the API route is missing or CLIENTS_API_BASE_URL is wrong. ` +
+        `Preview: ${html.slice(0, 240)}`,
       )
     }
 
     const errorText = await response.text()
     let errorMessage = errorText || `Clients service request failed with status ${response.status}`
-    
+
     // Try to parse as JSON for structured error messages
     try {
       const errorJson = JSON.parse(errorText)
@@ -96,7 +96,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Not JSON, use text as-is
     }
-    
+
     throw new Error(errorMessage)
   }
 
@@ -110,7 +110,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function fetchClientsForAgent(): Promise<ClientModel[]> {
   const data = await request<ClientApiModel[]>('/agent')
-  return data.map(normalizeClient)
+  const clients = data.map(normalizeClient)
+
+  // Fetch account counts for each client in parallel
+  const accountsModule = await import('./accounts-service')
+  const allAccounts = await accountsModule.fetchAccountsForAgent()
+
+  // Count accounts per client
+  const accountCountMap = new Map<string, number>()
+  allAccounts.forEach(account => {
+    const currentCount = accountCountMap.get(account.clientId) || 0
+    accountCountMap.set(account.clientId, currentCount + 1)
+  })
+
+  // Update account counts
+  return clients.map(client => ({
+    ...client,
+    accountCount: accountCountMap.get(client.id) || 0
+  }))
 }
 
 export async function fetchClientById(clientId: string): Promise<ClientModel> {

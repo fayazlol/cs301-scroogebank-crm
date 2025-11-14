@@ -15,7 +15,10 @@ class UserActivityHandler(BaseLogHandler):
         """
         Create DynamoDB item for user activity.
         
-        Handles client_profile_action events from client service.
+        Handles both:
+        - client_profile_action events from client service (has client_id)
+        - user_management_action events from user service (has target_user_id)
+        
         Payload fields now match DynamoDB field names (snake_case).
         Maps to user_activity table schema:
         - activity_id (hash key): activity_id from payload
@@ -30,17 +33,26 @@ class UserActivityHandler(BaseLogHandler):
         date_time = audit_payload.get('date_time', datetime.now(timezone.utc).isoformat())
         numeric_timestamp = get_unix_timestamp(date_time)
         
+        event_type = audit_payload.get('event_type', 'client_profile_action')
+        
         # Build DynamoDB item - payload fields now match DynamoDB schema
         item = {
             'activity_id': activity_id,  # Hash key
             'timestamp': numeric_timestamp,  # Range key (Unix timestamp)
             'user_id': audit_payload.get('user_id', ''),  # GSI: UserActivityIndex hash key
             'activity_type': audit_payload.get('activity_type', ''),  # GSI: ActivityTypeIndex hash key
-            'event_type': audit_payload.get('event_type', 'client_profile_action'),
-            'client_id': audit_payload.get('client_id', ''),
+            'event_type': event_type,
             'user_name': audit_payload.get('user_name', ''),
             'date_time': date_time,  # Keep ISO format for reference
         }
+        
+        # Handle different event types with their specific fields
+        if event_type == 'client_profile_action':
+            # Client service logs have client_id
+            item['client_id'] = audit_payload.get('client_id', '')
+        elif event_type == 'user_management_action':
+            # User service logs have target_user_id
+            item['target_user_id'] = audit_payload.get('target_user_id', '')
         
         # Add attributes_changed if present (for UPDATE operations)
         attributes_changed = audit_payload.get('attributes_changed')

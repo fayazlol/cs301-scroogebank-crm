@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { RoleGuard } from "@/components/auth/role-guard"
 import { Header } from "@/components/layout/header"
@@ -25,6 +26,7 @@ export function TransactionManagementShell({
 }: TransactionManagementShellProps) {
   const { user } = useAuth()
   const { toast } = useToast()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const {
     loading,
@@ -39,10 +41,10 @@ export function TransactionManagementShell({
   return (
     <RoleGuard requiredRole={requiredRole}>
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
-          <Sidebar />
-          <main className="flex-1 p-6">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-6">
               {/* Header */}
               <div className="space-y-2">
