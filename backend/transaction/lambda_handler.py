@@ -10,15 +10,15 @@ from typing import Dict, Any, List
 from datetime import date, datetime, timezone, timedelta
 import boto3
 
-from service import TransactionService
-from repository import TransactionRepository
-from processor import TransactionProcessor
-from sqs_logger import initialize_sqs_logger, SQSLogger
+from .service import TransactionService
+from .repository import TransactionRepository
+from .processor import TransactionProcessor
+from .sqs_logger import initialize_sqs_logger, SQSLogger
 
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
-logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO")) 
 
 # Ensure logs are written to stdout (CloudWatch Logs)
 if not logger.handlers:

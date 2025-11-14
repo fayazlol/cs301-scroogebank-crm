@@ -7,16 +7,16 @@ from typing import Any, Dict
 from flask import Flask, jsonify, request, g
 from flask_cors import CORS
 
-from repository import UserRepository
-from service import UserService, get_user_log_handler
-from model import User
-from exceptions import (
+from .repository import UserRepository
+from .service import UserService, get_user_log_handler
+from .model import User
+from .exceptions import (
     UserNotFoundError,
     InvalidUserDataError,
     UserAlreadyExistsError,
     CannotDeleteUserError,
 )
-from decorators import require_admin
+from .decorators import require_admin
 
 # App setup
 app = Flask(__name__)
@@ -51,7 +51,7 @@ def _json_body() -> Dict[str, Any]:
     return data
 
 
-@app.route("/api/users", methods=["GET"])
+@app.route("/api/users", methods=["GET"]) 
 @require_admin
 def get_all_users():
     try:

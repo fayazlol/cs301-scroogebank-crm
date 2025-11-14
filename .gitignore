@@ -132,3 +132,5 @@ Ignore any plan output files you might save locally.
 Project Architecture-Combined Architecture.drawio.png
 stresstest/report.json
 stresstest/report.html
+.coverage
+coverage.json
