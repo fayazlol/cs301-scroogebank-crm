@@ -11,10 +11,18 @@ from datetime import date, datetime, timezone, timedelta
 import boto3
 
 # Use absolute imports for Lambda compatibility (Lambda executes this file directly)
-from service import TransactionService
-from repository import TransactionRepository
-from processor import TransactionProcessor
-from sqs_logger import initialize_sqs_logger, SQSLogger
+try:
+    # Try Lambda-style import (when directory is in sys.path)
+    from service import TransactionService
+    from repository import TransactionRepository
+    from processor import TransactionProcessor
+    from sqs_logger import initialize_sqs_logger, SQSLogger
+except ImportError:
+    # Fall back to package import (for testing)
+    from backend.transaction.service import TransactionService
+    from backend.transaction.repository import TransactionRepository
+    from backend.transaction.processor import TransactionProcessor
+    from backend.transaction.sqs_logger import initialize_sqs_logger, SQSLogger
 
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly

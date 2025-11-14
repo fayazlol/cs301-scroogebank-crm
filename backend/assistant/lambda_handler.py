@@ -8,7 +8,10 @@ import os
 import sys
 from typing import Dict, Any
 
-from assistant_service import AssistantService
+try:
+    from assistant_service import AssistantService
+except ImportError:
+    from backend.assistant.assistant_service import AssistantService
 
 logger = logging.getLogger()
 logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))

@@ -1,7 +1,17 @@
 from pydantic import BaseModel, Field, EmailStr, validator
 from typing import Optional
 from datetime import datetime
-from user_role import UserRole, UserRoleType
+
+try:
+    # Lambda-style
+    from user_role import UserRole, UserRoleType
+except ImportError:
+    try:
+        # Package-style
+        from .user_role import UserRole, UserRoleType
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model.user_role import UserRole, UserRoleType
 
 class User(BaseModel):
     """User model with Pydantic validation and type safety"""

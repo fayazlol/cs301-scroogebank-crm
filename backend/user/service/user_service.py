@@ -1,10 +1,30 @@
 from typing import Optional, List, Dict, Any
-from model import User, UserRole
-from repository import UserRepository
-from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
-from service.base_user_service import BaseUserService
-from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
-from service.validators import UserValidator
+
+try:
+    # Lambda-style
+    from model import User, UserRole
+    from repository import UserRepository
+    from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+    from service.base_user_service import BaseUserService
+    from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+    from service.validators import UserValidator
+except ImportError:
+    try:
+        # Package-style
+        from ..model import User, UserRole
+        from ..repository import UserRepository
+        from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from .base_user_service import BaseUserService
+        from .policies import DefaultUserAccessPolicy, UserAccessPolicy
+        from .validators import UserValidator
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model import User, UserRole
+        from backend.user.repository import UserRepository
+        from backend.user.exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from backend.user.service.base_user_service import BaseUserService
+        from backend.user.service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+        from backend.user.service.validators import UserValidator
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""

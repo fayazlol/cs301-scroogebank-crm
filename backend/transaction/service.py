@@ -1,8 +1,13 @@
 from typing import List, Optional
 
-from models import Transaction
-from repository import TransactionRepository
-from exceptions import DuplicateTransactionError
+try:
+    from models import Transaction
+    from repository import TransactionRepository
+    from exceptions import DuplicateTransactionError
+except ImportError:
+    from backend.transaction.models import Transaction
+    from backend.transaction.repository import TransactionRepository
+    from backend.transaction.exceptions import DuplicateTransactionError
 
 
 class TransactionService:

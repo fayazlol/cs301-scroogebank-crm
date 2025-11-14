@@ -7,10 +7,16 @@ import sys
 
 from io import StringIO
 
-from models import Transaction
-from service import TransactionService
-from exceptions import SFTPConnectionError
-from sqs_logger import initialize_sqs_logger
+try:
+    from models import Transaction
+    from service import TransactionService
+    from exceptions import SFTPConnectionError
+    from sqs_logger import initialize_sqs_logger
+except ImportError:
+    from backend.transaction.models import Transaction
+    from backend.transaction.service import TransactionService
+    from backend.transaction.exceptions import SFTPConnectionError
+    from backend.transaction.sqs_logger import initialize_sqs_logger
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)

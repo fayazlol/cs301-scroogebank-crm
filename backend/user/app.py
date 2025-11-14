@@ -7,16 +7,28 @@ from typing import Any, Dict
 from flask import Flask, jsonify, request, g
 from flask_cors import CORS
 
-from repository import UserRepository
-from service import UserService, get_user_log_handler
-from model import User
-from exceptions import (
-    UserNotFoundError,
-    InvalidUserDataError,
-    UserAlreadyExistsError,
-    CannotDeleteUserError,
-)
-from decorators import require_admin
+try:
+    from repository import UserRepository
+    from service import UserService, get_user_log_handler
+    from model import User
+    from exceptions import (
+        UserNotFoundError,
+        InvalidUserDataError,
+        UserAlreadyExistsError,
+        CannotDeleteUserError,
+    )
+    from decorators import require_admin
+except ImportError:
+    from backend.user.repository import UserRepository
+    from backend.user.service import UserService, get_user_log_handler
+    from backend.user.model import User
+    from backend.user.exceptions import (
+        UserNotFoundError,
+        InvalidUserDataError,
+        UserAlreadyExistsError,
+        CannotDeleteUserError,
+    )
+    from backend.user.decorators import require_admin
 
 # App setup
 app = Flask(__name__)

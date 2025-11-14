@@ -1,7 +1,19 @@
 from typing import Dict, Any, Optional, List
 from abc import ABC, abstractmethod
-from model import User, UserRole
-from exceptions import InvalidUserDataError
+
+try:
+    # Lambda-style
+    from model import User, UserRole
+    from exceptions import InvalidUserDataError
+except ImportError:
+    try:
+        # Package-style
+        from ..model import User, UserRole
+        from ..exceptions import InvalidUserDataError
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model import User, UserRole
+        from backend.user.exceptions import InvalidUserDataError
 
 
 class Validator(ABC):

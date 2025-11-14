@@ -1,6 +1,18 @@
 from typing import Protocol
-from model import User, UserRole
-from exceptions import CannotDeleteUserError, InvalidUserDataError
+
+try:
+    # Lambda-style
+    from model import User, UserRole
+    from exceptions import CannotDeleteUserError, InvalidUserDataError
+except ImportError:
+    try:
+        # Package-style
+        from ..model import User, UserRole
+        from ..exceptions import CannotDeleteUserError, InvalidUserDataError
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model import User, UserRole
+        from backend.user.exceptions import CannotDeleteUserError, InvalidUserDataError
 
 
 class UserAccessPolicy(Protocol):
