@@ -73,11 +73,6 @@ export function ActivityLog() {
 
   useEffect(() => {
     fetchActivities(true)
-  }, [])
-
-  // Reset and fetch when action filter changes
-  useEffect(() => {
-    fetchActivities(true)
   }, [actionFilter])
 
   const fetchActivities = async (reset: boolean = false) => {

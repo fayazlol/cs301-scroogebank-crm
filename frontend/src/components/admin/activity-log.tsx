@@ -94,12 +94,7 @@ export function ActivityLog() {
 
   useEffect(() => {
     fetchActivities(true)
-  }, [activeTab])
-
-  // Reset and fetch when action filter changes
-  useEffect(() => {
-    fetchActivities(true)
-  }, [actionFilter])
+  }, [activeTab, actionFilter])
 
   const fetchActivities = async (reset: boolean = false) => {
     try {
