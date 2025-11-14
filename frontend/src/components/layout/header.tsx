@@ -44,15 +44,18 @@ export function Header({ onMenuToggle, isMenuOpen = false }: HeaderProps) {
       <div className="flex h-14 sm:h-16 items-center px-3 sm:px-6 justify-between">
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Mobile Menu Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden cursor-pointer"
-            onClick={onMenuToggle}
-            aria-label="Toggle menu"
-          >
-            {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+          {onMenuToggle && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden cursor-pointer flex-shrink-0"
+              onClick={onMenuToggle}
+              aria-label="Toggle menu"
+              type="button"
+            >
+              {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          )}
           
           <div className="flex items-center gap-1 sm:gap-2">
             <h1 className="text-base sm:text-xl font-bold truncate">Scrooge Global Bank</h1>

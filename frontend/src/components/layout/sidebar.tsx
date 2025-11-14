@@ -22,7 +22,23 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     if (isOpen && onClose) {
       onClose()
     }
-  }, [pathname])
+  }, [pathname, isOpen, onClose])
+
+  // Prevent body scroll when sidebar is open on mobile
+  useEffect(() => {
+    if (isOpen) {
+      // Lock body scroll on mobile
+      document.body.style.overflow = 'hidden'
+    } else {
+      // Restore body scroll
+      document.body.style.overflow = ''
+    }
+    
+    return () => {
+      // Cleanup: restore scroll on unmount
+      document.body.style.overflow = ''
+    }
+  }, [isOpen])
 
   if (!user) return null
 
@@ -67,23 +83,25 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   return (
     <>
       {/* Mobile backdrop */}
-      {isOpen && (
+      {isOpen && onClose && (
         <div
           className="fixed inset-0 bg-black/50 z-40 md:hidden"
           onClick={onClose}
+          aria-hidden="true"
         />
       )}
       
       {/* Sidebar */}
-      <div
+      <aside
         className={cn(
-          "fixed md:static top-0 left-0 z-50 md:z-auto",
-          "w-64 border-r bg-card",
-          "h-[calc(100vh-4rem)] md:h-[calc(100vh-4rem)]",
+          "fixed md:static top-14 sm:top-16 md:top-0 left-0 z-50 md:z-auto",
+          "w-64 border-r bg-card shadow-lg md:shadow-none",
+          "h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] md:h-[calc(100vh-4rem)]",
           "transform transition-transform duration-300 ease-in-out",
           "md:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
+        aria-label="Navigation sidebar"
       >
         <div className="p-3 sm:p-4 space-y-1 sm:space-y-2 h-full overflow-y-auto">
           {routes.map((route) => (
@@ -105,7 +123,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             </Button>
           ))}
         </div>
-      </div>
+      </aside>
     </>
   )
 }
