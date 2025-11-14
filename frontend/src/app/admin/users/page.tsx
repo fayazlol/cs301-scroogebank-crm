@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Filter } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { UserManagementDialog } from "@/components/admin/user-management-dialog"
@@ -124,7 +123,7 @@ export default function ManageUsersPage() {
                 </CardHeader>
                 <CardContent>
                   {/* Search and Filter Bar */}
-                  <div className="mb-6 flex gap-4">
+                  <div className="mb-6 flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -134,71 +133,36 @@ export default function ManageUsersPage() {
                         className="pl-9"
                       />
                     </div>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className="gap-2">
-                          <Filter className="h-4 w-4" />
-                          Filter
-                          {(roleFilter || statusFilter) && (
-                            <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                              {(roleFilter ? 1 : 0) + (statusFilter ? 1 : 0)}
-                            </span>
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-64" align="end">
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-medium">Filters</h4>
-                            {(roleFilter || statusFilter) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setRoleFilter(null)
-                                  setStatusFilter(null)
-                                }}
-                                className="h-8 px-2 text-xs"
-                              >
-                                Clear
-                              </Button>
-                            )}
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-sm font-medium">Role</Label>
-                            <Select
-                              value={roleFilter || "all"}
-                              onValueChange={(value) => setRoleFilter(value === "all" ? null : value)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="all">All Roles</SelectItem>
-                                <SelectItem value="Admin">Administrator</SelectItem>
-                                <SelectItem value="Agent">Agent</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-sm font-medium">Status</Label>
-                            <Select
-                              value={statusFilter || "all"}
-                              onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="all">All Status</SelectItem>
-                                <SelectItem value="Active">Active</SelectItem>
-                                <SelectItem value="Disabled">Disabled</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                    {/* Role Filter */}
+                    <Select
+                      value={roleFilter || "all"}
+                      onValueChange={(value) => setRoleFilter(value === "all" ? null : value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <Filter className="h-4 w-4 mr-2" />
+                        <SelectValue placeholder="All Roles" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Roles</SelectItem>
+                        <SelectItem value="Admin">Administrator</SelectItem>
+                        <SelectItem value="Agent">Agent</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {/* Status Filter */}
+                    <Select
+                      value={statusFilter || "all"}
+                      onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
+                    >
+                      <SelectTrigger className="w-full sm:w-[180px]">
+                        <Filter className="h-4 w-4 mr-2" />
+                        <SelectValue placeholder="All Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Disabled">Disabled</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {/* Loading State */}
