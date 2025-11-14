@@ -316,9 +316,15 @@ def get_user_activities(
                     f"Fetch {fetch_count}: Collected {len(all_items)} items, enough for limit {limit}")
                 break
 
-        # Trim to exactly the limit requested
-        items = all_items[:limit]
-        has_more_items = len(all_items) > limit
+        # When filtering, return all collected items (don't trim) to preserve pagination
+        # When not filtering, trim to exact limit
+        if has_filters:
+            items = all_items  # Return all collected items
+            logger.info(
+                f"Filtering enabled: returning all {len(items)} collected items")
+        else:
+            items = all_items[:limit]  # Trim to exact limit
+            logger.info(f"No filters: trimming to {len(items)} items")
 
         # Parse and format activities
         activities = []
@@ -338,7 +344,6 @@ def get_user_activities(
             logger.info(
                 f"Last activity ID: {activities[-1].get('activity_id')}")
             logger.info(f"Total activities being returned: {len(activities)}")
-            logger.info(f"Has more items in current batch: {has_more_items}")
             logger.info(
                 f"DynamoDB current_last_key exists: {current_last_key is not None}")
 
@@ -353,26 +358,16 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token ONLY if there's more data available
-        # For filtered results: If we trimmed items OR there's more data from DynamoDB
-        # For non-filtered results: Only if there's more data from DynamoDB
-        if len(activities) > 0:
-            # When we have more items (either trimmed or from DynamoDB), create next_token
-            # from the last item we're actually returning
-            if has_more_items or current_last_key:
-                # Build pagination token from the last activity being returned
-                last_activity = activities[-1]
-                next_token = {
-                    'activity_id': last_activity.get('activity_id'),
-                    'timestamp': last_activity.get('timestamp')
-                }
-                result['next_token'] = next_token
-                logger.info(
-                    f"Including next_token from last returned item (has_more_items={has_more_items}, current_last_key exists={current_last_key is not None})")
-            else:
-                logger.info("No next_token - this is the last page")
+        # Include pagination token ONLY if DynamoDB has more data
+        # We can only use DynamoDB's LastEvaluatedKey, not construct our own
+        if len(activities) > 0 and current_last_key:
+            # Use DynamoDB's LastEvaluatedKey directly
+            result['next_token'] = current_last_key
+            logger.info(
+                f"Including next_token from DynamoDB LastEvaluatedKey")
         else:
-            logger.info("No next_token - no activities to show")
+            logger.info(
+                f"No next_token - no more data (activities={len(activities)}, current_last_key={current_last_key is not None})")
 
         return result
 
