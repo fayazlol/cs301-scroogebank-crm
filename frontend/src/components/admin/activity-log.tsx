@@ -143,19 +143,25 @@ export function ActivityLog() {
 
       setActivities(sortedActivities)
 
-      // Store token for next page if it exists AND there are activities
+      // Only store token and enable Next if we have BOTH a token AND activities
+      // This prevents "Next" button on empty filtered results
       if (response?.next_token && newActivities.length > 0) {
         const newTokens = new Map(pageTokens)
         newTokens.set(page + 1, response.next_token)
         setPageTokens(newTokens)
         console.log('Storing token for page', page + 1, ':', response.next_token)
-        // Don't set totalPages yet - we don't know how many pages there are
-        // Just ensure we can go to at least page + 1
+        // Allow at least one more page
         setTotalPages(Math.max(totalPages, page + 1))
       } else {
-        // No more data - this is the last page
-        console.log('No more data - setting totalPages to', page)
+        // No more data OR no results - this is the last page
+        console.log('Last page - no token or no results')
         setTotalPages(page)
+        // Clear any tokens for pages beyond current
+        const newTokens = new Map(pageTokens)
+        newTokens.forEach((_, p) => {
+          if (p > page) newTokens.delete(p)
+        })
+        setPageTokens(newTokens)
       }
     } catch (err) {
       console.error("Failed to fetch activities:", err)

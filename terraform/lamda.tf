@@ -77,12 +77,20 @@ module "user_lambda" {
   enable_cognito_permissions = true
   cognito_user_pool_arn      = module.cognito.user_pool_arn
 
+  # Grant permissions to send messages to both queue and DLQ for logging
+  sqs_send_message_arns = [
+    module.logging_queue.queue_arn,
+    module.logging_queue.dlq_arn
+  ]
+
   # Environment variables for user management
   environment_variables = {
     COGNITO_USER_POOL_ID     = module.cognito.user_pool_id
     COGNITO_CLIENT_ID        = module.cognito.user_pool_client_id
     COGNITO_DOMAIN           = module.cognito.cognito_domain_url
     FLASK_SECRET_KEY         = var.flask_secret_key
+    SQS_LOG_QUEUE_URL        = module.logging_queue.queue_url
+    SQS_LOG_DLQ_URL          = module.logging_queue.dlq_url
   }
 
   enable_schedule = false
@@ -97,7 +105,7 @@ module "user_lambda" {
     Purpose = "Manage admin and agent users in Cognito"
   }
 
-  depends_on = [module.cognito]
+  depends_on = [module.cognito, module.logging_queue]
 }
 
 # User Authentication Lambda 
@@ -321,5 +329,8 @@ module "logging_queue" {
   allowed_sender_arns = [
     module.ecs_services["client"].task_role_arn,
     module.ecs_services["account"].task_role_arn
+    # Note: Lambda functions (transaction_lambda, user_lambda) have IAM permissions
+    # via sqs_send_message_arns parameter, so they don't need to be in the queue policy
+    # to avoid circular dependency
   ]
 }

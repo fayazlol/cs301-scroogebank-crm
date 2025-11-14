@@ -206,6 +206,9 @@ def get_user_activities(
     For admins: Get all system activities
     Supports filtering by event_type, activity_type, and pagination
 
+    When filters are applied, keeps fetching until we get the requested number of filtered items
+    or run out of data. This ensures consistent page sizes even with sparse filtered data.
+
     Args:
         user_id: Filter by user ID (for agent view)
         limit: Maximum number of activities to return
@@ -218,72 +221,103 @@ def get_user_activities(
     """
     try:
         table = user_activity_table
+        has_filters = event_type is not None or activity_type is not None
 
-        # Build base parameters (common to both query and scan)
-        params = {
-            'Limit': limit
-        }
+        # Accumulate results when filtering
+        all_items = []
+        current_last_key = last_evaluated_key
+        fetch_count = 0
+        max_fetches = 10  # Safety limit to prevent infinite loops
 
-        # Add pagination token if provided
-        if last_evaluated_key:
+        # Keep fetching until we have enough items or run out of data
+        while len(all_items) < limit and fetch_count < max_fetches:
+            fetch_count += 1
+
+            # Build parameters for this fetch
+            params = {
+                # Fetch more when filtering to reduce round trips
+                'Limit': limit if not has_filters else limit * 3
+            }
+
+            # Add pagination token if provided
+            if current_last_key:
+                logger.info(
+                    f"Fetch {fetch_count}: Using ExclusiveStartKey: {current_last_key}")
+                params['ExclusiveStartKey'] = current_last_key
+            else:
+                logger.info(f"Fetch {fetch_count}: Starting from beginning")
+
+            if user_id:
+                # Agent: Query by user_id using GSI
+                params['IndexName'] = 'UserActivityIndex'
+                params['KeyConditionExpression'] = Key('user_id').eq(user_id)
+                # Sort by timestamp descending (only valid for Query)
+                params['ScanIndexForward'] = False
+
+                # Add filter expressions for event_type and/or activity_type if specified
+                filter_conditions = []
+                if event_type:
+                    filter_conditions.append(Attr('event_type').eq(event_type))
+                if activity_type:
+                    filter_conditions.append(
+                        Attr('activity_type').eq(activity_type))
+
+                if filter_conditions:
+                    # Combine multiple conditions with AND
+                    filter_expr = filter_conditions[0]
+                    for condition in filter_conditions[1:]:
+                        filter_expr = filter_expr & condition
+                    params['FilterExpression'] = filter_expr
+
+                response = table.query(**params)
+            else:
+                # Admin: Scan all activities
+                # Note: Scan does not support ScanIndexForward parameter
+                # Add filter expressions for event_type and/or activity_type if specified
+                filter_conditions = []
+                if event_type:
+                    filter_conditions.append(Attr('event_type').eq(event_type))
+                if activity_type:
+                    filter_conditions.append(
+                        Attr('activity_type').eq(activity_type))
+
+                if filter_conditions:
+                    # Combine multiple conditions with AND
+                    filter_expr = filter_conditions[0]
+                    for condition in filter_conditions[1:]:
+                        filter_expr = filter_expr & condition
+                    params['FilterExpression'] = filter_expr
+
+                response = table.scan(**params)
+
             logger.info(
-                f"Using ExclusiveStartKey for pagination: {last_evaluated_key}")
-            params['ExclusiveStartKey'] = last_evaluated_key
-        else:
-            logger.info("No pagination token - starting from beginning")
-
-        if user_id:
-            # Agent: Query by user_id using GSI
-            params['IndexName'] = 'UserActivityIndex'
-            params['KeyConditionExpression'] = Key('user_id').eq(user_id)
-            # Sort by timestamp descending (only valid for Query)
-            params['ScanIndexForward'] = False
-
-            # Add filter expressions for event_type and/or activity_type if specified
-            filter_conditions = []
-            if event_type:
-                filter_conditions.append(Attr('event_type').eq(event_type))
-            if activity_type:
-                filter_conditions.append(
-                    Attr('activity_type').eq(activity_type))
-
-            if filter_conditions:
-                # Combine multiple conditions with AND
-                filter_expr = filter_conditions[0]
-                for condition in filter_conditions[1:]:
-                    filter_expr = filter_expr & condition
-                params['FilterExpression'] = filter_expr
-
-            response = table.query(**params)
-        else:
-            # Admin: Scan all activities
-            # Note: Scan does not support ScanIndexForward parameter
-            # Add filter expressions for event_type and/or activity_type if specified
-            filter_conditions = []
-            if event_type:
-                filter_conditions.append(Attr('event_type').eq(event_type))
-            if activity_type:
-                filter_conditions.append(
-                    Attr('activity_type').eq(activity_type))
-
-            if filter_conditions:
-                # Combine multiple conditions with AND
-                filter_expr = filter_conditions[0]
-                for condition in filter_conditions[1:]:
-                    filter_expr = filter_expr & condition
-                params['FilterExpression'] = filter_expr
-
-            response = table.scan(**params)
-
-        logger.info(
-            f"DynamoDB returned {len(response.get('Items', []))} items")
-        logger.info(
-            f"DynamoDB LastEvaluatedKey present: {'LastEvaluatedKey' in response}")
-        if 'LastEvaluatedKey' in response:
+                f"Fetch {fetch_count}: DynamoDB returned {len(response.get('Items', []))} items")
             logger.info(
-                f"DynamoDB LastEvaluatedKey: {response['LastEvaluatedKey']}")
+                f"Fetch {fetch_count}: LastEvaluatedKey present: {'LastEvaluatedKey' in response}")
 
-        items = response.get('Items', [])
+            items = response.get('Items', [])
+            all_items.extend(items)
+
+            # Update the last evaluated key for next iteration
+            current_last_key = response.get('LastEvaluatedKey')
+
+            # If no filters, return after first fetch (original behavior)
+            if not has_filters:
+                break
+
+            # If no more data, stop fetching
+            if not current_last_key:
+                logger.info(f"Fetch {fetch_count}: No more data available")
+                break
+
+            # If we have enough items, stop fetching
+            if len(all_items) >= limit:
+                logger.info(
+                    f"Fetch {fetch_count}: Collected {len(all_items)} items, enough for limit {limit}")
+                break
+
+        # Trim to exactly the limit requested
+        items = all_items[:limit]
 
         # Parse and format activities
         activities = []
@@ -302,6 +336,7 @@ def get_user_activities(
                 f"First activity ID: {activities[0].get('activity_id')}")
             logger.info(
                 f"Last activity ID: {activities[-1].get('activity_id')}")
+            logger.info(f"Total activities being returned: {len(activities)}")
 
         # IMPORTANT: Do NOT sort results when using pagination!
         # Sorting breaks DynamoDB pagination by reordering items after they've been fetched.
@@ -314,9 +349,14 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token if there are more results
-        if 'LastEvaluatedKey' in response:
-            result['next_token'] = response['LastEvaluatedKey']
+        # Include pagination token ONLY if we have items AND there's more data
+        # This prevents showing "Next" button on empty filtered pages
+        if current_last_key and len(activities) > 0:
+            result['next_token'] = current_last_key
+            logger.info(
+                "Including next_token in response (more data available)")
+        else:
+            logger.info("No next_token (either no items or no more data)")
 
         return result
 
