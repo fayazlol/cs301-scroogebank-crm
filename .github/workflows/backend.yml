@@ -51,7 +51,7 @@ jobs:
                   DB_PASSWORD: test_password
                   USE_IAM_AUTH: "false"
               run: |
-                  pytest tests/client tests/account -v --tb=short
+                  pytest tests/ -v
 
     build-and-push:
         runs-on: ubuntu-latest

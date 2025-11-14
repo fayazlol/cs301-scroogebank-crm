@@ -62,7 +62,7 @@ jobs:
                   DB_PASSWORD: test_password
                   USE_IAM_AUTH: "false"
               run: |
-                  pytest tests/ -v --tb=short
+                  pytest tests/ -v
 
     deploy:
         runs-on: ubuntu-latest
