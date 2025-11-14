@@ -240,8 +240,9 @@ def get_user_activities(
             if event_type:
                 filter_conditions.append(Attr('event_type').eq(event_type))
             if activity_type:
-                filter_conditions.append(Attr('activity_type').eq(activity_type))
-            
+                filter_conditions.append(
+                    Attr('activity_type').eq(activity_type))
+
             if filter_conditions:
                 # Combine multiple conditions with AND
                 filter_expr = filter_conditions[0]
@@ -258,8 +259,9 @@ def get_user_activities(
             if event_type:
                 filter_conditions.append(Attr('event_type').eq(event_type))
             if activity_type:
-                filter_conditions.append(Attr('activity_type').eq(activity_type))
-            
+                filter_conditions.append(
+                    Attr('activity_type').eq(activity_type))
+
             if filter_conditions:
                 # Combine multiple conditions with AND
                 filter_expr = filter_conditions[0]
@@ -282,8 +284,10 @@ def get_user_activities(
 
             activities.append(item)
 
-        # Sort by timestamp descending (in case scan returned unordered)
-        activities.sort(key=lambda x: x.get('timestamp', 0), reverse=True)
+        # IMPORTANT: Do NOT sort results when using pagination!
+        # Sorting breaks DynamoDB pagination by reordering items after they've been fetched.
+        # For proper sorted pagination, use a GSI with timestamp as sort key.
+        # For now, accept results in DynamoDB's natural order.
 
         # Build response
         result = {

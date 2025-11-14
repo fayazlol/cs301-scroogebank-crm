@@ -90,6 +90,12 @@ export function ActivityLog() {
   const [actionFilter, setActionFilter] = useState<string>("all")
   const [searchQuery, setSearchQuery] = useState("")
 
+  // Reset action filter when tab changes
+  const handleTabChange = (value: string) => {
+    setActiveTab(value)
+    setActionFilter("all") // Reset filter when changing tabs
+  }
+
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1)
@@ -125,17 +131,31 @@ export function ActivityLog() {
 
       const newActivities = response?.activities || []
       console.log('Admin activities to display:', newActivities.length, newActivities)
+      console.log('Next token received:', response?.next_token)
+      console.log('Current page:', page, 'Page tokens map:', Array.from(pageTokens.entries()))
 
-      setActivities(newActivities)
+      // Sort activities by timestamp descending (client-side)
+      const sortedActivities = [...newActivities].sort((a, b) => {
+        const timeA = a.timestamp || 0
+        const timeB = b.timestamp || 0
+        return timeB - timeA // Descending order (newest first)
+      })
 
-      // Store token for next page if it exists
-      if (response?.next_token) {
+      setActivities(sortedActivities)
+
+      // Store token for next page if it exists AND there are activities
+      if (response?.next_token && newActivities.length > 0) {
         const newTokens = new Map(pageTokens)
         newTokens.set(page + 1, response.next_token)
         setPageTokens(newTokens)
-        setTotalPages(page + 1) // At least one more page
+        console.log('Storing token for page', page + 1, ':', response.next_token)
+        // Don't set totalPages yet - we don't know how many pages there are
+        // Just ensure we can go to at least page + 1
+        setTotalPages(Math.max(totalPages, page + 1))
       } else {
-        setTotalPages(page) // This is the last page
+        // No more data - this is the last page
+        console.log('No more data - setting totalPages to', page)
+        setTotalPages(page)
       }
     } catch (err) {
       console.error("Failed to fetch activities:", err)
@@ -254,7 +274,7 @@ export function ActivityLog() {
       </CardHeader>
       <CardContent className="p-0">
         {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           <div className="border-b px-4 sm:px-6">
             <TabsList className="h-auto p-0 bg-transparent">
               <TabsTrigger
