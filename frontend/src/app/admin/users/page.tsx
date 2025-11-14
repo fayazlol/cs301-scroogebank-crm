@@ -101,22 +101,22 @@ export default function ManageUsersPage() {
         <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
           <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          <main className="flex-1 p-3 sm:p-6">
-            <div className="mx-auto max-w-7xl">
+          <main className="flex-1 p-3 sm:p-6 overflow-x-hidden">
+            <div className="mx-auto max-w-7xl w-full">
               {/* Header Section */}
               <div className="mb-4 sm:mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold">Manage Users</h1>
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-2xl sm:text-3xl font-bold truncate">Manage Users</h1>
                   <p className="mt-2 text-sm sm:text-base text-muted-foreground">
                     Create, view, update, and manage access for all Agents and Administrators
                   </p>
                 </div> 
                 <Button 
                   onClick={() => setShowUserDialog(true)} 
-                  className="cursor-pointer w-full sm:w-auto"
+                  className="cursor-pointer w-full sm:w-auto flex-shrink-0"
                 >
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Add New User
+                  <UserPlus className="h-4 w-4 mr-2 flex-shrink-0" />
+                  <span className="truncate">Add New User</span>
                 </Button>
               </div>
 
@@ -129,30 +129,30 @@ export default function ManageUsersPage() {
                 <CardContent>
                   {/* Search and Filter Bar */}
                   <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row gap-3">
-                    <div className="relative flex-1">
+                    <div className="relative flex-1 min-w-0">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         placeholder="Search by name, email, or username..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 text-sm sm:text-base"
+                        className="pl-9 text-sm sm:text-base w-full"
                       />
                     </div>
                     {/* Custom Filter Dropdown */}
-                    <div className="relative">
+                    <div className="relative flex-shrink-0">
                       <Button
                         variant="outline"
                         onClick={() => setFilterOpen(!filterOpen)}
-                        className="gap-2 w-full sm:w-auto"
+                        className="gap-2 w-full sm:w-auto min-w-[120px]"
                       >
-                        <Filter className="h-4 w-4" />
-                        Filters
+                        <Filter className="h-4 w-4 flex-shrink-0" />
+                        <span className="truncate">Filters</span>
                         {(roleFilter || statusFilter) && (
-                          <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                          <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground flex-shrink-0">
                             {(roleFilter ? 1 : 0) + (statusFilter ? 1 : 0)}
                           </span>
                         )}
-                        <ChevronDown className={`h-4 w-4 transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
+                        <ChevronDown className={`h-4 w-4 transition-transform flex-shrink-0 ${filterOpen ? 'rotate-180' : ''}`} />
                       </Button>
                       {filterOpen && (
                         <>
@@ -162,7 +162,7 @@ export default function ManageUsersPage() {
                             onClick={() => setFilterOpen(false)}
                           />
                           {/* Dropdown content */}
-                          <div className="absolute right-0 sm:right-0 left-0 sm:left-auto top-full mt-2 z-50 w-full sm:w-80 rounded-md border bg-popover p-4 shadow-md">
+                          <div className="absolute right-0 sm:right-0 left-0 sm:left-auto top-full mt-2 z-50 w-full sm:w-80 max-w-[calc(100vw-1.5rem)] sm:max-w-none rounded-md border bg-popover p-4 shadow-md">
                             <div className="space-y-4">
                               <div className="flex items-center justify-between">
                                 <h4 className="font-medium text-sm">Filter Users</h4>
