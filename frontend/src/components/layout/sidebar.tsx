@@ -1,15 +1,28 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
+import { useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { LayoutDashboard, Users, ArrowRightLeft, CreditCard, ListChecks } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 
-export function Sidebar() {
+interface SidebarProps {
+  isOpen?: boolean
+  onClose?: () => void
+}
+
+export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { user } = useAuth()
+
+  // Close sidebar when route changes on mobile
+  useEffect(() => {
+    if (isOpen && onClose) {
+      onClose()
+    }
+  }, [pathname])
 
   if (!user) return null
 
@@ -52,20 +65,47 @@ export function Sidebar() {
   const routes = user.role === "admin" ? adminRoutes : agentRoutes
 
   return (
-    <div className="w-64 border-r bg-card h-[calc(100vh-4rem)]">
-      <div className="p-4 space-y-2">
-        {routes.map((route) => (
-          <Button
-            key={route.href}
-            variant={pathname === route.href ? "secondary" : "ghost"}
-            className={cn("w-full justify-start cursor-pointer", pathname === route.href && "bg-secondary")}
-            onClick={() => router.push(route.href)}
-          >
-            <route.icon className="h-4 w-4 mr-2" />
-            {route.label}
-          </Button>
-        ))}
+    <>
+      {/* Mobile backdrop */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={onClose}
+        />
+      )}
+      
+      {/* Sidebar */}
+      <div
+        className={cn(
+          "fixed md:static top-0 left-0 z-50 md:z-auto",
+          "w-64 border-r bg-card",
+          "h-[calc(100vh-4rem)] md:h-[calc(100vh-4rem)]",
+          "transform transition-transform duration-300 ease-in-out",
+          "md:translate-x-0",
+          isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        )}
+      >
+        <div className="p-3 sm:p-4 space-y-1 sm:space-y-2 h-full overflow-y-auto">
+          {routes.map((route) => (
+            <Button
+              key={route.href}
+              variant={pathname === route.href ? "secondary" : "ghost"}
+              className={cn(
+                "w-full justify-start cursor-pointer",
+                "text-sm sm:text-base",
+                pathname === route.href && "bg-secondary"
+              )}
+              onClick={() => {
+                router.push(route.href)
+                if (onClose) onClose()
+              }}
+            >
+              <route.icon className="h-4 w-4 mr-2 flex-shrink-0" />
+              <span className="truncate">{route.label}</span>
+            </Button>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
