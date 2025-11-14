@@ -127,9 +127,10 @@ class TestLambdaHandler:
         from backend.log.lambda_handler import lambda_handler
         
         # Setup mock table with batch_writer
-        mock_table = Mock()
+        mock_table = MagicMock()
         mock_batch_writer = MagicMock()
         mock_table.batch_writer.return_value.__enter__.return_value = mock_batch_writer
+        mock_table.batch_writer.return_value.__exit__.return_value = None
         mock_get_table.return_value = mock_table
         
         # Mock process_audit_record to return valid results
@@ -169,9 +170,10 @@ class TestLambdaHandler:
         from backend.log.lambda_handler import lambda_handler
         
         # Setup mock table
-        mock_table = Mock()
+        mock_table = MagicMock()
         mock_batch_writer = MagicMock()
         mock_table.batch_writer.return_value.__enter__.return_value = mock_batch_writer
+        mock_table.batch_writer.return_value.__exit__.return_value = None
         mock_get_table.return_value = mock_table
         
         # Mock process_audit_record - 1 success, 1 failure
