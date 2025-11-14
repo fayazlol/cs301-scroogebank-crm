@@ -4,8 +4,8 @@ import uuid
 from typing import Dict, Any
 from datetime import datetime, timezone
 
-from .base_handler import BaseLogHandler
-from .helpers import get_unix_timestamp, clean_none_values
+from base_handler import BaseLogHandler
+from helpers import get_unix_timestamp, clean_none_values
 
 
 class UserActivityHandler(BaseLogHandler):
