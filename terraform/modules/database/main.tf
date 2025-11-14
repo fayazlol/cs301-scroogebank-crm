@@ -53,6 +53,9 @@ resource "aws_rds_cluster" "main" {
   skip_final_snapshot     = true
   deletion_protection     = false
   enable_http_endpoint    = false
+  
+  # Encryption at rest (AWS-managed keys)
+  storage_encrypted       = true
 
   # lifecycle {
   #   prevent_destroy = true
