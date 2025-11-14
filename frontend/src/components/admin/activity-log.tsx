@@ -93,6 +93,10 @@ export function ActivityLog() {
   const loadMoreRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    // Clear activities immediately when filter changes
+    setActivities([])
+    setNextToken(undefined)
+    setHasMore(true)
     fetchActivities(true)
   }, [activeTab, actionFilter])
 
