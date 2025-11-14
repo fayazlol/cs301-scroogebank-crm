@@ -43,53 +43,48 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
   }
 
   return (
-      <Card>
-        <CardHeader>
-          <CardTitle>My Clients</CardTitle>
-        </CardHeader>
-        <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Account ID</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Receiver/Sender</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedTransactions.map((transaction) => {
-              const statusVariant = getStatusVariant(transaction.transactionStatus)
+    <CardContent>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[120px]">Date</TableHead>
+            <TableHead>Account ID</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Receiver/Sender</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {paginatedTransactions.map((transaction) => {
+            const statusVariant = getStatusVariant(transaction.transactionStatus)
 
-              return (
-                <TableRow key={transaction.id}>
-                  <TableCell>{formatDate(transaction.transactionDate)}</TableCell>
-                  <TableCell className="font-mono text-sm">{transaction.accountId}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="capitalize">{transaction.transactionType}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{transaction.receiver || "N/A"}</TableCell>
-                  <TableCell className={`${getAmountClassName(transaction.transactionType)} text-right`}>
-                    {formatAmount(transaction.transactionAmount, transaction.transactionType)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant}>
-                      {transaction.transactionStatus}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </CardContent>
+            return (
+              <TableRow key={transaction.id}>
+                <TableCell className="w-[120px]">{formatDate(transaction.transactionDate)}</TableCell>
+                <TableCell className="font-mono text-sm">{transaction.accountId}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="capitalize">{transaction.transactionType}</span>
+                  </div>
+                </TableCell>
+                <TableCell>{transaction.receiver || "N/A"}</TableCell>
+                <TableCell className={`${getAmountClassName(transaction.transactionType)} text-right`}>
+                  {formatAmount(transaction.transactionAmount, transaction.transactionType)}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={statusVariant}>
+                    {transaction.transactionStatus}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between px-6 py-4">
+        <div className="flex items-center justify-between pt-4 mt-4 border-t">
           <p className="text-sm text-muted-foreground">
             Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} to{" "}
             {Math.min(currentPage * ITEMS_PER_PAGE, transactions.length)} of{" "}
@@ -102,6 +97,6 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
           />
         </div>
       )}
-    </Card>
+    </CardContent>
   )
 }
