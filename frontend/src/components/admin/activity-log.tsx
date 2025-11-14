@@ -146,9 +146,9 @@ export function ActivityLog() {
 
       setActivities(sortedActivities)
 
-      // Only store token and enable Next if we have BOTH a token AND activities
-      // This prevents "Next" button on empty filtered results
-      if (response?.next_token && newActivities.length > 0) {
+      // Store token ONLY if backend signals more data exists
+      // Backend only sends next_token when there's truly more data
+      if (response?.next_token) {
         const newTokens = new Map(pageTokens)
         newTokens.set(page + 1, response.next_token)
         setPageTokens(newTokens)
@@ -156,8 +156,8 @@ export function ActivityLog() {
         // Allow at least one more page
         setTotalPages(Math.max(totalPages, page + 1))
       } else {
-        // No more data OR no results - this is the last page
-        console.log('Last page - no token or no results')
+        // No token = this is the last page
+        console.log('Last page - no next_token from backend')
         setTotalPages(page)
         // Clear any tokens for pages beyond current
         const newTokens = new Map(pageTokens)

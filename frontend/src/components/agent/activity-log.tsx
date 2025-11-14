@@ -250,8 +250,8 @@ export function ActivityLog() {
           </div>
         </div>
 
-        <div className="flex flex-col" style={{ height: '650px' }}>
-          <ScrollArea className="flex-1 p-4 sm:p-6">
+        <div className="flex flex-col">
+          <ScrollArea className="p-4 sm:p-6" style={{ maxHeight: '650px' }}>
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />

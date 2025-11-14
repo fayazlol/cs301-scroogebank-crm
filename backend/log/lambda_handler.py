@@ -316,15 +316,11 @@ def get_user_activities(
                     f"Fetch {fetch_count}: Collected {len(all_items)} items, enough for limit {limit}")
                 break
 
-        # When filtering, return all collected items (don't trim) to preserve pagination
-        # When not filtering, trim to exact limit
-        if has_filters:
-            items = all_items  # Return all collected items
-            logger.info(
-                f"Filtering enabled: returning all {len(items)} collected items")
-        else:
-            items = all_items[:limit]  # Trim to exact limit
-            logger.info(f"No filters: trimming to {len(items)} items")
+        # Always trim to exact limit for consistent page size
+        # Even with filters, return exactly 'limit' items per page
+        items = all_items[:limit]
+        logger.info(
+            f"Trimming to {len(items)} items (limit={limit}, collected={len(all_items)})")
 
         # Parse and format activities
         activities = []
@@ -358,16 +354,18 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token ONLY if DynamoDB has more data
-        # We can only use DynamoDB's LastEvaluatedKey, not construct our own
-        if len(activities) > 0 and current_last_key:
+        # Include pagination token ONLY if we have more data
+        # Signal: we collected more items than limit OR DynamoDB has LastEvaluatedKey with full page
+        has_more_data = (len(all_items) > limit) or (
+            current_last_key and len(activities) == limit)
+        if has_more_data and current_last_key:
             # Use DynamoDB's LastEvaluatedKey directly
             result['next_token'] = current_last_key
             logger.info(
-                f"Including next_token from DynamoDB LastEvaluatedKey")
+                f"Including next_token (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
         else:
             logger.info(
-                f"No next_token - no more data (activities={len(activities)}, current_last_key={current_last_key is not None})")
+                f"No next_token - last page (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
 
         return result
 
