@@ -75,6 +75,11 @@ export function ActivityLog() {
     fetchActivities(true)
   }, [])
 
+  // Reset and fetch when action filter changes
+  useEffect(() => {
+    fetchActivities(true)
+  }, [actionFilter])
+
   const fetchActivities = async (reset: boolean = false) => {
     try {
       if (reset) {
@@ -102,6 +107,7 @@ export function ActivityLog() {
           user.id,
           50, // Fetch 50 at a time
           undefined, // No event_type filter for agent
+          actionFilter !== "all" ? actionFilter : undefined, // Pass activity_type filter
           reset ? undefined : nextToken
         )
       ]
@@ -188,13 +194,8 @@ export function ActivityLog() {
     }
   }
 
-  // Filter activities based on action filter and search query
+  // Filter activities based on search query only (action filter handled by backend)
   const filteredActivities = activities.filter(activity => {
-    // Action filter
-    if (actionFilter !== "all" && activity.activity_type !== actionFilter) {
-      return false
-    }
-
     // Search filter
     if (searchQuery) {
       const searchLower = searchQuery.toLowerCase()

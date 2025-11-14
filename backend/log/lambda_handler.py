@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import boto3
 from botocore.exceptions import ClientError
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Key, Attr
 
 from config import (
     USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
@@ -196,6 +196,7 @@ def get_user_activities(
     user_id: str = None,
     limit: int = 50,
     event_type: str = None,
+    activity_type: str = None,
     last_evaluated_key: Dict[str, Any] = None
 ) -> Dict[str, Any]:
     """
@@ -203,12 +204,13 @@ def get_user_activities(
 
     For agents: Filter by user_id (their own activities)
     For admins: Get all system activities
-    Supports filtering by event_type and pagination
+    Supports filtering by event_type, activity_type, and pagination
 
     Args:
         user_id: Filter by user ID (for agent view)
         limit: Maximum number of activities to return
         event_type: Filter by event type (e.g., 'client_profile_action', 'account_action', 'user_management_action')
+        activity_type: Filter by activity type (CREATE, UPDATE, DELETE, READ)
         last_evaluated_key: Pagination token from previous request
 
     Returns:
@@ -233,17 +235,37 @@ def get_user_activities(
             # Sort by timestamp descending (only valid for Query)
             params['ScanIndexForward'] = False
 
-            # Add filter expression for event_type if specified
+            # Add filter expressions for event_type and/or activity_type if specified
+            filter_conditions = []
             if event_type:
-                params['FilterExpression'] = Key('event_type').eq(event_type)
+                filter_conditions.append(Attr('event_type').eq(event_type))
+            if activity_type:
+                filter_conditions.append(Attr('activity_type').eq(activity_type))
+            
+            if filter_conditions:
+                # Combine multiple conditions with AND
+                filter_expr = filter_conditions[0]
+                for condition in filter_conditions[1:]:
+                    filter_expr = filter_expr & condition
+                params['FilterExpression'] = filter_expr
 
             response = table.query(**params)
         else:
             # Admin: Scan all activities
             # Note: Scan does not support ScanIndexForward parameter
-            # Add filter expression for event_type if specified
+            # Add filter expressions for event_type and/or activity_type if specified
+            filter_conditions = []
             if event_type:
-                params['FilterExpression'] = Key('event_type').eq(event_type)
+                filter_conditions.append(Attr('event_type').eq(event_type))
+            if activity_type:
+                filter_conditions.append(Attr('activity_type').eq(activity_type))
+            
+            if filter_conditions:
+                # Combine multiple conditions with AND
+                filter_expr = filter_conditions[0]
+                for condition in filter_conditions[1:]:
+                    filter_expr = filter_expr & condition
+                params['FilterExpression'] = filter_expr
 
             response = table.scan(**params)
 
@@ -305,6 +327,7 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             user_id = query.get("user_id")
             limit = int(query.get("limit", "50"))
             event_type = query.get("event_type")
+            activity_type = query.get("activity_type")
 
             # Parse pagination token if provided
             last_evaluated_key = None
@@ -325,6 +348,7 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 user_id=user_id,
                 limit=limit,
                 event_type=event_type,
+                activity_type=activity_type,
                 last_evaluated_key=last_evaluated_key
             )
 

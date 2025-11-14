@@ -31,18 +31,23 @@ class ActivityService {
      * @param userId - The user ID to filter activities
      * @param limit - Maximum number of activities to return (default: 50)
      * @param eventType - Filter by event type (optional)
+     * @param activityType - Filter by activity type: CREATE, UPDATE, DELETE, READ (optional)
      * @param nextToken - Pagination token from previous request (optional)
      */
     async getActivitiesForUser(
         userId: string,
         limit: number = 50,
         eventType?: string,
+        activityType?: string,
         nextToken?: string
     ): Promise<ActivityResponse> {
         try {
             let url = `/api/logs?user_id=${userId}&limit=${limit}`
             if (eventType) {
                 url += `&event_type=${eventType}`
+            }
+            if (activityType) {
+                url += `&activity_type=${activityType}`
             }
             if (nextToken) {
                 url += `&next_token=${encodeURIComponent(nextToken)}`
@@ -78,17 +83,22 @@ class ActivityService {
      * Get all activities (admin view)
      * @param limit - Maximum number of activities to return (default: 50)
      * @param eventType - Filter by event type (optional)
+     * @param activityType - Filter by activity type: CREATE, UPDATE, DELETE, READ (optional)
      * @param nextToken - Pagination token from previous request (optional)
      */
     async getAllActivities(
         limit: number = 50,
         eventType?: string,
+        activityType?: string,
         nextToken?: string
     ): Promise<ActivityResponse> {
         try {
             let url = `/api/logs?limit=${limit}`
             if (eventType) {
                 url += `&event_type=${eventType}`
+            }
+            if (activityType) {
+                url += `&activity_type=${activityType}`
             }
             if (nextToken) {
                 url += `&next_token=${encodeURIComponent(nextToken)}`
