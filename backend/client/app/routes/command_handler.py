@@ -10,32 +10,20 @@ Follows Command Pattern and Template Method Pattern:
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Dict
 import logging
-import traceback
-from flask import request, jsonify, g
+from flask import request, g
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError, OperationalError, DatabaseError
 from pydantic import ValidationError
 from app.database.connection import get_db_session
 from app.services import ClientService
 from app.services.log_handler import get_client_log_handler
 from app.services.email_handler import get_client_email_handler
+from app.services.error_handler import get_client_error_handler
 from app.models.client import ClientCreate, ClientUpdate
 from app.models.enums import VerificationStatus
 from app.utils.date_parser import DateParser
 from app.utils.field_comparator import FieldComparator
 from app.utils.validation_error_handler import extract_validation_error_message
-from app.exceptions.client_exceptions import (
-    ClientNotFoundError,
-    DuplicateEmailError,
-    DuplicatePhoneError,
-    InvalidClientDataError,
-    InvalidDateOfBirthError,
-    InvalidPhoneFormatError,
-    InvalidNameError,
-    InvalidPostalCodeError,
-    InvalidCountryError,
-    InvalidGenderError
-)
+from app.exceptions.client_exceptions import ClientNotFoundError
 
 
 class RouteCommand(ABC):
@@ -50,6 +38,7 @@ class RouteCommand(ABC):
     def __init__(self):
         self.session: Optional[Session] = None
         self.service: Optional[ClientService] = None
+        self.error_handler = get_client_error_handler()
     
     def _get_user_id_from_session(self) -> Optional[str]:
         """
@@ -135,7 +124,11 @@ class RouteCommand(ABC):
     def _handle_error(self, error: Exception) -> tuple[Dict[str, str], int]:
         """
         Handle errors with appropriate HTTP status codes.
-        All validation errors are returned to the frontend with clear messages.
+        Delegates to ErrorHandler for extensible error handling.
+        
+        Follows Open/Closed Principle:
+        - Can extend error handling by registering new exceptions in ErrorHandler
+        - Base class doesn't need modification for new exception types
         
         Args:
             error: Exception that occurred
@@ -143,51 +136,7 @@ class RouteCommand(ABC):
         Returns:
             tuple: (error_response, status_code)
         """
-        # 404 - Not Found errors
-        if isinstance(error, ClientNotFoundError):
-            return {'error': str(error)}, 404
-        
-        # 409 - Conflict errors (duplicates)
-        elif isinstance(error, (DuplicateEmailError, DuplicatePhoneError)):
-            return {'error': str(error)}, 409
-        
-        # 400 - Bad Request errors (validation failures)
-        elif isinstance(error, (
-            InvalidClientDataError,
-            InvalidDateOfBirthError,
-            InvalidPhoneFormatError,
-            InvalidNameError,
-            InvalidPostalCodeError,
-            InvalidCountryError,
-            InvalidGenderError,
-            ValueError
-        )):
-            return {'error': str(error)}, 400
-        
-        # 500 - Database errors
-        elif isinstance(error, (IntegrityError, OperationalError, DatabaseError)):
-            logger = logging.getLogger(__name__)
-            logger.error(f"Database error: {type(error).__name__}: {str(error)}", exc_info=True)
-            # Extract meaningful error message from database error
-            error_message = str(error.orig) if hasattr(error, 'orig') else str(error)
-            return {'error': f"Database error: {error_message}"}, 500
-        
-        else:
-            # Log unexpected errors for debugging
-            logger = logging.getLogger(__name__)
-            logger.error(f"Unexpected error: {type(error).__name__}: {str(error)}")
-            logger.error(traceback.format_exc())
-            
-            # Return actual error message for better debugging
-            # In production, you might want to hide details, but for now show the error
-            error_message = str(error) if str(error) else 'Internal server error'
-            
-            # Provide context based on error type
-            error_type_name = type(error).__name__
-            if 'AttributeError' in error_type_name or 'TypeError' in error_type_name:
-                error_message = f"Application error: {error_message}"
-            
-            return {'error': error_message}, 500
+        return self.error_handler.handle_error(error)
 
 
 class CreateClientCommand(RouteCommand):
