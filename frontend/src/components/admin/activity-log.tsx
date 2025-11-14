@@ -149,7 +149,8 @@ export function ActivityLog() {
       // Store token ONLY if backend signals more data exists
       // Backend only sends next_token when there's truly more data
       if (response?.next_token) {
-        const newTokens = new Map(pageTokens)
+        // If page 1, start fresh to avoid stale tokens from other tabs
+        const newTokens = page === 1 ? new Map() : new Map(pageTokens)
         newTokens.set(page + 1, response.next_token)
         setPageTokens(newTokens)
         console.log('Storing token for page', page + 1, ':', response.next_token)
@@ -160,7 +161,7 @@ export function ActivityLog() {
         console.log('Last page - no next_token from backend')
         setTotalPages(page)
         // Clear any tokens for pages beyond current
-        const newTokens = new Map(pageTokens)
+        const newTokens = page === 1 ? new Map() : new Map(pageTokens)
         newTokens.forEach((_, p) => {
           if (p > page) newTokens.delete(p)
         })
