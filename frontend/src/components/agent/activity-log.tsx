@@ -11,7 +11,7 @@ import { getUser } from "@/lib/auth"
 import { fetchClientsForAgent } from "@/lib/clients-service"
 import { formatDistanceToNow } from "date-fns"
 import { Filter, Loader2, RefreshCw, Search } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 
 /**
  * Helper function to format the activity into a concise, human-readable sentence
@@ -56,39 +56,29 @@ function getDetailedChanges(attributes_changed?: Record<string, { before: string
 export function ActivityLog() {
   const [activities, setActivities] = useState<UserActivity[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [clientNames, setClientNames] = useState<Map<string, string>>(new Map())
-  const [nextToken, setNextToken] = useState<string | undefined>()
-  const [hasMore, setHasMore] = useState(true)
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [pageTokens, setPageTokens] = useState<Map<number, string>>(new Map())
+  const itemsPerPage = 10
 
   // Filters
   const [actionFilter, setActionFilter] = useState<string>("all")
   const [searchQuery, setSearchQuery] = useState("")
 
-  // Ref for infinite scroll
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const observerRef = useRef<IntersectionObserver | null>(null)
-  const loadMoreRef = useRef<HTMLDivElement>(null)
-
+  // Reset to page 1 when filters change
   useEffect(() => {
-    // Clear activities immediately when filter changes
-    setActivities([])
-    setNextToken(undefined)
-    setHasMore(true)
-    fetchActivities(true)
+    setCurrentPage(1)
+    setPageTokens(new Map())
+    fetchActivities(1, true)
   }, [actionFilter])
 
-  const fetchActivities = async (reset: boolean = false) => {
+  const fetchActivities = async (page: number, fetchClients: boolean = false) => {
     try {
-      if (reset) {
-        setLoading(true)
-        setActivities([])
-        setNextToken(undefined)
-        setHasMore(true)
-      } else {
-        setLoadingMore(true)
-      }
+      setLoading(true)
       setError(null)
 
       // Get current user
@@ -96,22 +86,24 @@ export function ActivityLog() {
       if (!user) {
         setError("User not authenticated")
         setLoading(false)
-        setLoadingMore(false)
         return
       }
+
+      // Get token for the requested page (undefined for page 1)
+      const nextToken = page > 1 ? pageTokens.get(page) : undefined
 
       // Fetch activities and clients in parallel (only on first load)
       const fetchPromises: [Promise<any>, Promise<any>?] = [
         activityService.getActivitiesForUser(
           user.id,
-          50, // Fetch 50 at a time
+          itemsPerPage,
           undefined, // No event_type filter for agent
-          actionFilter !== "all" ? actionFilter : undefined, // Pass activity_type filter
-          reset ? undefined : nextToken
+          actionFilter !== "all" ? actionFilter : undefined,
+          nextToken
         )
       ]
 
-      if (reset) {
+      if (fetchClients) {
         fetchPromises.push(fetchClientsForAgent())
       }
 
@@ -121,7 +113,7 @@ export function ActivityLog() {
       console.log('Agent activity fetch result:', activityResponse)
 
       // Build client name map on first load
-      if (reset && results[1]) {
+      if (fetchClients && results[1]) {
         const clients = results[1] as any[]
         const nameMap = new Map<string, string>()
         clients.forEach((client: any) => {
@@ -130,53 +122,33 @@ export function ActivityLog() {
         setClientNames(nameMap)
       }
 
-      // Ensure activities array exists
       const newActivities = activityResponse?.activities || []
       console.log('Agent activities to display:', newActivities.length, newActivities)
 
-      if (reset) {
-        setActivities(newActivities)
-      } else {
-        setActivities(prev => [...prev, ...newActivities])
-      }
+      setActivities(newActivities)
 
-      setNextToken(activityResponse?.next_token)
-      setHasMore(!!activityResponse?.next_token)
+      // Store token for next page if it exists
+      if (activityResponse?.next_token) {
+        const newTokens = new Map(pageTokens)
+        newTokens.set(page + 1, activityResponse.next_token)
+        setPageTokens(newTokens)
+        setTotalPages(page + 1) // At least one more page
+      } else {
+        setTotalPages(page) // This is the last page
+      }
     } catch (err) {
       console.error("Failed to fetch activities:", err)
       setError("Failed to load activities")
     } finally {
       setLoading(false)
-      setLoadingMore(false)
     }
   }
 
-  // Setup infinite scroll observer
-  useEffect(() => {
-    if (observerRef.current) {
-      observerRef.current.disconnect()
-    }
-
-    observerRef.current = new IntersectionObserver(
-      entries => {
-        const first = entries[0]
-        if (first.isIntersecting && hasMore && !loadingMore && !loading) {
-          fetchActivities(false)
-        }
-      },
-      { threshold: 0.1 }
-    )
-
-    if (loadMoreRef.current) {
-      observerRef.current.observe(loadMoreRef.current)
-    }
-
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect()
-      }
-    }
-  }, [hasMore, loadingMore, loading, nextToken])
+  const goToPage = (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return
+    setCurrentPage(page)
+    fetchActivities(page, false)
+  }
 
   const getActionColor = (action: string) => {
     switch (action) {
@@ -250,7 +222,7 @@ export function ActivityLog() {
             <Button
               variant="outline"
               size="icon"
-              onClick={() => fetchActivities(true)}
+              onClick={() => fetchActivities(currentPage, true)}
               disabled={loading}
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -258,18 +230,18 @@ export function ActivityLog() {
           </div>
         </div>
 
-        <ScrollArea className="h-[500px] p-4 sm:p-6" ref={scrollRef}>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <span className="ml-2 text-muted-foreground">Loading activities...</span>
-            </div>
-          ) : error ? (
-            <div className="text-center text-red-500 py-8">{error}</div>
-          ) : filteredActivities.length === 0 ? (
-            <div className="text-center text-muted-foreground py-8">No activities recorded yet.</div>
-          ) : (
-            <>
+        <div className="flex flex-col" style={{ height: '650px' }}>
+          <ScrollArea className="flex-1 p-4 sm:p-6">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <span className="ml-2 text-muted-foreground">Loading activities...</span>
+              </div>
+            ) : error ? (
+              <div className="text-center text-red-500 py-8">{error}</div>
+            ) : filteredActivities.length === 0 ? (
+              <div className="text-center text-muted-foreground py-8">No activities recorded yet.</div>
+            ) : (
               <div className="space-y-6">
                 {filteredActivities.map((activity) => {
                   const detailedChanges = getDetailedChanges(activity.attributes_changed)
@@ -312,21 +284,64 @@ export function ActivityLog() {
                   )
                 })}
               </div>
+            )}
+          </ScrollArea>
 
-              {/* Infinite scroll trigger */}
-              {hasMore && (
-                <div ref={loadMoreRef} className="py-4 text-center">
-                  {loadingMore && (
-                    <div className="flex items-center justify-center">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      <span className="ml-2 text-sm text-muted-foreground">Loading more...</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
+          {/* Sticky Pagination */}
+          {!loading && !error && filteredActivities.length > 0 && (
+            <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 1 || loading}
+              >
+                Previous
+              </Button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                  let pageNum: number
+                  if (totalPages <= 5) {
+                    pageNum = i + 1
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i
+                  } else {
+                    pageNum = currentPage - 2 + i
+                  }
+
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => goToPage(pageNum)}
+                      disabled={loading}
+                      className="min-w-[2.5rem]"
+                    >
+                      {pageNum}
+                    </Button>
+                  )
+                })}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage === totalPages || loading}
+              >
+                Next
+              </Button>
+
+              <span className="text-sm text-muted-foreground ml-2">
+                Page {currentPage} of {totalPages}
+              </span>
+            </div>
           )}
-        </ScrollArea>
+        </div>
       </CardContent>
     </Card>
   )
