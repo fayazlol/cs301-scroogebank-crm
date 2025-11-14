@@ -101,9 +101,13 @@ export function ActivityLog() {
 
   // Reset to page 1 when filters change or search query changes
   useEffect(() => {
-    setCurrentPage(1)
+    // Clear tokens and page state synchronously
     setPageTokens(new Map())
-    fetchActivities(1)
+    setTotalPages(1)
+    setCurrentPage(1)
+    // Use setTimeout to ensure state updates before fetch
+    const timer = setTimeout(() => fetchActivities(1), 0)
+    return () => clearTimeout(timer)
   }, [activeTab, actionFilter, searchQuery])
 
   const fetchActivities = async (page: number) => {
