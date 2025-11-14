@@ -70,9 +70,14 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
   const buildUpdatePayload = () => {
     const payload: Record<string, string> = {}
     if (user) {
-      if (givenName !== user.given_name) payload.given_name = givenName
-      if (familyName !== user.family_name) payload.family_name = familyName
-      if (email !== user.email) payload.email = email
+      // Trim all string fields before comparing and sending to prevent trailing/leading spaces
+      const trimmedGivenName = givenName.trim()
+      const trimmedFamilyName = familyName.trim()
+      const trimmedEmail = email.trim()
+      
+      if (trimmedGivenName !== user.given_name) payload.given_name = trimmedGivenName
+      if (trimmedFamilyName !== user.family_name) payload.family_name = trimmedFamilyName
+      if (trimmedEmail !== user.email) payload.email = trimmedEmail
       if (role !== user.role) payload.role = role
     }
     return payload
