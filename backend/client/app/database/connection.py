@@ -2,8 +2,9 @@
 Database connection module for Client Service.
 Manages SQLAlchemy engine and session for Aurora PostgreSQL.
 """
+from abc import ABC, abstractmethod
 from sqlalchemy import create_engine, event, pool
-from sqlalchemy.orm import declarative_base, sessionmaker, scoped_session
+from sqlalchemy.orm import declarative_base, sessionmaker, scoped_session, Session
 from contextlib import contextmanager
 from typing import Generator, Optional
 import logging
@@ -12,6 +13,26 @@ from app.database.aurora_auth import get_aurora_auth_manager
 
 Base = declarative_base()
 logger = logging.getLogger(__name__)
+
+
+class ISessionProvider(ABC):
+    """
+    Interface for database session provider.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def get_session(self) -> Session:
+        """
+        Get a database session.
+        
+        Returns:
+            Session: SQLAlchemy database session
+        """
+        pass
 
 
 def _get_db_password(settings) -> Optional[str]:
@@ -203,4 +224,32 @@ def get_db_session():
     Helper function for use in Flask routes.
     """
     return db_connection.get_scoped_session()
+
+
+class SessionProvider(ISessionProvider):
+    """
+    Concrete implementation of ISessionProvider.
+    
+    Adapter that wraps the existing get_db_session() function
+    to implement the ISessionProvider interface.
+    """
+    
+    def get_session(self) -> Session:
+        """
+        Get a database session.
+        
+        Returns:
+            Session: SQLAlchemy database session
+        """
+        return get_db_session()
+
+
+def get_default_session_provider() -> ISessionProvider:
+    """
+    Factory function to get default session provider.
+    
+    Returns:
+        ISessionProvider: Default session provider instance
+    """
+    return SessionProvider()
 
