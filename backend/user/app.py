@@ -74,7 +74,7 @@ def get_user_by_username(username: str):
             return jsonify({"error": "User not found"}), 404
         
         # Log action after successful retrieval
-        log_handler.log_view_user(username)
+        log_handler.log_view_user(user)
         
         return jsonify(user.dict()), 200
     except Exception as e:
@@ -90,7 +90,7 @@ def create_user():
         created = user_service.create_user(user)
         
         # Log action after successful creation
-        log_handler.log_create_user(created.username)
+        log_handler.log_create_user(created)
         
         return jsonify(created.dict()), 201
     except UserAlreadyExistsError as e:
@@ -130,7 +130,7 @@ def disable_user(username: str):
         disabled = user_service.disable_user(username)
         
         # Log action after successful disable
-        log_handler.log_disable_user(username)
+        log_handler.log_disable_user(disabled)
         
         return jsonify(disabled.dict()), 200
     except UserNotFoundError as e:

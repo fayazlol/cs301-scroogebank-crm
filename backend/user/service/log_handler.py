@@ -74,6 +74,7 @@ class UserLogHandler:
         self,
         action: str,
         target_username: str,
+        target_user_id: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
         """
@@ -87,6 +88,7 @@ class UserLogHandler:
         Args:
             action: Action type (CREATE_USER, UPDATE_USER, etc.)
             target_username: Target user's username (the user being acted upon)
+            target_user_id: Target user's ID (optional, Cognito sub)
             details: Additional details to log (optional)
         """
         try:
@@ -98,20 +100,23 @@ class UserLogHandler:
                 target_username=target_username,
                 user_id=user_id,
                 user_name=user_name,
+                target_user_id=target_user_id,
                 details=details or {}
             )
         except Exception as e:
             # Log the error but don't fail the request
             logger.error(f"Failed to log user action '{action}' for '{target_username}': {str(e)}", exc_info=True)
     
-    def log_create_user(self, created_username: str) -> None:
+    def log_create_user(self, created_user: Any) -> None:
         """
         Log CREATE_USER action.
         
         Args:
-            created_username: Username of the created user
+            created_user: User object of the created user (must have username and id attributes)
         """
-        self.log_action("CREATE_USER", created_username)
+        target_user_id = getattr(created_user, 'id', None) if created_user else None
+        username = getattr(created_user, 'username', '') if created_user else ''
+        self.log_action("CREATE_USER", username, target_user_id)
     
     def _build_updated_fields(
         self,
@@ -162,7 +167,7 @@ class UserLogHandler:
         
         This method encapsulates all update logging logic:
         - Builds updated_fields by comparing existing user with update data
-        - Extracts user context
+        - Extracts user context and target user ID
         - Handles errors gracefully
         
         Args:
@@ -171,35 +176,43 @@ class UserLogHandler:
             update_data: Dictionary of fields being updated
         """
         try:
+            # Extract target_user_id from existing user
+            target_user_id = getattr(existing_user, 'id', None) if existing_user else None
+            
             # Build updated_fields with before/after values
             updated_fields = self._build_updated_fields(existing_user, update_data)
             
             # Log with updated fields
             details = {"updated_fields": updated_fields} if updated_fields else {}
-            self.log_action("UPDATE_USER", target_username, details)
+            self.log_action("UPDATE_USER", target_username, target_user_id, details)
         except Exception as e:
             # Log the error but don't fail the request
             logger.error(f"Failed to build updated_fields for '{target_username}': {str(e)}", exc_info=True)
             # Still try to log without field details
-            self.log_action("UPDATE_USER", target_username, {})
+            target_user_id = getattr(existing_user, 'id', None) if existing_user else None
+            self.log_action("UPDATE_USER", target_username, target_user_id, {})
     
-    def log_disable_user(self, target_username: str) -> None:
+    def log_disable_user(self, disabled_user: Any) -> None:
         """
         Log DISABLE_USER action.
         
         Args:
-            target_username: Username of the disabled user
+            disabled_user: User object of the disabled user (must have username and id attributes)
         """
-        self.log_action("DISABLE_USER", target_username)
+        target_user_id = getattr(disabled_user, 'id', None) if disabled_user else None
+        username = getattr(disabled_user, 'username', '') if disabled_user else ''
+        self.log_action("DISABLE_USER", username, target_user_id)
     
-    def log_view_user(self, target_username: str) -> None:
+    def log_view_user(self, target_user: Any) -> None:
         """
         Log VIEW_USER action.
         
         Args:
-            target_username: Username of the viewed user
+            target_user: User object of the viewed user (must have username and id attributes)
         """
-        self.log_action("VIEW_USER", target_username)
+        target_user_id = getattr(target_user, 'id', None) if target_user else None
+        username = getattr(target_user, 'username', '') if target_user else ''
+        self.log_action("VIEW_USER", username, target_user_id)
     
     def log_get_all_users(self) -> None:
         """
