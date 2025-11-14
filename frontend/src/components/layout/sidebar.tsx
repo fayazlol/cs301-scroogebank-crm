@@ -99,24 +99,28 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           "h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] md:h-[calc(100vh-4rem)]",
           "transform transition-transform duration-300 ease-in-out",
           "md:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+          isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+          "pointer-events-auto"
         )}
         aria-label="Navigation sidebar"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-3 sm:p-4 space-y-1 sm:space-y-2 h-full overflow-y-auto">
+        <div className="p-3 sm:p-4 space-y-1 sm:space-y-2 h-full overflow-y-auto relative z-10">
           {routes.map((route) => (
             <Button
               key={route.href}
               variant={pathname === route.href ? "secondary" : "ghost"}
               className={cn(
-                "w-full justify-start cursor-pointer",
+                "w-full justify-start cursor-pointer relative z-10",
                 "text-sm sm:text-base",
                 pathname === route.href && "bg-secondary"
               )}
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation()
                 router.push(route.href)
                 if (onClose) onClose()
               }}
+              type="button"
             >
               <route.icon className="h-4 w-4 mr-2 flex-shrink-0" />
               <span className="truncate">{route.label}</span>
