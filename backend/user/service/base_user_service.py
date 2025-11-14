@@ -44,7 +44,7 @@ class BaseUserService(ABC):
 
     """create methods"""
     @abstractmethod
-    def create_user(self, user: User) -> User:
+    def create_user(self, user: User, current_username: str = None) -> User:
         """
         Create a new user in the system. Used to allow admin to create new user in user pool.
         
@@ -62,7 +62,7 @@ class BaseUserService(ABC):
 
     """update methods"""
     @abstractmethod
-    def update_user(self, username: str, user_data: Dict[str, Any]) -> tuple[User, User]:
+    def update_user(self, username: str, user_data: Dict[str, Any], current_username: str = None) -> tuple[User, User]:
         """
         Update user information. Used to allow admin to update existing user in user pool.
         
@@ -81,7 +81,7 @@ class BaseUserService(ABC):
 
     """delete methods (soft delete)"""
     @abstractmethod
-    def disable_user(self, username: str) -> User:
+    def disable_user(self, username: str, current_username: str = None) -> User:
         """
         Disable a user account (soft delete). Used to allow admin to disable user in user pool (for compliance reasons hard delete is not allowed).
         

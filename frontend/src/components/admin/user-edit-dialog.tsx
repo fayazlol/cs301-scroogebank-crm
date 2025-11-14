@@ -44,6 +44,8 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
 
   const username = user?.username ?? ""
   const isDisabled = user?.enabled === false
+  const isTargetUserAdmin = user?.role?.toLowerCase() === "admin"
+  const canEditAdmin = isRootAdmin || !isTargetUserAdmin
 
   useMemo(() => {
     if (user) {
@@ -154,6 +156,14 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
                </AlertDescription>
              </Alert>
            )}
+           {isTargetUserAdmin && !isRootAdmin && (
+             <Alert variant="destructive">
+               <AlertCircle className="h-4 w-4" />
+               <AlertDescription>
+                 Only RootAdmin can edit or disable administrator users.
+               </AlertDescription>
+             </Alert>
+           )}
 
            <div className="grid grid-cols-2 gap-4">
              <div className="space-y-2">
@@ -163,8 +173,8 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
                  value={givenName} 
                  onChange={(e) => setGivenName(e.target.value)} 
                  required 
-                 disabled={username === "RootAdmin" || isDisabled}
-                 className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
+                 disabled={username === "RootAdmin" || isDisabled || !canEditAdmin}
+                 className={(username === "RootAdmin" || isDisabled || !canEditAdmin) ? "bg-muted" : ""}
                />
              </div>
              <div className="space-y-2">
@@ -174,8 +184,8 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
                  value={familyName} 
                  onChange={(e) => setFamilyName(e.target.value)} 
                  required 
-                 disabled={username === "RootAdmin" || isDisabled}
-                 className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}
+                 disabled={username === "RootAdmin" || isDisabled || !canEditAdmin}
+                 className={(username === "RootAdmin" || isDisabled || !canEditAdmin) ? "bg-muted" : ""}
                />
              </div>
            </div>
@@ -206,9 +216,9 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
              <Select 
                value={role} 
                onValueChange={(value: "admin" | "agent") => setRole(value)}
-               disabled={username === "RootAdmin" || isDisabled}
+               disabled={username === "RootAdmin" || isDisabled || !canEditAdmin}
              >
-               <SelectTrigger className={(username === "RootAdmin" || isDisabled) ? "bg-muted" : ""}>
+               <SelectTrigger className={(username === "RootAdmin" || isDisabled || !canEditAdmin) ? "bg-muted" : ""}>
                  <SelectValue />
                </SelectTrigger>
                <SelectContent>
@@ -221,7 +231,7 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
            <div className="flex gap-3 pt-2">
              <Button 
                type="submit" 
-               disabled={saving || username === "RootAdmin" || isDisabled} 
+               disabled={saving || username === "RootAdmin" || isDisabled || !canEditAdmin} 
                className="cursor-pointer"
              >
                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -230,7 +240,7 @@ export function UserEditDialog({ open, user, onOpenChange, onSaved, onDisabled }
              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
                Cancel
              </Button>
-             {username !== "RootAdmin" && (
+             {username !== "RootAdmin" && canEditAdmin && (
                <Button 
                  type="button" 
                  variant="destructive" 

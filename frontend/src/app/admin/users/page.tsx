@@ -19,6 +19,7 @@ import { UserManagementDialog } from "@/components/admin/user-management-dialog"
 import { UserEditDialog } from "@/components/admin/user-edit-dialog"
 import { RoleGuard } from "@/components/auth/role-guard"
 import { apiClient } from "@/lib/api-client"
+import { getUser } from "@/lib/auth"
 
 // Backend user interface
 interface BackendUser {
@@ -53,6 +54,10 @@ export default function ManageUsersPage() {
   const [selectedUser, setSelectedUser] = useState<BackendUser | null>(null)
   const [roleFilter, setRoleFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
+  
+  // Get current user to check if they are RootAdmin
+  const currentUser = typeof window !== "undefined" ? getUser() : null
+  const isRootAdmin = currentUser?.username === "RootAdmin"
 
   useEffect(() => {
     fetchUsers()
@@ -265,18 +270,36 @@ export default function ManageUsersPage() {
                                   </Badge>
                                 </TableCell>
                                 <TableCell>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={async () => {
-                                      // Fetch full user data to get all fields including username
-                                      try {
-                                        const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
-                                        if (response.data) {
-                                          setSelectedUser(response.data)
-                                          setEditUserOpen(true)
-                                        } else {
-                                          // Fallback: reconstruct from available data
+                                  {/* Only show edit button if:
+                                      - User is not an admin, OR
+                                      - Current user is RootAdmin (can edit admin users) */}
+                                  {(user.role.toLowerCase() !== "admin" || isRootAdmin) && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={async () => {
+                                        // Fetch full user data to get all fields including username
+                                        try {
+                                          const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
+                                          if (response.data) {
+                                            setSelectedUser(response.data)
+                                            setEditUserOpen(true)
+                                          } else {
+                                            // Fallback: reconstruct from available data
+                                            const backend = {
+                                              id: user.id,
+                                              username: user.username,
+                                              given_name: user.name.split(" ")[0] || "",
+                                              family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                              email: user.email,
+                                              role: user.role.toLowerCase(),
+                                            } as BackendUser
+                                            setSelectedUser(backend)
+                                            setEditUserOpen(true)
+                                          }
+                                        } catch (err) {
+                                          console.error("Failed to fetch user details:", err)
+                                          // Fallback: use stored username
                                           const backend = {
                                             id: user.id,
                                             username: user.username,
@@ -288,25 +311,12 @@ export default function ManageUsersPage() {
                                           setSelectedUser(backend)
                                           setEditUserOpen(true)
                                         }
-                                      } catch (err) {
-                                        console.error("Failed to fetch user details:", err)
-                                        // Fallback: use stored username
-                                        const backend = {
-                                          id: user.id,
-                                          username: user.username,
-                                          given_name: user.name.split(" ")[0] || "",
-                                          family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                          email: user.email,
-                                          role: user.role.toLowerCase(),
-                                        } as BackendUser
-                                        setSelectedUser(backend)
-                                        setEditUserOpen(true)
-                                      }
-                                    }}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                    <span className="sr-only">Edit user</span>
-                                  </Button>
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                      <span className="sr-only">Edit user</span>
+                                    </Button>
+                                  )}
                                 </TableCell>
                               </TableRow>
                             ))}
