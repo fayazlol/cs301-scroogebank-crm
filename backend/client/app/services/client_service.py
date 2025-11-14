@@ -9,6 +9,7 @@ SOLID Principles:
 - Liskov Substitution: Repository implementations are substitutable
 - Dependency Inversion: Depends on abstractions (repository)
 """
+from abc import ABC, abstractmethod
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 from app.repositories.base_client_repository import BaseClientRepository
@@ -18,7 +19,65 @@ from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 
 
-class ClientService:
+class IClientService(ABC):
+    """
+    Interface for client service operations.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def create_client(self, client_data: ClientCreate) -> ClientResponse:
+        """Create a new client profile."""
+        pass
+    
+    @abstractmethod
+    def get_client_by_id(self, client_id: str) -> Optional[ClientResponse]:
+        """Get client profile by ID."""
+        pass
+    
+    @abstractmethod
+    def get_clients_by_agent(self, agent_id: str) -> List[ClientResponse]:
+        """Get all clients managed by a specific agent."""
+        pass
+    
+    @abstractmethod
+    def get_all_clients(
+        self,
+        skip: int = 0,
+        limit: int = 100,
+        is_active: Optional[bool] = None
+    ) -> List[ClientResponse]:
+        """Get all clients with pagination."""
+        pass
+    
+    @abstractmethod
+    def update_client(
+        self,
+        client_id: str,
+        client_data: ClientUpdate
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
+        """Update client information."""
+        pass
+    
+    @abstractmethod
+    def update_verification_status(
+        self,
+        client_id: str,
+        status: VerificationStatus
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
+        """Update client verification status."""
+        pass
+    
+    @abstractmethod
+    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
+        """Delete client profile (soft delete)."""
+        pass
+
+
+class ClientService(IClientService):
     """
     Business logic service for client operations.
     

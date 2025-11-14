@@ -11,6 +11,7 @@ This handler separates logging logic from route handlers, making it:
 - Testable independently
 - Easy to maintain and extend
 """
+from abc import ABC, abstractmethod
 import logging
 from typing import Optional, Dict, Any, List
 from flask import g, session
@@ -19,7 +20,55 @@ from .logger import ClientLogger, get_client_logger
 logger = logging.getLogger(__name__)
 
 
-class ClientLogHandler:
+class ILogHandler(ABC):
+    """
+    Interface for log handler operations.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def log_create_client(self, created_client: Any) -> None:
+        """Log CREATE_CLIENT action."""
+        pass
+    
+    @abstractmethod
+    def log_view_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+        """Log VIEW_CLIENT action."""
+        pass
+    
+    @abstractmethod
+    def log_update_client(
+        self,
+        client_id: str,
+        existing_client: Any,
+        update_data: Any,
+        updated_field_names: List[str],
+        agent_id: Optional[str] = None
+    ) -> None:
+        """Log UPDATE_CLIENT action with field change tracking."""
+        pass
+    
+    @abstractmethod
+    def log_update_verification_status(
+        self,
+        client_id: str,
+        before_status: str,
+        after_status: str,
+        agent_id: Optional[str] = None
+    ) -> None:
+        """Log UPDATE_VERIFICATION_STATUS action."""
+        pass
+    
+    @abstractmethod
+    def log_delete_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+        """Log DELETE_CLIENT action."""
+        pass
+
+
+class ClientLogHandler(ILogHandler):
     """
     Handler for client action logging.
     

@@ -13,11 +13,11 @@ import logging
 from flask import request, g
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
-from app.database.connection import get_db_session
-from app.services import ClientService
-from app.services.log_handler import get_client_log_handler
-from app.services.email_handler import get_client_email_handler
-from app.services.error_handler import get_client_error_handler
+from app.database.connection import ISessionProvider, get_default_session_provider
+from app.services.client_service import IClientService, ClientService
+from app.services.log_handler import ILogHandler, get_client_log_handler
+from app.services.email_handler import IEmailHandler, get_client_email_handler
+from app.services.error_handler import IErrorHandler, get_client_error_handler
 from app.models.client import ClientCreate, ClientUpdate
 from app.models.enums import VerificationStatus
 from app.utils.date_parser import DateParser
@@ -33,12 +33,39 @@ class RouteCommand(ABC):
     Template Method Pattern:
     - Defines algorithm structure (session management, error handling)
     - Subclasses implement business logic
+    
+    Follows Dependency Inversion Principle:
+    - Depends on abstractions (ISessionProvider, IClientService, etc.)
+    - Concrete implementations injected via constructor
     """
     
-    def __init__(self):
+    def __init__(
+        self,
+        session_provider: Optional[ISessionProvider] = None,
+        log_handler: Optional[ILogHandler] = None,
+        email_handler: Optional[IEmailHandler] = None,
+        error_handler: Optional[IErrorHandler] = None
+    ):
+        """
+        Initialize command with dependencies.
+        
+        Follows Dependency Inversion Principle:
+        - Accepts abstractions, not concrete implementations
+        - Uses factory functions as defaults for convenience
+        
+        Args:
+            session_provider: Database session provider (defaults to default provider)
+            log_handler: Log handler (defaults to client log handler)
+            email_handler: Email handler (defaults to client email handler)
+            error_handler: Error handler (defaults to client error handler)
+        """
+        self._session_provider = session_provider or get_default_session_provider()
+        self._log_handler = log_handler or get_client_log_handler()
+        self._email_handler = email_handler or get_client_email_handler()
+        self._error_handler = error_handler or get_client_error_handler()
+        
         self.session: Optional[Session] = None
-        self.service: Optional[ClientService] = None
-        self.error_handler = get_client_error_handler()
+        self.service: Optional[IClientService] = None
     
     def _get_user_id_from_session(self) -> Optional[str]:
         """
@@ -59,7 +86,7 @@ class RouteCommand(ABC):
         Returns:
             tuple: (response_data, status_code)
         """
-        self.session = get_db_session()
+        self.session = self._session_provider.get_session()
         self.service = ClientService(self.session)
         
         try:
@@ -136,7 +163,7 @@ class RouteCommand(ABC):
         Returns:
             tuple: (error_response, status_code)
         """
-        return self.error_handler.handle_error(error)
+        return self._error_handler.handle_error(error)
 
 
 class CreateClientCommand(RouteCommand):
@@ -189,15 +216,13 @@ class CreateClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log CREATE_CLIENT action after successful commit"""
         if self.created_client:
-            log_handler = get_client_log_handler()
-            log_handler.log_create_client(self.created_client)
+            self._log_handler.log_create_client(self.created_client)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send welcome email after successful commit"""
         if self.created_client:
-            email_handler = get_client_email_handler()
             client_full_name = f"{self.created_client.first_name} {self.created_client.last_name}"
-            email_handler.send_welcome_email(
+            self._email_handler.send_welcome_email(
                 client_id=self.created_client.client_id,
                 client_email=self.created_client.email,
                 client_name=client_full_name,
@@ -227,10 +252,9 @@ class GetClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log VIEW_CLIENT action after successful commit"""
         if self.viewed_client:
-            log_handler = get_client_log_handler()
             # Get user info from session (the user viewing the client, not the client's agent)
             user_id = self._get_user_id_from_session()
-            log_handler.log_view_client(self.client_id, user_id)
+            self._log_handler.log_view_client(self.client_id, user_id)
 
 
 class GetAgentClientsCommand(RouteCommand):
@@ -346,8 +370,7 @@ class UpdateClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log UPDATE_CLIENT action after successful commit"""
         if self.updated_client and self.update_data and self.existing_client and self.updated_fields:
-            log_handler = get_client_log_handler()
-            log_handler.log_update_client(
+            self._log_handler.log_update_client(
                 client_id=self.client_id,
                 existing_client=self.existing_client,
                 update_data=self.update_data,
@@ -358,9 +381,8 @@ class UpdateClientCommand(RouteCommand):
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send update email after successful commit"""
         if self.updated_client:
-            email_handler = get_client_email_handler()
             client_full_name = f"{self.updated_client.first_name} {self.updated_client.last_name}"
-            email_handler.send_update_email(
+            self._email_handler.send_update_email(
                 client_id=self.updated_client.client_id,
                 client_email=self.updated_client.email,
                 client_name=client_full_name,
@@ -450,9 +472,8 @@ class VerifyClientCommand(RouteCommand):
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification success email after successful commit"""
         if self.verified_client:
-            email_handler = get_client_email_handler()
             client_full_name = f"{self.verified_client.first_name} {self.verified_client.last_name}"
-            email_handler.send_verification_email(
+            self._email_handler.send_verification_email(
                 client_id=self.verified_client.client_id,
                 client_email=self.verified_client.email,
                 client_name=client_full_name,
@@ -493,8 +514,7 @@ class RejectClientVerificationCommand(RouteCommand):
             # Get before value from existing client
             before_status = self.existing_client.verification_status.value if self.existing_client.verification_status else ""
             
-            log_handler = get_client_log_handler()
-            log_handler.log_update_verification_status(
+            self._log_handler.log_update_verification_status(
                 client_id=self.client_id,
                 before_status=before_status,
                 after_status="Rejected",
@@ -504,9 +524,8 @@ class RejectClientVerificationCommand(RouteCommand):
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send verification rejection email after successful commit"""
         if self.rejected_client:
-            email_handler = get_client_email_handler()
             client_full_name = f"{self.rejected_client.first_name} {self.rejected_client.last_name}"
-            email_handler.send_verification_rejected_email(
+            self._email_handler.send_verification_rejected_email(
                 client_id=self.rejected_client.client_id,
                 client_email=self.rejected_client.email,
                 client_name=client_full_name,
@@ -533,16 +552,14 @@ class DeleteClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log DELETE_CLIENT action after successful commit"""
         if self.deleted_client_info:
-            log_handler = get_client_log_handler()
             agent_id = self.deleted_client_info.get("agent_id")
-            log_handler.log_delete_client(self.client_id, agent_id)
+            self._log_handler.log_delete_client(self.client_id, agent_id)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send deletion email after successful commit"""
         if self.deleted_client_info:
-            email_handler = get_client_email_handler()
             agent_id = self.deleted_client_info.get("agent_id")
-            email_handler.send_deletion_email(
+            self._email_handler.send_deletion_email(
                 client_id=self.deleted_client_info["client_id"],
                 client_email=self.deleted_client_info["client_email"],
                 client_name=self.deleted_client_info["client_name"],

@@ -11,6 +11,7 @@ This handler separates error handling logic from route handlers, making it:
 - Testable: Can be tested independently
 - Reusable: Can be used across different services
 """
+from abc import ABC, abstractmethod
 import logging
 import traceback
 from typing import Dict, Type, Tuple, Any, Optional
@@ -19,7 +20,30 @@ from sqlalchemy.exc import IntegrityError, OperationalError, DatabaseError
 logger = logging.getLogger(__name__)
 
 
-class ErrorHandler:
+class IErrorHandler(ABC):
+    """
+    Interface for error handler operations.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def handle_error(self, error: Exception) -> Tuple[Dict[str, str], int]:
+        """
+        Handle an exception and return appropriate HTTP response.
+        
+        Args:
+            error: The exception that occurred
+            
+        Returns:
+            tuple: (error_response_dict, status_code)
+        """
+        pass
+
+
+class ErrorHandler(IErrorHandler):
     """
     Handler for mapping exceptions to HTTP status codes and error responses.
     

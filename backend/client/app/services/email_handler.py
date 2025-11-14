@@ -11,6 +11,7 @@ This handler separates email logic from route handlers, making it:
 - Testable independently
 - Easy to maintain and extend
 """
+from abc import ABC, abstractmethod
 import logging
 from typing import Optional, List
 from flask import session
@@ -19,7 +20,73 @@ from .email_notifier import EmailNotifier
 logger = logging.getLogger(__name__)
 
 
-class ClientEmailHandler:
+class IEmailHandler(ABC):
+    """
+    Interface for email handler operations.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def send_welcome_email(
+        self,
+        client_id: str,
+        client_email: str,
+        client_name: str,
+        agent_id: Optional[str] = None
+    ) -> bool:
+        """Send welcome email to new client."""
+        pass
+    
+    @abstractmethod
+    def send_update_email(
+        self,
+        client_id: str,
+        client_email: str,
+        client_name: str,
+        updated_fields: List[str],
+        agent_id: Optional[str] = None
+    ) -> bool:
+        """Send update notification email to client."""
+        pass
+    
+    @abstractmethod
+    def send_deletion_email(
+        self,
+        client_id: str,
+        client_email: str,
+        client_name: str,
+        agent_id: Optional[str] = None
+    ) -> bool:
+        """Send deletion notification email to client."""
+        pass
+    
+    @abstractmethod
+    def send_verification_email(
+        self,
+        client_id: str,
+        client_email: str,
+        client_name: str,
+        agent_id: Optional[str] = None
+    ) -> bool:
+        """Send verification success email to client."""
+        pass
+    
+    @abstractmethod
+    def send_verification_rejected_email(
+        self,
+        client_id: str,
+        client_email: str,
+        client_name: str,
+        agent_id: Optional[str] = None
+    ) -> bool:
+        """Send verification rejection email to client."""
+        pass
+
+
+class ClientEmailHandler(IEmailHandler):
     """
     Handler for client email notifications.
     
