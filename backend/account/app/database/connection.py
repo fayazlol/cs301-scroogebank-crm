@@ -56,12 +56,8 @@ class DatabaseConnection:
             
             # Get password from appropriate source
             db_password = _get_db_password(settings)
+            driver = 'postgresql+psycopg2'
             
-            # Choose driver based on engine
-            if settings.DB_ENGINE == 'postgresql':
-                driver = 'postgresql+psycopg2'
-            else:
-                driver = 'mysql+pymysql'
             
             # Construct database URL with fetched password
             if db_password:
@@ -72,13 +68,7 @@ class DatabaseConnection:
             # SSL/TLS configuration for Aurora
             connect_args = {}
             if settings.USE_IAM_AUTH or settings.DB_SECRET_ARN:
-                # Aurora RDS requires SSL
-                if settings.DB_ENGINE == 'postgresql':
-                    # PostgreSQL uses sslmode parameter
-                    connect_args['sslmode'] = 'require'
-                else:
-                    # MySQL uses ssl dict
-                    connect_args['ssl'] = {'ssl_mode': 'REQUIRED'}
+                connect_args['sslmode'] = 'require'
                 logger.info(f"SSL enabled for Aurora RDS connection (engine: {settings.DB_ENGINE})")
             
             # Create engine with Aurora-optimized settings

@@ -40,21 +40,7 @@ class AuroraAuthManager:
         port: int,
         db_username: str
     ) -> str:
-        """
-        Generate IAM authentication token for Aurora RDS.
-        
-        The token is valid for 15 minutes and can be used as the password
-        when connecting to RDS with IAM authentication enabled.
-        
-        Prerequisites:
-        - RDS instance must have IAM database authentication enabled
-        - IAM role/user must have rds-db:connect permission
-        - Database user must be created with AWSAuthenticationPlugin
-        
-        Example SQL to create IAM user in Aurora:
-        CREATE USER 'iam_user' IDENTIFIED WITH AWSAuthenticationPlugin AS 'RDS';
-        GRANT ALL PRIVILEGES ON banking.* TO 'iam_user'@'%';
-        """
+
         try:
             token = self.rds_client.generate_db_auth_token(
                 DBHostname=db_hostname,
@@ -69,19 +55,7 @@ class AuroraAuthManager:
             raise
     
     def get_secret(self, secret_arn: str) -> Dict[str, str]:
-        """
-        Retrieve database credentials from AWS Secrets Manager.
-        
-        Expected secret format (JSON):
-        {
-          "username": "admin",
-          "password": "your-password",
-          "engine": "mysql",
-          "host": "your-cluster.region.rds.amazonaws.com",
-          "port": 3306,
-          "dbname": "banking"
-        }
-        """
+
         try:
             response = self.secrets_client.get_secret_value(SecretId=secret_arn)
             secret_string = response['SecretString']
