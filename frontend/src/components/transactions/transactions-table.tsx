@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { TransactionModel } from "@/lib/transactions-service"
 import { formatDate, getStatusVariant, formatAmount, getAmountClassName } from "@/components/transactions/transaction-utils"
@@ -10,7 +11,7 @@ interface TransactionsTableProps {
   loading?: boolean
 }
 
-const ITEMS_PER_PAGE = 50
+const ITEMS_PER_PAGE = 10
 
 export function TransactionsTable({ transactions, loading = false }: TransactionsTableProps) {
   const [currentPage, setCurrentPage] = useState(1)
@@ -42,8 +43,11 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
   }
 
   return (
-    <div>
-      <div className="overflow-x-auto">
+      <Card>
+        <CardHeader>
+          <CardTitle>My Clients</CardTitle>
+        </CardHeader>
+        <CardContent>
         <Table>
           <TableHeader>
             <TableRow>
@@ -82,7 +86,7 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
             })}
           </TableBody>
         </Table>
-      </div>
+      </CardContent>
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-6 py-4">
@@ -98,6 +102,6 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
           />
         </div>
       )}
-    </div>
+    </Card>
   )
 }
