@@ -8,7 +8,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { activityService, UserActivity } from "@/lib/activity-service"
-import { fetchAllUsers, User } from "@/lib/users-service"
 import { formatDistanceToNow } from "date-fns"
 import { Filter, Loader2, RefreshCw, Search } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -17,12 +16,12 @@ import { useEffect, useState } from "react"
  * Helper function to format the activity into a system-level message for admins.
  * Admins see WHO did WHAT at a system level - simplified view.
  */
-function formatAdminActivityMessage(activity: UserActivity, targetUserName?: string): string {
+function formatAdminActivityMessage(activity: UserActivity): string {
   const { activity_type, user_name, attributes_changed, event_type } = activity
 
   // For user management actions
   if (event_type === "user_management_action") {
-    const targetDisplay = targetUserName || activity.target_user_id || "a user"
+    const targetDisplay = activity.target_username || activity.target_user_id || "a user"
     switch (activity_type) {
       case "CREATE":
         return `${user_name} created ${targetDisplay}`
@@ -83,9 +82,6 @@ export function ActivityLog() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // User mapping for target_user_id -> username
-  const [userMap, setUserMap] = useState<Map<string, string>>(new Map())
-
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -96,25 +92,6 @@ export function ActivityLog() {
   const [activeTab, setActiveTab] = useState<string>("all")
   const [actionFilter, setActionFilter] = useState<string>("all")
   const [searchQuery, setSearchQuery] = useState("")
-
-  // Fetch users for mapping on mount
-  useEffect(() => {
-    const loadUsers = async () => {
-      try {
-        const users = await fetchAllUsers()
-        const map = new Map<string, string>()
-        users.forEach((user: User) => {
-          if (user.id) {
-            map.set(user.id, user.username)
-          }
-        })
-        setUserMap(map)
-      } catch (err) {
-        console.error("Failed to load users for mapping:", err)
-      }
-    }
-    loadUsers()
-  }, [])
 
   // Reset action filter when tab changes
   const handleTabChange = (value: string) => {
@@ -223,14 +200,13 @@ export function ActivityLog() {
     // Search filter
     if (searchQuery) {
       const searchLower = searchQuery.toLowerCase()
-      const targetUserName = activity.target_user_id ? userMap.get(activity.target_user_id) : undefined
-      const message = formatAdminActivityMessage(activity, targetUserName).toLowerCase()
+      const message = formatAdminActivityMessage(activity).toLowerCase()
       const userName = activity.user_name.toLowerCase()
       const clientId = activity.client_id?.toLowerCase() || ""
       const targetUserId = activity.target_user_id?.toLowerCase() || ""
-      const targetUserNameLower = targetUserName?.toLowerCase() || ""
+      const targetUsername = activity.target_username?.toLowerCase() || ""
 
-      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower) && !targetUserId.includes(searchLower) && !targetUserNameLower.includes(searchLower)) {
+      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower) && !targetUserId.includes(searchLower) && !targetUsername.includes(searchLower)) {
         return false
       }
     }
@@ -261,7 +237,6 @@ export function ActivityLog() {
         <div className="space-y-6">
           {filteredActivities.map((activity) => {
             const timestamp = activity.date_time || new Date(activity.timestamp * 1000).toISOString()
-            const targetUserName = activity.target_user_id ? userMap.get(activity.target_user_id) : undefined
 
             return (
               <div key={activity.activity_id} className="flex items-start gap-4">
@@ -276,7 +251,7 @@ export function ActivityLog() {
                 <div className="flex-1 space-y-1">
                   {/* Formatted Message */}
                   <p className="text-sm font-medium leading-relaxed">
-                    {formatAdminActivityMessage(activity, targetUserName)}
+                    {formatAdminActivityMessage(activity)}
                   </p>
 
                   {/* Additional context */}
@@ -289,10 +264,12 @@ export function ActivityLog() {
                     )}
                     {activity.event_type === "user_management_action" && activeTab === "user-management" && (
                       <div className="space-y-1 mt-2">
-                        {activity.target_user_id && (
+                        {(activity.target_username || activity.target_user_id) && (
                           <p className="font-medium">
-                            Target User: {targetUserName || activity.target_user_id}
-                            {targetUserName && <span className="text-muted-foreground ml-2">(ID: {activity.target_user_id})</span>}
+                            Target User: {activity.target_username || activity.target_user_id}
+                            {activity.target_username && activity.target_user_id && (
+                              <span className="text-muted-foreground ml-2">(ID: {activity.target_user_id})</span>
+                            )}
                           </p>
                         )}
                         {activity.attributes_changed && Object.keys(activity.attributes_changed).length > 0 && (

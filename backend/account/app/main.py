@@ -7,7 +7,7 @@ from app.routes.health import health_bp
 import logging
 from sqlalchemy import text, inspect
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__) 
 
 
 def _initialize_database_schema():

@@ -4,7 +4,7 @@ from typing import Dict, Any
 from datetime import datetime, timezone
 import uuid
 
-from helpers import get_unix_timestamp, clean_none_values
+from .helpers import get_unix_timestamp, clean_none_values
 
 
 class BaseLogHandler(ABC):

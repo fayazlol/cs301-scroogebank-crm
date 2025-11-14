@@ -10,15 +10,15 @@ from typing import Dict, Any, List
 from datetime import date, datetime, timezone, timedelta
 import boto3
 
-from service import TransactionService
-from repository import TransactionRepository
-from processor import TransactionProcessor
-from sqs_logger import initialize_sqs_logger, SQSLogger
+from .service import TransactionService
+from .repository import TransactionRepository
+from .processor import TransactionProcessor
+from .sqs_logger import initialize_sqs_logger, SQSLogger
 
 # Configure logging for AWS Lambda
 # Lambda already has a root logger, so we need to configure it properly
 logger = logging.getLogger()
-logger.setLevel(os.getenv("LOG_LEVEL", "INFO"))
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO")) 
 
 # Ensure logs are written to stdout (CloudWatch Logs)
 if not logger.handlers:
@@ -97,7 +97,10 @@ def _alb_response(body: Any, status_code: int = 200) -> Dict[str, Any]:
         "isBase64Encoded": False,
         "headers": {
             "Content-Type": "application/json",
-            "Access-Control-Allow-Origin": os.getenv("CORS_ALLOW_ORIGIN")
+            "Access-Control-Allow-Origin": os.getenv("CORS_ALLOW_ORIGIN", "https://crm.itsag1t3.com"),
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
         },
         "body": json.dumps(body, default=str),
     }
@@ -416,16 +419,23 @@ def handle_sftp_processing_with_time_filter(
 def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     ALB -> Lambda HTTP handler.
+    - OPTIONS * -> CORS preflight
     - GET /health -> health check
     - GET /api/transactions -> returns all transactions
     - POST /api/transactions -> returns transactions for account IDs in body
+    
+    Authentication is enforced by ALB with Cognito before requests reach this Lambda.
     """
     # Determine method/path
     method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
     path = event.get("path") or event.get("rawPath") or "/"
     query = event.get("queryStringParameters") or {}
+    
+    # Handle CORS preflight
+    if method == "OPTIONS":
+        return _alb_response({}, 200)
 
-    # Health check
+    # Health check (no auth required)
     if method == "GET" and path == "/health":
         return _alb_response({"status": "ok", "service": "transaction-processor"}, 200)
 
