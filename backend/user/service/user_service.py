@@ -82,8 +82,22 @@ class UserService(BaseUserService):
 
     """update methods"""
 
-    def update_user(self, username: str, user_data: Dict[str, Any]) -> User:
-        """Update user information"""
+    def update_user(self, username: str, user_data: Dict[str, Any]) -> tuple[User, User]:
+        """
+        Update user information.
+        
+        Args:
+            username: Username of the user to update
+            user_data: Dictionary of fields to update
+            
+        Returns:
+            tuple: (existing_user, updated_user) - both User objects
+            
+        Raises:
+            UserNotFoundError: If user is not found
+            UserAlreadyExistsError: If email update conflicts with existing user
+            InvalidUserDataError: If update data is invalid
+        """
         try:
             # Business validation: Check if user exists
             existing_user = self.user_repository.get_user_by_username(username)
@@ -103,7 +117,10 @@ class UserService(BaseUserService):
             self.validator.validate_update_data(user_data)
             
             # Update user via repository
-            return self.user_repository.update_user(username, user_data)
+            updated_user = self.user_repository.update_user(username, user_data)
+            
+            # Return both existing and updated users to avoid redundant calls
+            return (existing_user, updated_user)
             
         except (UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError):
             # Re-raise repository exceptions 

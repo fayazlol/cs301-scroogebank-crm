@@ -62,7 +62,7 @@ class BaseUserService(ABC):
 
     """update methods"""
     @abstractmethod
-    def update_user(self, username: str, user_data: Dict[str, Any]) -> User:
+    def update_user(self, username: str, user_data: Dict[str, Any]) -> tuple[User, User]:
         """
         Update user information. Used to allow admin to update existing user in user pool.
         
@@ -71,7 +71,7 @@ class BaseUserService(ABC):
             user_data: Dictionary containing fields to update
             
         Returns:
-            User: Updated user object
+            tuple: (existing_user, updated_user) - both User objects
             
         Raises:
             UserNotFoundError: If user is not found

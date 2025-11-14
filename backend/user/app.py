@@ -8,7 +8,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from repository import UserRepository
-from service import UserService
+from service import UserService, get_user_log_handler
 from model import User
 from exceptions import (
     UserNotFoundError,
@@ -43,6 +43,7 @@ CORS(app, resources={
 # Dependencies
 user_repository = UserRepository()
 user_service = UserService(user_repository)
+log_handler = get_user_log_handler()
 
 
 def _json_body() -> Dict[str, Any]:
@@ -55,6 +56,10 @@ def _json_body() -> Dict[str, Any]:
 def get_all_users():
     try:
         users = user_service.get_all_users()
+        
+        # Log action after successful retrieval
+        log_handler.log_get_all_users()
+        
         return jsonify([u.dict() for u in users]), 200
     except Exception as e:
         return jsonify({"error": "Failed to retrieve users", "message": str(e)}), 500
@@ -67,6 +72,10 @@ def get_user_by_username(username: str):
         user = user_service.get_user_by_username(username)
         if not user:
             return jsonify({"error": "User not found"}), 404
+        
+        # Log action after successful retrieval
+        log_handler.log_view_user(username)
+        
         return jsonify(user.dict()), 200
     except Exception as e:
         return jsonify({"error": "Failed to retrieve user", "message": str(e)}), 500
@@ -79,6 +88,10 @@ def create_user():
         body = _json_body()
         user = User(**body)
         created = user_service.create_user(user)
+        
+        # Log action after successful creation
+        log_handler.log_create_user(created.username)
+        
         return jsonify(created.dict()), 201
     except UserAlreadyExistsError as e:
         return jsonify({"error": str(e)}), 409
@@ -93,7 +106,12 @@ def create_user():
 def update_user(username: str):
     try:
         body = _json_body()
-        updated = user_service.update_user(username, body)
+        # Service returns both existing and updated users to avoid redundant calls
+        existing_user, updated = user_service.update_user(username, body)
+        
+        # Log action after successful update (handler builds updated_fields internally)
+        log_handler.log_update_user(username, existing_user, body)
+        
         return jsonify(updated.dict()), 200
     except UserNotFoundError as e:
         return jsonify({"error": str(e)}), 404
@@ -110,6 +128,10 @@ def update_user(username: str):
 def disable_user(username: str):
     try:
         disabled = user_service.disable_user(username)
+        
+        # Log action after successful disable
+        log_handler.log_disable_user(username)
+        
         return jsonify(disabled.dict()), 200
     except UserNotFoundError as e:
         return jsonify({"error": str(e)}), 404
