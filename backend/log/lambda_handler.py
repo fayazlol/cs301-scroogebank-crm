@@ -318,6 +318,7 @@ def get_user_activities(
 
         # Trim to exactly the limit requested
         items = all_items[:limit]
+        has_more_items = len(all_items) > limit
 
         # Parse and format activities
         activities = []
@@ -337,6 +338,9 @@ def get_user_activities(
             logger.info(
                 f"Last activity ID: {activities[-1].get('activity_id')}")
             logger.info(f"Total activities being returned: {len(activities)}")
+            logger.info(f"Has more items in current batch: {has_more_items}")
+            logger.info(
+                f"DynamoDB current_last_key exists: {current_last_key is not None}")
 
         # IMPORTANT: Do NOT sort results when using pagination!
         # Sorting breaks DynamoDB pagination by reordering items after they've been fetched.
@@ -349,14 +353,26 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token ONLY if we have items AND there's more data
-        # This prevents showing "Next" button on empty filtered pages
-        if current_last_key and len(activities) > 0:
-            result['next_token'] = current_last_key
-            logger.info(
-                "Including next_token in response (more data available)")
+        # Include pagination token ONLY if there's more data available
+        # For filtered results: If we trimmed items OR there's more data from DynamoDB
+        # For non-filtered results: Only if there's more data from DynamoDB
+        if len(activities) > 0:
+            # When we have more items (either trimmed or from DynamoDB), create next_token
+            # from the last item we're actually returning
+            if has_more_items or current_last_key:
+                # Build pagination token from the last activity being returned
+                last_activity = activities[-1]
+                next_token = {
+                    'activity_id': last_activity.get('activity_id'),
+                    'timestamp': last_activity.get('timestamp')
+                }
+                result['next_token'] = next_token
+                logger.info(
+                    f"Including next_token from last returned item (has_more_items={has_more_items}, current_last_key exists={current_last_key is not None})")
+            else:
+                logger.info("No next_token - this is the last page")
         else:
-            logger.info("No next_token (either no items or no more data)")
+            logger.info("No next_token - no activities to show")
 
         return result
 

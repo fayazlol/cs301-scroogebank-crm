@@ -99,12 +99,12 @@ export function ActivityLog() {
     setActionFilter("all") // Reset filter when changing tabs
   }
 
-  // Reset to page 1 when filters change
+  // Reset to page 1 when filters change or search query changes
   useEffect(() => {
     setCurrentPage(1)
     setPageTokens(new Map())
     fetchActivities(1)
-  }, [activeTab, actionFilter])
+  }, [activeTab, actionFilter, searchQuery])
 
   const fetchActivities = async (page: number) => {
     try {
@@ -378,8 +378,8 @@ export function ActivityLog() {
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -430,6 +430,12 @@ export function ActivityLog() {
                 <span className="text-sm text-muted-foreground ml-2">
                   Page {currentPage} of {totalPages}
                 </span>
+              </div>
+            )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
               </div>
             )}
           </TabsContent>
@@ -438,8 +444,8 @@ export function ActivityLog() {
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -492,14 +498,20 @@ export function ActivityLog() {
                 </span>
               </div>
             )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="user-management" className="m-0 flex flex-col" style={{ height: '650px' }}>
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -550,6 +562,12 @@ export function ActivityLog() {
                 <span className="text-sm text-muted-foreground ml-2">
                   Page {currentPage} of {totalPages}
                 </span>
+              </div>
+            )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
               </div>
             )}
           </TabsContent>
