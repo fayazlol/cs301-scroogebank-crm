@@ -366,7 +366,14 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
 
                     # Then base64 decode
                     decoded = base64.b64decode(decoded_token)
-                    last_evaluated_key = json.loads(decoded)
+                    decoded_dict = json.loads(decoded)
+
+                    # Convert timestamp back to Decimal for DynamoDB
+                    if 'timestamp' in decoded_dict:
+                        decoded_dict['timestamp'] = Decimal(
+                            str(decoded_dict['timestamp']))
+
+                    last_evaluated_key = decoded_dict
                     logger.info(
                         f"Decoded pagination token: {last_evaluated_key}")
                 except Exception as e:
