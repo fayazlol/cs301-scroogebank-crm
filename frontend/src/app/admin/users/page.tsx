@@ -100,17 +100,20 @@ export default function ManageUsersPage() {
         <Header />
         <div className="flex">
           <Sidebar />
-          <main className="flex-1 p-6">
+          <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl">
               {/* Header Section */}
-              <div className="mb-8 flex items-start justify-between">
+              <div className="mb-4 sm:mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                  <h1 className="text-3xl font-bold">Manage Users</h1>
-                  <p className="mt-2 text-muted-foreground">
+                  <h1 className="text-2xl sm:text-3xl font-bold">Manage Users</h1>
+                  <p className="mt-2 text-sm sm:text-base text-muted-foreground">
                     Create, view, update, and manage access for all Agents and Administrators
                   </p>
                 </div> 
-                <Button onClick={() => setShowUserDialog(true)} className="cursor-pointer">
+                <Button 
+                  onClick={() => setShowUserDialog(true)} 
+                  className="cursor-pointer w-full sm:w-auto"
+                >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Add New User
                 </Button>
@@ -124,14 +127,14 @@ export default function ManageUsersPage() {
                 </CardHeader>
                 <CardContent>
                   {/* Search and Filter Bar */}
-                  <div className="mb-6 flex flex-col sm:flex-row gap-3">
+                  <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         placeholder="Search by name, email, or username..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9"
+                        className="pl-9 text-sm sm:text-base"
                       />
                     </div>
                     {/* Custom Filter Dropdown */}
@@ -158,7 +161,7 @@ export default function ManageUsersPage() {
                             onClick={() => setFilterOpen(false)}
                           />
                           {/* Dropdown content */}
-                          <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-md border bg-popover p-4 shadow-md">
+                          <div className="absolute right-0 sm:right-0 left-0 sm:left-auto top-full mt-2 z-50 w-full sm:w-80 rounded-md border bg-popover p-4 shadow-md">
                             <div className="space-y-4">
                               <div className="flex items-center justify-between">
                                 <h4 className="font-medium text-sm">Filter Users</h4>
@@ -235,74 +238,90 @@ export default function ManageUsersPage() {
 
                   {/* Data Table */}
                   {!loading && !error && (
-                    <div className="rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Username</TableHead>
-                            <TableHead>Email</TableHead>
-                            <TableHead>Role</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="w-[70px]">Actions</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {users
-                            .filter((user) => {
-                              // Search filter
-                              if (searchQuery) {
-                                const query = searchQuery.toLowerCase()
-                                const matchesSearch =
-                                  user.name.toLowerCase().includes(query) ||
-                                  user.email.toLowerCase().includes(query) ||
-                                  user.username.toLowerCase().includes(query)
-                                if (!matchesSearch) return false
-                              }
-                              
-                              // Role filter
-                              if (roleFilter && user.role !== roleFilter) return false
-                              
-                              // Status filter
-                              if (statusFilter && user.status !== statusFilter) return false
-                              
-                              return true
-                            })
-                            .map((user) => (
-                              <TableRow key={user.id}>
-                                <TableCell className="font-medium">{user.name}</TableCell>
-                                <TableCell className="font-mono text-sm">{user.username}</TableCell>
-                                <TableCell>{user.email}</TableCell>
-                                <TableCell>{user.role}</TableCell>
-                                <TableCell>
-                                  <Badge
-                                    variant={user.status === "Active" ? "default" : "secondary"}
-                                    className={
-                                      user.status === "Active"
-                                        ? "bg-green-100 text-green-700 hover:bg-green-100"
-                                        : "bg-red-100 text-red-700 hover:bg-red-100"
-                                    }
-                                  >
-                                    {user.status}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell>
-                                  {/* Only show edit button if:
-                                      - User is not an admin, OR
-                                      - Current user is RootAdmin (can edit admin users) */}
-                                  {(user.role.toLowerCase() !== "admin" || isRootAdmin) && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      onClick={async () => {
-                                        // Fetch full user data to get all fields including username
-                                        try {
-                                          const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
-                                          if (response.data) {
-                                            setSelectedUser(response.data)
-                                            setEditUserOpen(true)
-                                          } else {
-                                            // Fallback: reconstruct from available data
+                    <>
+                      {/* Table View - Responsive with horizontal scroll on mobile */}
+                      <div className="rounded-md border overflow-x-auto">
+                        <Table className="min-w-[640px]">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="min-w-[120px]">Name</TableHead>
+                              <TableHead className="min-w-[100px]">Username</TableHead>
+                              <TableHead className="min-w-[180px]">Email</TableHead>
+                              <TableHead className="min-w-[80px]">Role</TableHead>
+                              <TableHead className="min-w-[80px]">Status</TableHead>
+                              <TableHead className="w-[70px] min-w-[70px]">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {users
+                              .filter((user) => {
+                                // Search filter
+                                if (searchQuery) {
+                                  const query = searchQuery.toLowerCase()
+                                  const matchesSearch =
+                                    user.name.toLowerCase().includes(query) ||
+                                    user.email.toLowerCase().includes(query) ||
+                                    user.username.toLowerCase().includes(query)
+                                  if (!matchesSearch) return false
+                                }
+                                
+                                // Role filter
+                                if (roleFilter && user.role !== roleFilter) return false
+                                
+                                // Status filter
+                                if (statusFilter && user.status !== statusFilter) return false
+                                
+                                return true
+                              })
+                              .map((user) => (
+                                <TableRow key={user.id}>
+                                  <TableCell className="font-medium">{user.name}</TableCell>
+                                  <TableCell className="font-mono text-sm">{user.username}</TableCell>
+                                  <TableCell className="break-words">{user.email}</TableCell>
+                                  <TableCell>{user.role}</TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={user.status === "Active" ? "default" : "secondary"}
+                                      className={
+                                        user.status === "Active"
+                                          ? "bg-green-100 text-green-700 hover:bg-green-100"
+                                          : "bg-red-100 text-red-700 hover:bg-red-100"
+                                      }
+                                    >
+                                      {user.status}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                    {/* Only show edit button if:
+                                        - User is not an admin, OR
+                                        - Current user is RootAdmin (can edit admin users) */}
+                                    {(user.role.toLowerCase() !== "admin" || isRootAdmin) && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={async () => {
+                                          // Fetch full user data to get all fields including username
+                                          try {
+                                            const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
+                                            if (response.data) {
+                                              setSelectedUser(response.data)
+                                              setEditUserOpen(true)
+                                            } else {
+                                              // Fallback: reconstruct from available data
+                                              const backend = {
+                                                id: user.id,
+                                                username: user.username,
+                                                given_name: user.name.split(" ")[0] || "",
+                                                family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                                email: user.email,
+                                                role: user.role.toLowerCase(),
+                                              } as BackendUser
+                                              setSelectedUser(backend)
+                                              setEditUserOpen(true)
+                                            }
+                                          } catch (err) {
+                                            console.error("Failed to fetch user details:", err)
+                                            // Fallback: use stored username
                                             const backend = {
                                               id: user.id,
                                               username: user.username,
@@ -314,57 +333,44 @@ export default function ManageUsersPage() {
                                             setSelectedUser(backend)
                                             setEditUserOpen(true)
                                           }
-                                        } catch (err) {
-                                          console.error("Failed to fetch user details:", err)
-                                          // Fallback: use stored username
-                                          const backend = {
-                                            id: user.id,
-                                            username: user.username,
-                                            given_name: user.name.split(" ")[0] || "",
-                                            family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                            email: user.email,
-                                            role: user.role.toLowerCase(),
-                                          } as BackendUser
-                                          setSelectedUser(backend)
-                                          setEditUserOpen(true)
-                                        }
-                                      }}
-                                    >
-                                      <Pencil className="h-4 w-4" />
-                                      <span className="sr-only">Edit user</span>
-                                    </Button>
-                                  )}
+                                        }}
+                                      >
+                                        <Pencil className="h-4 w-4" />
+                                        <span className="sr-only">Edit user</span>
+                                      </Button>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            {users.filter((user) => {
+                                // Search filter
+                                if (searchQuery) {
+                                  const query = searchQuery.toLowerCase()
+                                  const matchesSearch =
+                                    user.name.toLowerCase().includes(query) ||
+                                    user.email.toLowerCase().includes(query) ||
+                                    user.username.toLowerCase().includes(query)
+                                  if (!matchesSearch) return false
+                                }
+                                
+                                // Role filter
+                                if (roleFilter && user.role !== roleFilter) return false
+                                
+                                // Status filter
+                                if (statusFilter && user.status !== statusFilter) return false
+                                
+                                return true
+                              }).length === 0 && (
+                              <TableRow>
+                                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                  No users found
                                 </TableCell>
                               </TableRow>
-                            ))}
-                          {users.filter((user) => {
-                              // Search filter
-                              if (searchQuery) {
-                                const query = searchQuery.toLowerCase()
-                                const matchesSearch =
-                                  user.name.toLowerCase().includes(query) ||
-                                  user.email.toLowerCase().includes(query) ||
-                                  user.username.toLowerCase().includes(query)
-                                if (!matchesSearch) return false
-                              }
-                              
-                              // Role filter
-                              if (roleFilter && user.role !== roleFilter) return false
-                              
-                              // Status filter
-                              if (statusFilter && user.status !== statusFilter) return false
-                              
-                              return true
-                            }).length === 0 && (
-                            <TableRow>
-                              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                                No users found
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </>
                   )}
                 </CardContent>
               </Card>
