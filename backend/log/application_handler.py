@@ -3,8 +3,12 @@ import json
 from typing import Dict, Any
 from datetime import datetime, timezone
 
-from base_handler import BaseLogHandler
-from helpers import get_unix_timestamp, clean_none_values
+try:
+    from base_handler import BaseLogHandler
+    from helpers import get_unix_timestamp, clean_none_values
+except ImportError:
+    from backend.log.base_handler import BaseLogHandler
+    from backend.log.helpers import get_unix_timestamp, clean_none_values
 
 
 class ApplicationLogHandler(BaseLogHandler):

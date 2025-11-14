@@ -5,8 +5,12 @@ from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
 
-from base_handler import BaseLogHandler
-from helpers import get_unix_timestamp, clean_none_values, convert_floats_to_decimal
+try:
+    from base_handler import BaseLogHandler
+    from helpers import get_unix_timestamp, clean_none_values, convert_floats_to_decimal
+except ImportError:
+    from backend.log.base_handler import BaseLogHandler
+    from backend.log.helpers import get_unix_timestamp, clean_none_values, convert_floats_to_decimal
 
 
 class TransactionLogHandler(BaseLogHandler):
