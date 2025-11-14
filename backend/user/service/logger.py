@@ -29,6 +29,7 @@ class UserLogger(ABC):
         self,
         action: str,
         target_user_id: Optional[str] = None,
+        target_username: Optional[str] = None,
         user_id: Optional[str] = None,
         user_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
@@ -39,6 +40,7 @@ class UserLogger(ABC):
         Args:
             action: Action type (CREATE_USER, UPDATE_USER, etc.)
             target_user_id: Target user's ID (optional, Cognito sub of the user being acted upon)
+            target_username: Target user's username (optional, username of the user being acted upon)
             user_id: User identifier (optional, for audit purposes - the user performing the action)
             user_name: User name (optional, for frontend display - the user performing the action)
             details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
@@ -85,6 +87,7 @@ class SQSUserLogger(UserLogger):
         self,
         action: str,
         target_user_id: Optional[str] = None,
+        target_username: Optional[str] = None,
         user_id: Optional[str] = None,
         user_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
@@ -95,6 +98,7 @@ class SQSUserLogger(UserLogger):
         Args:
             action: Action type (CREATE_USER, UPDATE_USER, etc.)
             target_user_id: Target user's ID (optional, Cognito sub of the user being acted upon)
+            target_username: Target user's username (optional, username of the user being acted upon)
             user_id: User identifier (optional, for audit purposes - the user performing the action)
             user_name: User name (optional, for frontend display - the user performing the action)
             details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
@@ -102,13 +106,14 @@ class SQSUserLogger(UserLogger):
         if not self.enabled:
             return
         
-        log_entry = self._build_log_entry(action, target_user_id, user_id, user_name, details)
+        log_entry = self._build_log_entry(action, target_user_id, target_username, user_id, user_name, details)
         self._send_to_sqs(log_entry)
     
     def _build_log_entry(
         self,
         action: str,
         target_user_id: Optional[str],
+        target_username: Optional[str],
         user_id: Optional[str],
         user_name: Optional[str],
         details: Optional[Dict[str, Any]]
@@ -123,6 +128,7 @@ class SQSUserLogger(UserLogger):
         Args:
             action: Action type (CREATE_USER, UPDATE_USER, etc.)
             target_user_id: Target user's ID (optional - Cognito sub of the user being acted upon)
+            target_username: Target user's username (optional - username of the user being acted upon)
             user_id: User identifier (optional - the user performing the action)
             user_name: User name (optional - the user performing the action)
             details: Additional details to log (optional)
@@ -141,6 +147,7 @@ class SQSUserLogger(UserLogger):
             "event_type": "user_management_action",  # Required for log processor routing
             "activity_id": str(uuid.uuid4()),
             "target_user_id": target_user_id or "",
+            "target_username": target_username or "",
             "user_id": user_id or "",
             "user_name": user_name or "",
             "activity_type": activity_type,
@@ -234,6 +241,10 @@ class SQSUserLogger(UserLogger):
                     },
                     'TargetUserId': {
                         'StringValue': log_entry.get('target_user_id', ''),
+                        'DataType': 'String'
+                    },
+                    'TargetUsername': {
+                        'StringValue': log_entry.get('target_username', ''),
                         'DataType': 'String'
                     },
                     'DateTime': {
@@ -343,7 +354,7 @@ def _initialize_sqs_logger() -> UserLogger:
         # Create a minimal disabled logger instance
         return type('DisabledLogger', (UserLogger,), {
             'enabled': False,
-            'log_user_action': lambda self, action, target_user_id=None, user_id=None, user_name=None, details=None: None
+            'log_user_action': lambda self, action, target_user_id=None, target_username=None, user_id=None, user_name=None, details=None: None
         })()
 
 # Eagerly initialize the logger singleton at module import
