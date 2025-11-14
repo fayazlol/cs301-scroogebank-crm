@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any
-from ..model.user import User
-from ..model.user_role import UserRole
+from model.user import User
+from model.user_role import UserRole
 
 class BaseUserRepository(ABC):
     """Abstract base class for user repository operations"""

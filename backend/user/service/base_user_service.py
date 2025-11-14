@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any
-from ..model import User, UserRole
+from model import User, UserRole
 
 class BaseUserService(ABC):
     """Abstract base class for user service operations"""

@@ -7,7 +7,6 @@ from typing import Any, Dict
 from flask import Flask, jsonify, request, g
 from flask_cors import CORS
 
-# Use absolute imports for Lambda compatibility (Lambda executes this file directly)
 from repository import UserRepository
 from service import UserService, get_user_log_handler
 from model import User

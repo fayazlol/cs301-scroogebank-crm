@@ -1,10 +1,10 @@
 from typing import Optional, List, Dict, Any
-from ..model import User, UserRole
-from ..repository import UserRepository
-from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
-from .base_user_service import BaseUserService
-from .policies import DefaultUserAccessPolicy, UserAccessPolicy
-from .validators import UserValidator
+from model import User, UserRole
+from repository import UserRepository
+from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+from service.base_user_service import BaseUserService
+from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+from service.validators import UserValidator
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""

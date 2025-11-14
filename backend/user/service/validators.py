@@ -1,7 +1,7 @@
 from typing import Dict, Any, Optional, List
 from abc import ABC, abstractmethod
-from ..model import User, UserRole
-from ..exceptions import InvalidUserDataError
+from model import User, UserRole
+from exceptions import InvalidUserDataError
 
 
 class Validator(ABC):
