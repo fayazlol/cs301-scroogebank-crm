@@ -539,29 +539,29 @@ class DeleteClientCommand(RouteCommand):
     def __init__(self, client_id: str):
         super().__init__()
         self.client_id = client_id
-        self.deleted_client_info = None
+        self.deleted_client = None
     
     def _execute_business_logic(self) -> tuple[Any, int]:
-        client_info = self.service.delete_client(self.client_id)
-        if not client_info:
+        deleted_client = self.service.delete_client(self.client_id)
+        if not deleted_client:
             return {'error': 'Client not found'}, 404
-        # Store client info for email sending after commit
-        self.deleted_client_info = client_info
+        # Store client for email sending after commit
+        self.deleted_client = deleted_client
         return '', 204
     
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log DELETE_CLIENT action after successful commit"""
-        if self.deleted_client_info:
-            agent_id = self.deleted_client_info.get("agent_id")
+        if self.deleted_client:
+            agent_id = self.deleted_client.agent_id
             self._log_handler.log_delete_client(self.client_id, agent_id)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send deletion email after successful commit"""
-        if self.deleted_client_info:
-            agent_id = self.deleted_client_info.get("agent_id")
+        if self.deleted_client:
+            client_full_name = f"{self.deleted_client.first_name} {self.deleted_client.last_name}"
             self._email_handler.send_deletion_email(
-                client_id=self.deleted_client_info["client_id"],
-                client_email=self.deleted_client_info["client_email"],
-                client_name=self.deleted_client_info["client_name"],
-                agent_id=agent_id
+                client_id=self.deleted_client.client_id,
+                client_email=self.deleted_client.email,
+                client_name=client_full_name,
+                agent_id=self.deleted_client.agent_id
             )

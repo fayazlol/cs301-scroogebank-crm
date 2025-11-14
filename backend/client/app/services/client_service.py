@@ -72,7 +72,7 @@ class IClientService(ABC):
         pass
     
     @abstractmethod
-    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
+    def delete_client(self, client_id: str) -> Optional[ClientResponse]:
         """Delete client profile (soft delete)."""
         pass
 
@@ -258,7 +258,7 @@ class ClientService(IClientService):
         
         return (existing_client, updated_client)
     
-    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
+    def delete_client(self, client_id: str) -> Optional[ClientResponse]:
         """
         Delete client profile (soft delete).
         
@@ -271,27 +271,19 @@ class ClientService(IClientService):
             client_id: Unique client identifier
             
         Returns:
-            Dict with client info for email notification if deletion successful, None if client not found
+            ClientResponse: Client object before deletion if deletion successful, None if client not found
         """
         # Verify client exists and get their info before deletion
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
             return None
         
-        # Store client info for email notification (before deletion)
-        client_info = {
-            "client_id": client_id,
-            "client_email": existing_client.email,
-            "client_name": f"{existing_client.first_name} {existing_client.last_name}",
-            "agent_id": existing_client.agent_id
-        }
-        
         # Delete client via repository (soft delete)
         success = self.repository.delete(client_id)
         
         if success:
-            # Return client info for email notification
-            return client_info
+            # Return client object (before deletion) for logging/email purposes
+            return existing_client
         
         return None
 
