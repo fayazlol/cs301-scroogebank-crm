@@ -10,8 +10,8 @@ from typing import List, Optional, Dict
 import boto3
 from botocore.exceptions import ClientError
 
-from .models import Transaction
-from .exceptions import DatabaseError
+from models import Transaction
+from exceptions import DatabaseError
 
 logger = logging.getLogger(__name__)
 

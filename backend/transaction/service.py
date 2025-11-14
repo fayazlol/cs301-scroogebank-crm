@@ -1,8 +1,8 @@
 from typing import List, Optional
 
-from .models import Transaction
-from .repository import TransactionRepository
-from .exceptions import DuplicateTransactionError
+from models import Transaction
+from repository import TransactionRepository
+from exceptions import DuplicateTransactionError
 
 
 class TransactionService:

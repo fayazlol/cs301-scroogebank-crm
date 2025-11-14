@@ -7,10 +7,10 @@ import sys
 
 from io import StringIO
 
-from .models import Transaction
-from .service import TransactionService
-from .exceptions import SFTPConnectionError
-from .sqs_logger import initialize_sqs_logger
+from models import Transaction
+from service import TransactionService
+from exceptions import SFTPConnectionError
+from sqs_logger import initialize_sqs_logger
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
