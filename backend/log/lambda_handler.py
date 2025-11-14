@@ -358,7 +358,14 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             if next_token:
                 try:
                     import base64
-                    decoded = base64.b64decode(next_token)
+                    from urllib.parse import unquote
+
+                    # URL-decode the token first (handles %3D -> = conversion)
+                    decoded_token = unquote(next_token)
+                    logger.info(f"URL-decoded token: {decoded_token}")
+
+                    # Then base64 decode
+                    decoded = base64.b64decode(decoded_token)
                     last_evaluated_key = json.loads(decoded)
                     logger.info(
                         f"Decoded pagination token: {last_evaluated_key}")
