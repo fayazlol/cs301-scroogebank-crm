@@ -189,6 +189,7 @@ export default function ActivityPage() {
             </Card>
           </div>
         </main>
+        </div>
       </div>
     </RoleGuard>
   )

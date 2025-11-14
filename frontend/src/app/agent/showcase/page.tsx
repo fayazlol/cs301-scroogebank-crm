@@ -639,7 +639,8 @@ export default function ShowcasePage() {
           </Tabs>
         </div>
       </main>
-    </div>
+        </div>
+      </div>
     </RoleGuard>
   )
 }

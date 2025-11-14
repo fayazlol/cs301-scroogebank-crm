@@ -1,15 +1,35 @@
-import React from "react"
+import React, { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { TransactionModel } from "@/lib/transactions-service"
 import { formatDate, getStatusVariant, formatAmount, getAmountClassName } from "@/components/transactions/transaction-utils"
+import { Pagination } from "@/components/ui/pagination"
 
 interface TransactionsTableProps {
   transactions: TransactionModel[]
   loading?: boolean
 }
 
+const ITEMS_PER_PAGE = 10
+
 export function TransactionsTable({ transactions, loading = false }: TransactionsTableProps) {
+  const [currentPage, setCurrentPage] = useState(1)
+
+  // Paginate transactions
+  const paginatedTransactions = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
+    const endIndex = startIndex + ITEMS_PER_PAGE
+    return transactions.slice(startIndex, endIndex)
+  }, [transactions, currentPage])
+
+  const totalPages = Math.ceil(transactions.length / ITEMS_PER_PAGE)
+
+  // Reset to page 1 when transactions change
+  useMemo(() => {
+    setCurrentPage(1)
+  }, [transactions.length])
+
   if (loading) {
     return <div className="py-8 text-center text-muted-foreground">Loading transactions...</div>
   }
@@ -23,11 +43,11 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
   }
 
   return (
-    <div className="overflow-x-auto">
+    <CardContent>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
+            <TableHead className="w-[120px]">Date</TableHead>
             <TableHead>Account ID</TableHead>
             <TableHead>Type</TableHead>
             <TableHead>Receiver/Sender</TableHead>
@@ -36,12 +56,12 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
           </TableRow>
         </TableHeader>
         <TableBody>
-          {transactions.map((transaction) => {
+          {paginatedTransactions.map((transaction) => {
             const statusVariant = getStatusVariant(transaction.transactionStatus)
 
             return (
               <TableRow key={transaction.id}>
-                <TableCell>{formatDate(transaction.transactionDate)}</TableCell>
+                <TableCell className="w-[120px]">{formatDate(transaction.transactionDate)}</TableCell>
                 <TableCell className="font-mono text-sm">{transaction.accountId}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -62,6 +82,21 @@ export function TransactionsTable({ transactions, loading = false }: Transaction
           })}
         </TableBody>
       </Table>
-    </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-4 mt-4 border-t">
+          <p className="text-sm text-muted-foreground">
+            Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} to{" "}
+            {Math.min(currentPage * ITEMS_PER_PAGE, transactions.length)} of{" "}
+            {transactions.length} transactions
+          </p>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
+    </CardContent>
   )
 }
