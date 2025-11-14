@@ -217,10 +217,9 @@ def get_user_activities(
     try:
         table = user_activity_table
 
-        # Build query/scan parameters
+        # Build base parameters (common to both query and scan)
         params = {
-            'Limit': limit,
-            'ScanIndexForward': False  # Sort by timestamp descending
+            'Limit': limit
         }
 
         # Add pagination token if provided
@@ -231,6 +230,8 @@ def get_user_activities(
             # Agent: Query by user_id using GSI
             params['IndexName'] = 'UserActivityIndex'
             params['KeyConditionExpression'] = Key('user_id').eq(user_id)
+            # Sort by timestamp descending (only valid for Query)
+            params['ScanIndexForward'] = False
 
             # Add filter expression for event_type if specified
             if event_type:
@@ -239,6 +240,7 @@ def get_user_activities(
             response = table.query(**params)
         else:
             # Admin: Scan all activities
+            # Note: Scan does not support ScanIndexForward parameter
             # Add filter expression for event_type if specified
             if event_type:
                 params['FilterExpression'] = Key('event_type').eq(event_type)
@@ -397,4 +399,3 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     logger.warning(
         f"Unknown invocation source. Event: {json.dumps(event, default=str)[:500]}")
     return _alb_response({"message": "unknown invocation source"}, 400)
-
