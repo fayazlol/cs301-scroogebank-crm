@@ -7,7 +7,6 @@ on:
       - zy-lambda-staging
       - YSL-31-Staging
       - YSL-33
-      - YSL-42
     paths:
       - "frontend/**"
   workflow_dispatch:
