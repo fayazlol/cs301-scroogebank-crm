@@ -82,16 +82,24 @@ export function ActivityLog() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Pagination state
+  // Pagination state - separate for each tab
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [pageTokens, setPageTokens] = useState<Map<number, string>>(new Map())
+  // Store tokens per tab: { "all": Map(), "agent-activities": Map(), "user-management": Map() }
+  const [tabPageTokens, setTabPageTokens] = useState<Record<string, Map<number, string>>>({
+    "all": new Map(),
+    "agent-activities": new Map(),
+    "user-management": new Map()
+  })
   const itemsPerPage = 10
 
   // Filters
   const [activeTab, setActiveTab] = useState<string>("all")
   const [actionFilter, setActionFilter] = useState<string>("all")
   const [searchQuery, setSearchQuery] = useState("")
+
+  // Get current tab's page tokens
+  const pageTokens = tabPageTokens[activeTab] || new Map()
 
   // Reset action filter when tab changes
   const handleTabChange = (value: string) => {
@@ -101,13 +109,9 @@ export function ActivityLog() {
 
   // Reset to page 1 when filters change or search query changes
   useEffect(() => {
-    // Clear tokens and page state synchronously
-    setPageTokens(new Map())
-    setTotalPages(1)
     setCurrentPage(1)
-    // Use setTimeout to ensure state updates before fetch
-    const timer = setTimeout(() => fetchActivities(1), 0)
-    return () => clearTimeout(timer)
+    setTotalPages(1)
+    fetchActivities(1)
   }, [activeTab, actionFilter, searchQuery])
 
   const fetchActivities = async (page: number) => {
@@ -153,10 +157,13 @@ export function ActivityLog() {
       // Store token ONLY if backend signals more data exists
       // Backend only sends next_token when there's truly more data
       if (response?.next_token) {
-        // If page 1, start fresh to avoid stale tokens from other tabs
-        const newTokens = page === 1 ? new Map() : new Map(pageTokens)
-        newTokens.set(page + 1, response.next_token)
-        setPageTokens(newTokens)
+        // Update tokens for current tab only
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.set(page + 1, response.next_token)
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
         console.log('Storing token for page', page + 1, ':', response.next_token)
         // Allow at least one more page
         setTotalPages(Math.max(totalPages, page + 1))
@@ -164,12 +171,15 @@ export function ActivityLog() {
         // No token = this is the last page
         console.log('Last page - no next_token from backend')
         setTotalPages(page)
-        // Clear any tokens for pages beyond current
-        const newTokens = page === 1 ? new Map() : new Map(pageTokens)
-        newTokens.forEach((_, p) => {
-          if (p > page) newTokens.delete(p)
+        // Clear any tokens for pages beyond current for this tab
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.forEach((_, p) => {
+          if (p > page) currentTabTokens.delete(p)
         })
-        setPageTokens(newTokens)
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
       }
     } catch (err) {
       console.error("Failed to fetch activities:", err)
