@@ -51,7 +51,15 @@ jobs:
                   DB_PASSWORD: test_password
                   USE_IAM_AUTH: "false"
               run: |
-                  pytest tests/ -v
+                  pytest tests/ -v --cov=backend --cov-report=term --cov-report=xml
+            
+            - name: Upload coverage reports
+              uses: codecov/codecov-action@v4
+              with:
+                  file: ./coverage.xml
+                  flags: backend
+                  name: backend-coverage
+              continue-on-error: true
 
     build-and-push:
         runs-on: ubuntu-latest
