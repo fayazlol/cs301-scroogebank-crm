@@ -226,7 +226,11 @@ def get_user_activities(
 
         # Add pagination token if provided
         if last_evaluated_key:
+            logger.info(
+                f"Using ExclusiveStartKey for pagination: {last_evaluated_key}")
             params['ExclusiveStartKey'] = last_evaluated_key
+        else:
+            logger.info("No pagination token - starting from beginning")
 
         if user_id:
             # Agent: Query by user_id using GSI
@@ -271,6 +275,14 @@ def get_user_activities(
 
             response = table.scan(**params)
 
+        logger.info(
+            f"DynamoDB returned {len(response.get('Items', []))} items")
+        logger.info(
+            f"DynamoDB LastEvaluatedKey present: {'LastEvaluatedKey' in response}")
+        if 'LastEvaluatedKey' in response:
+            logger.info(
+                f"DynamoDB LastEvaluatedKey: {response['LastEvaluatedKey']}")
+
         items = response.get('Items', [])
 
         # Parse and format activities
@@ -283,6 +295,13 @@ def get_user_activities(
                     attributes_changed)
 
             activities.append(item)
+
+        # Log first and last activity IDs to check if we're getting different data
+        if activities:
+            logger.info(
+                f"First activity ID: {activities[0].get('activity_id')}")
+            logger.info(
+                f"Last activity ID: {activities[-1].get('activity_id')}")
 
         # IMPORTANT: Do NOT sort results when using pagination!
         # Sorting breaks DynamoDB pagination by reordering items after they've been fetched.
@@ -339,10 +358,15 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             if next_token:
                 try:
                     import base64
-                    last_evaluated_key = json.loads(
-                        base64.b64decode(next_token))
+                    decoded = base64.b64decode(next_token)
+                    last_evaluated_key = json.loads(decoded)
+                    logger.info(
+                        f"Decoded pagination token: {last_evaluated_key}")
                 except Exception as e:
-                    logger.warning(f"Invalid next_token: {e}")
+                    logger.error(
+                        f"Failed to decode next_token: {e}. Token: {next_token}")
+                    # Don't silently fail - return error to help debug
+                    return _alb_response({"error": f"Invalid pagination token: {str(e)}"}, 400)
 
             # Validate limit (remove max limit for proper pagination)
             if limit < 1:
@@ -356,13 +380,23 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 last_evaluated_key=last_evaluated_key
             )
 
+            logger.info(
+                f"Query returned {len(result.get('activities', []))} activities")
+            logger.info(f"Has next_token: {'next_token' in result}")
+            if 'next_token' in result:
+                logger.info(
+                    f"Raw next_token from DynamoDB: {result['next_token']}")
+
             # Encode next_token if present
             if 'next_token' in result:
                 import base64
-                result['next_token'] = base64.b64encode(
+                encoded_token = base64.b64encode(
                     json.dumps(result['next_token'],
                                default=decimal_default).encode()
                 ).decode()
+                logger.info(
+                    f"Encoded next_token for response: {encoded_token}")
+                result['next_token'] = encoded_token
 
             # Add user_id to response for context
             result['user_id'] = user_id
