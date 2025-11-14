@@ -429,23 +429,6 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if method == "GET" and path == "/health":
         return _alb_response({"status": "ok", "service": "transaction-processor"}, 200)
 
-    # GET all transactions
-    if method == "GET" and path == "/api/transactions":
-        _, svc, _, _= get_transaction_components()
-        try:
-            items = svc.list_transactions()
-            serialized_items = serialize_to_json(items)
-            
-            response_body = {
-                "transactions": serialized_items,
-                "count": len(serialized_items)
-            }
-            return _alb_response(response_body, 200)
-            
-        except Exception as ex:
-            logger.exception("Error retrieving transactions for accounts %s", account_ids)
-            return _alb_response({"error": str(ex)}, 500)
-
     # Check if POST /api/transactions with account_ids
     if method == "POST" and path == "/api/transactions":
         try:
