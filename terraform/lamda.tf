@@ -328,8 +328,9 @@ module "logging_queue" {
   create_queue_policy = true
   allowed_sender_arns = [
     module.ecs_services["client"].task_role_arn,
-    module.ecs_services["account"].task_role_arn,
-    module.transaction_lambda.lambda_role_arn,
-    module.user_lambda.lambda_role_arn
+    module.ecs_services["account"].task_role_arn
+    # Note: Lambda functions (transaction_lambda, user_lambda) have IAM permissions
+    # via sqs_send_message_arns parameter, so they don't need to be in the queue policy
+    # to avoid circular dependency
   ]
 }
