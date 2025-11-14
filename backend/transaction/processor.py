@@ -5,22 +5,6 @@ import logging
 import os
 import sys
 
-# Force paramiko to use pure Python mode BEFORE importing paramiko
-os.environ['PARAMIKO_PURE_PYTHON'] = '1'
-
-# Disable paramiko's attempt to use system SSH binaries
-import paramiko
-
-# Disable verbose paramiko logging - only show warnings and errors
-paramiko.util.logging.getLogger("paramiko").setLevel(logging.WARNING)
-
-# Force paramiko to NOT use system SSH by disabling SSH agent and subprocess
-try:
-    # Disable SSH agent authentication
-    paramiko.agent.AgentServerProxy = None
-except AttributeError:
-    pass
-
 from io import StringIO
 
 from .models import Transaction
@@ -28,9 +12,24 @@ from .service import TransactionService
 from .exceptions import SFTPConnectionError
 from .sqs_logger import initialize_sqs_logger
 
-# Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+
+def _import_paramiko():
+    """Lazy import of paramiko for SFTP operations."""
+    os.environ['PARAMIKO_PURE_PYTHON'] = '1'
+    
+    import paramiko
+    
+    paramiko.util.logging.getLogger("paramiko").setLevel(logging.WARNING)
+    
+    try:
+        # Disable SSH agent authentication
+        paramiko.agent.AgentServerProxy = None
+    except AttributeError:
+        pass
+    
+    return paramiko
 
 
 class TransactionProcessor:
@@ -75,6 +74,9 @@ class TransactionProcessor:
             }
         
         logger.info(f"Processing SFTP file: {filename}")
+        
+        # Lazy import paramiko only when actually needed
+        paramiko = _import_paramiko()
         
         sftp_client = None
         transport = None
@@ -210,6 +212,9 @@ class TransactionProcessor:
             List of dicts with 'filename' and 'timestamp' keys
         """
         import re
+        
+        # Lazy import paramiko only when actually needed
+        paramiko = _import_paramiko()
         
         sftp_client = None
         transport = None
