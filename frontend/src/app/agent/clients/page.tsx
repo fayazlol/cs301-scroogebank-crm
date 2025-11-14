@@ -13,14 +13,15 @@ import { RoleGuard } from "@/components/auth/role-guard"
 export default function ManageUsersPage() {
   const [showClientDialog, setShowClientDialog] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
     <RoleGuard requiredRole="agent">
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
-          <Sidebar />
-          <main className="flex-1 p-6">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl">
               {/* Header Section */}
               <div className="mb-8 flex items-start justify-between">

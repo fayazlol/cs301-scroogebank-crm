@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Button } from "@/components/ui/button"
@@ -25,6 +26,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   const { user } = useAuth()
   const { toast } = useToast()
   const agentKey = getAgentKey(user?.username, user?.email, user?.id)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const {
     loading,
@@ -42,10 +44,10 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   return (
     <RoleGuard requiredRole={requiredRole}>
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
-          <Sidebar />
-          <main className="flex-1 p-6">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>

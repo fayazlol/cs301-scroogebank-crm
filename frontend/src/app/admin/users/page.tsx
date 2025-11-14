@@ -54,6 +54,7 @@ export default function ManageUsersPage() {
   const [roleFilter, setRoleFilter] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   
   // Get current user to check if they are RootAdmin
   const currentUser = typeof window !== "undefined" ? getUser() : null
@@ -97,9 +98,9 @@ export default function ManageUsersPage() {
   return (
     <RoleGuard requiredRole="admin">
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
-          <Sidebar />
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
           <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl">
               {/* Header Section */}
