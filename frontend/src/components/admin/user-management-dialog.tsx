@@ -68,12 +68,12 @@ export function UserManagementDialog({ open, onOpenChange, onSuccess }: UserMana
         return
       }
 
-      // Align payload to backend User model
+      // Align payload to backend User model - trim all string fields to prevent trailing/leading spaces
       const response = await apiClient.post("/api/users", {
-        username,
-        given_name: givenName,
-        family_name: familyName,
-        email,
+        username: username.trim(),
+        given_name: givenName.trim(),
+        family_name: familyName.trim(),
+        email: email.trim(),
         role,
       })
 
