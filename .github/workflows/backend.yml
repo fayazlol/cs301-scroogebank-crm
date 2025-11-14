@@ -38,11 +38,32 @@ jobs:
                   AWS_ACCESS_KEY_ID: test-access-key-id
                   AWS_SECRET_ACCESS_KEY: test-secret-access-key
                   AWS_DEFAULT_REGION: ap-southeast-1
+                  AWS_REGION: ap-southeast-1
                   AWS_SECURITY_TOKEN: testing
                   AWS_SESSION_TOKEN: testing
+                  # Cognito configuration
+                  COGNITO_USER_POOL_ID: ap-southeast-1_TESTPOOL
+                  COGNITO_CLIENT_ID: test-client-id
+                  COGNITO_DOMAIN_URL: https://test-auth.auth.ap-southeast-1.amazoncognito.com
+                  COGNITO_IDENTITY_POOL_ID: ap-southeast-1:test-identity-pool
+                  COGNITO_JWKS_URI: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_TESTPOOL/.well-known/jwks.json
+                  # DynamoDB tables
+                  APPLICATION_LOGS_TABLE: test-application-logs
+                  TRANSACTION_LOGS_TABLE: test-transaction-logs
+                  USER_ACTIVITY_TABLE: test-user-activity
+                  VERIFICATION_RECORDS_TABLE: test-verification-records
+                  SESSIONS_TABLE: test-sessions
+                  # SQS queues
+                  SQS_LOG_QUEUE_URL: https://sqs.ap-southeast-1.amazonaws.com/123456789012/test-log-queue
+                  EMAIL_QUEUE_URL: https://sqs.ap-southeast-1.amazonaws.com/123456789012/test-email-queue
+                  # SES configuration
+                  SES_FROM_EMAIL: noreply@test.example.com
+                  SES_CONFIGURATION_SET: test-config-set
+                  SES_VERIFIED_DOMAIN: test.example.com
                   # Service-specific environment variables
                   FLASK_SECRET_KEY: test-secret-key-for-testing-only
                   LOG_LEVEL: INFO
+                  ENVIRONMENT: test
                   # Database configuration (prevents actual DB connection during tests)
                   DB_HOST: localhost
                   DB_PORT: "5432"
@@ -50,6 +71,9 @@ jobs:
                   DB_USER: test_user
                   DB_PASSWORD: test_password
                   USE_IAM_AUTH: "false"
+                  DB_PASSWORD_SECRET_ARN: arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:test-db-password
+                  # SFTP configuration
+                  SFTP_SECRET_NAME: test-sftp-key
               run: |
                   pytest tests/ -v --cov=backend --cov-report=term --cov-report=xml
             
