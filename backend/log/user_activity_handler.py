@@ -17,7 +17,7 @@ class UserActivityHandler(BaseLogHandler):
         
         Handles both:
         - client_profile_action events from client service (has client_id)
-        - user_management_action events from user service (has target_user_id)
+        - user_management_action events from user service (has target_user_id and target_username)
         
         Payload fields now match DynamoDB field names (snake_case).
         Maps to user_activity table schema:
@@ -51,8 +51,9 @@ class UserActivityHandler(BaseLogHandler):
             # Client service logs have client_id
             item['client_id'] = audit_payload.get('client_id', '')
         elif event_type == 'user_management_action':
-            # User service logs have target_user_id
+            # User service logs have target_user_id and target_username
             item['target_user_id'] = audit_payload.get('target_user_id', '')
+            item['target_username'] = audit_payload.get('target_username', '')
         
         # Add attributes_changed if present (for UPDATE operations)
         attributes_changed = audit_payload.get('attributes_changed')
