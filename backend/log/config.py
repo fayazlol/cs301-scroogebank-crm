@@ -9,7 +9,8 @@ APPLICATION_LOGS_TABLE = os.getenv("APPLICATION_LOGS_TABLE")
 
 # Event type routing configuration
 USER_ACTIVITY_EVENTS: Set[str] = {
-    'client_profile_action'
+    'client_profile_action',
+    'user_management_action'
 }
 
 TRANSACTION_LOG_EVENTS: Set[str] = {
