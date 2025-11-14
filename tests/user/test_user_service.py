@@ -199,3 +199,89 @@ class TestUserServiceDisable:
         # Act & Assert
         with pytest.raises(UserNotFoundError):
             user_service.disable_user("nonexistent")
+
+
+class TestUserServiceExceptionHandling:
+    """Test exception handling in user service methods."""
+    
+    def test_get_all_users_repository_exception(self, user_service, mock_repository):
+        """Test get_all_users handles repository exceptions to cover lines 34-35"""
+        # Arrange - mock repository to raise generic exception
+        mock_repository.get_all_users.side_effect = Exception("Database connection failed")
+        
+        # Act & Assert - should wrap exception in InvalidUserDataError
+        with pytest.raises(InvalidUserDataError, match="Failed to retrieve users"):
+            user_service.get_all_users()
+    
+    def test_get_user_by_username_repository_exception(self, user_service, mock_repository):
+        """Test get_user_by_username handles repository exceptions to cover lines 41-42"""
+        # Arrange - mock repository to raise generic exception
+        mock_repository.get_user_by_username.side_effect = Exception("Query timeout")
+        
+        # Act & Assert - should wrap exception in UserNotFoundError
+        with pytest.raises(UserNotFoundError, match="Failed to retrieve user"):
+            user_service.get_user_by_username("testuser")
+    
+    def test_get_user_by_email_repository_exception(self, user_service, mock_repository):
+        """Test get_user_by_email handles repository exceptions to cover lines 48-49"""
+        # Arrange - mock repository to raise generic exception
+        mock_repository.get_user_by_email.side_effect = Exception("Connection lost")
+        
+        # Act & Assert - should wrap exception in UserNotFoundError
+        with pytest.raises(UserNotFoundError, match="Failed to retrieve user"):
+            user_service.get_user_by_email("test@example.com")
+    
+    def test_create_user_reraise_user_already_exists(self, user_service, mock_repository, sample_user):
+        """Test create_user re-raises UserAlreadyExistsError to cover lines 78-79"""
+        # Arrange - mock repository.create_user to raise UserAlreadyExistsError
+        mock_repository.get_user_by_username.return_value = None
+        mock_repository.get_user_by_email.return_value = None
+        mock_repository.create_user.side_effect = UserAlreadyExistsError("User already exists")
+        
+        # Act & Assert - should re-raise the exception without wrapping
+        with pytest.raises(UserAlreadyExistsError, match="User already exists"):
+            user_service.create_user(sample_user)
+    
+    def test_create_user_reraise_invalid_user_data(self, user_service, mock_repository, sample_user):
+        """Test create_user re-raises InvalidUserDataError to cover lines 78-79"""
+        # Arrange - mock repository.create_user to raise InvalidUserDataError
+        mock_repository.get_user_by_username.return_value = None
+        mock_repository.get_user_by_email.return_value = None
+        mock_repository.create_user.side_effect = InvalidUserDataError("Invalid role")
+        
+        # Act & Assert - should re-raise the exception without wrapping
+        with pytest.raises(InvalidUserDataError, match="Invalid role"):
+            user_service.create_user(sample_user)
+    
+    def test_update_user_reraise_known_exceptions(self, user_service, mock_repository, sample_user):
+        """Test update_user re-raises specific exceptions to cover lines 111-112"""
+        # Arrange - mock to raise UserAlreadyExistsError from repository
+        mock_repository.get_user_by_username.return_value = sample_user
+        mock_repository.get_user_by_email.return_value = None
+        mock_repository.update_user.side_effect = UserAlreadyExistsError("Duplicate email")
+        
+        # Act & Assert - should re-raise without wrapping
+        with pytest.raises(UserAlreadyExistsError, match="Duplicate email"):
+            user_service.update_user("testuser", {'email': 'duplicate@example.com'})
+    
+    def test_update_user_generic_exception_handling(self, user_service, mock_repository, sample_user):
+        """Test update_user wraps generic exceptions to cover lines 111-112"""
+        # Arrange - mock to raise generic exception
+        mock_repository.get_user_by_username.return_value = sample_user
+        mock_repository.get_user_by_email.return_value = None
+        mock_repository.update_user.side_effect = Exception("Database error")
+        
+        # Act & Assert - should wrap in InvalidUserDataError
+        with pytest.raises(InvalidUserDataError, match="Failed to update user"):
+            user_service.update_user("testuser", {'email': 'new@example.com'})
+    
+    def test_disable_user_generic_exception_handling(self, user_service, mock_repository, sample_user):
+        """Test disable_user wraps generic exceptions to cover lines 135-136"""
+        # Arrange - mock to raise generic exception
+        mock_repository.get_user_by_username.return_value = sample_user
+        mock_repository.disable_user.side_effect = Exception("Lock timeout")
+        
+        # Act & Assert - should wrap in InvalidUserDataError
+        with pytest.raises(InvalidUserDataError, match="Failed to disable user"):
+            user_service.disable_user("testuser")
+

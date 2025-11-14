@@ -46,143 +46,111 @@ class TestDecimalEncoder:
 class TestLambdaHandler:
     """Test lambda_handler function"""
     
-    @patch('backend.log.lambda_function.process_audit_record')
-    @patch('backend.log.lambda_function.get_table_resource')
-    def test_lambda_handler_with_dynamodb_event(self, mock_get_table, mock_process):
-        """Test lambda_handler with DynamoDB stream event"""
+    @patch('backend.log.lambda_function.logs_table')
+    def test_lambda_handler_with_get_request(self, mock_table):
+        """Test lambda_handler with GET request"""
         try:
             from backend.log.lambda_function import lambda_handler
             
-            # Mock DynamoDB stream event
+            # Mock GET event
             event = {
-                'Records': [
-                    {
-                        'eventName': 'INSERT',
-                        'dynamodb': {
-                            'NewImage': {
-                                'id': {'S': 'test-id'},
-                                'data': {'S': 'test-data'}
-                            }
-                        },
-                        'eventSourceARN': 'arn:aws:dynamodb:us-east-1:123456789012:table/TestTable/stream/2024-01-01T00:00:00.000'
-                    }
-                ]
+                'httpMethod': 'GET',
+                'queryStringParameters': {'userId': 'user123'}
             }
             context = MagicMock()
             
-            # Mock table resource
-            mock_table = MagicMock()
-            mock_get_table.return_value = mock_table
+            # Mock table scan response
+            mock_table.scan.return_value = {'Items': [{'userId': 'user123', 'action': 'login'}]}
             
             # Call handler
             result = lambda_handler(event, context)
             assert result is not None
+            assert result['statusCode'] == 200
         except ImportError:
             pytest.skip("Lambda function module not available")
     
-    @patch('backend.log.lambda_function.process_audit_record')
-    @patch('backend.log.lambda_function.get_table_resource')
-    def test_lambda_handler_with_multiple_records(self, mock_get_table, mock_process):
-        """Test lambda_handler with multiple DynamoDB records"""
+    @patch('backend.log.lambda_function.logs_table')
+    def test_lambda_handler_with_action_filter(self, mock_table):
+        """Test lambda_handler with action filter"""
         try:
             from backend.log.lambda_function import lambda_handler
             
-            # Mock event with multiple records
+            # Mock GET event with action filter
             event = {
-                'Records': [
-                    {
-                        'eventName': 'INSERT',
-                        'dynamodb': {'NewImage': {'id': {'S': '1'}}},
-                        'eventSourceARN': 'arn:aws:dynamodb:us-east-1:123456789012:table/Table1/stream/2024-01-01T00:00:00.000'
-                    },
-                    {
-                        'eventName': 'MODIFY',
-                        'dynamodb': {'NewImage': {'id': {'S': '2'}}},
-                        'eventSourceARN': 'arn:aws:dynamodb:us-east-1:123456789012:table/Table2/stream/2024-01-01T00:00:00.000'
-                    }
-                ]
+                'httpMethod': 'GET',
+                'queryStringParameters': {'action': 'login'}
             }
             context = MagicMock()
             
-            # Mock table resource
-            mock_table = MagicMock()
-            mock_get_table.return_value = mock_table
+            # Mock table scan
+            mock_table.scan.return_value = {'Items': [{'action': 'login'}]}
             
             result = lambda_handler(event, context)
             assert result is not None
+            assert result['statusCode'] == 200
         except ImportError:
             pytest.skip("Lambda function module not available")
     
-    @patch('backend.log.lambda_function.process_audit_record')
-    @patch('backend.log.lambda_function.get_table_resource')
-    def test_lambda_handler_with_remove_event(self, mock_get_table, mock_process):
-        """Test lambda_handler with REMOVE event"""
+    @patch('backend.log.lambda_function.logs_table')
+    def test_lambda_handler_with_multiple_filters(self, mock_table):
+        """Test lambda_handler with multiple filters"""
         try:
             from backend.log.lambda_function import lambda_handler
             
-            # Mock REMOVE event
+            # Mock GET event with multiple filters
             event = {
-                'Records': [
-                    {
-                        'eventName': 'REMOVE',
-                        'dynamodb': {
-                            'OldImage': {'id': {'S': 'deleted-id'}}
-                        },
-                        'eventSourceARN': 'arn:aws:dynamodb:us-east-1:123456789012:table/TestTable/stream/2024-01-01T00:00:00.000'
-                    }
-                ]
+                'httpMethod': 'GET',
+                'queryStringParameters': {
+                    'userId': 'user123',
+                    'action': 'login'
+                }
             }
             context = MagicMock()
             
-            mock_table = MagicMock()
-            mock_get_table.return_value = mock_table
+            # Mock table scan
+            mock_table.scan.return_value = {'Items': []}
             
             result = lambda_handler(event, context)
             assert result is not None
+            assert result['statusCode'] == 200
         except ImportError:
             pytest.skip("Lambda function module not available")
     
-    def test_lambda_handler_with_empty_records(self):
-        """Test lambda_handler with empty records"""
+    def test_lambda_handler_with_post_method(self):
+        """Test lambda_handler with POST method (not allowed)"""
         try:
             from backend.log.lambda_function import lambda_handler
             
-            event = {'Records': []}
+            event = {
+                'httpMethod': 'POST',
+                'queryStringParameters': None
+            }
             context = MagicMock()
             
             result = lambda_handler(event, context)
             assert result is not None
+            assert result['statusCode'] == 405
         except ImportError:
             pytest.skip("Lambda function module not available")
     
-    @patch('backend.log.lambda_function.process_audit_record')
-    @patch('backend.log.lambda_function.get_table_resource')
-    def test_lambda_handler_error_handling(self, mock_get_table, mock_process):
+    @patch('backend.log.lambda_function.logs_table')
+    def test_lambda_handler_error_handling(self, mock_table):
         """Test lambda_handler error handling"""
         try:
             from backend.log.lambda_function import lambda_handler
             
-            # Mock process to raise error
-            mock_process.side_effect = Exception("Processing error")
+            # Mock table to raise error
+            mock_table.scan.side_effect = Exception("Database error")
             
             event = {
-                'Records': [
-                    {
-                        'eventName': 'INSERT',
-                        'dynamodb': {'NewImage': {'id': {'S': 'test'}}},
-                        'eventSourceARN': 'arn:aws:dynamodb:us-east-1:123456789012:table/TestTable/stream/2024-01-01T00:00:00.000'
-                    }
-                ]
+                'httpMethod': 'GET',
+                'queryStringParameters': None
             }
             context = MagicMock()
             
-            mock_table = MagicMock()
-            mock_get_table.return_value = mock_table
-            
-            try:
-                result = lambda_handler(event, context)
-            except Exception:
-                pass  # Error handling test
+            result = lambda_handler(event, context)
+            assert result is not None
+            assert result['statusCode'] == 500
         except ImportError:
             pytest.skip("Lambda function module not available")
 
