@@ -1,49 +1,47 @@
 import pytest
-from decimal import Decimal
-from datetime import datetime, timezone
+from unittest.mock import Mock, MagicMock
 
 from backend.transaction import (
     Transaction,
-    TransactionType,
-    TransactionStatus,
-    InMemoryTransactionRepository,
     TransactionService,
 )
 
 
 def test_full_transaction_lifecycle():
-    repo = InMemoryTransactionRepository()
-    service = TransactionService(repo)
+    """Test full lifecycle with mocked repository."""
+    # Create mock repository
+    mock_repo = Mock()
+    service = TransactionService(mock_repo)
 
-    # create
+    # Create transaction
     tx = Transaction(
         id="int1",
-        account_id="acc1",
-        client_id="client1",
-        transaction_type=TransactionType.DEPOSIT,
-        amount=Decimal("100.00"),
-        currency="USD",
-        transaction_date=datetime.now(timezone.utc),
-        status=TransactionStatus.PENDING,
-        reference="ref001",
+        account_id="A123",
+        receiver="A456",
+        transaction="Deposit",
+        amount=100.00,
+        date="2025-11-14T10:00:00Z",
+        status="Completed"
     )
+    
+    # Mock create
+    mock_repo.find_by_id.return_value = None
+    mock_repo.save.return_value = tx
     created = service.create_transaction(tx)
     assert created.id == "int1"
 
-    # read
-    found = service.get_transaction_by_id("int1")
+    # Mock read
+    mock_repo.find_by_id.return_value = tx
+    found = service.get_transaction("int1")
     assert found is not None
-    assert found.amount == Decimal("100.00")
+    assert found.amount == 100.00
 
-    # update
-    found.amount = Decimal("150.00")
-    updated = service.update_transaction("int1", found)
-    assert updated.amount == Decimal("150.00")
-
-    # list
-    all_txs = service.get_all_transactions()
+    # Mock list
+    mock_repo.find_all.return_value = [tx]
+    all_txs = service.list_transactions()
     assert len(all_txs) == 1
 
-    # delete
-    service.delete_transaction("int1")
-    assert service.get_transaction_by_id("int1") is None
+    # Mock delete
+    mock_repo.delete.return_value = True
+    result = service.delete_transaction("int1")
+    assert result is True

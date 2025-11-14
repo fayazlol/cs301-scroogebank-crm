@@ -47,8 +47,8 @@ def sample_user():
     return User(
         username="testuser",
         email="test@example.com",
-        first_name="Test",
-        last_name="User",
+        given_name="Test",
+        family_name="User",
         role=UserRole.AGENT,
         enabled=True
     )
@@ -138,6 +138,7 @@ class TestUserServiceUpdate:
         """Test successful user update."""
         # Arrange
         mock_repository.get_user_by_username.return_value = sample_user
+        mock_repository.get_user_by_email.return_value = None  # No existing user with new email
         updated_user = User(**{**sample_user.__dict__, 'email': 'newemail@example.com'})
         mock_repository.update_user.return_value = updated_user
         

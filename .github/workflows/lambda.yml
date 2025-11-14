@@ -62,8 +62,7 @@ jobs:
                   DB_PASSWORD: test_password
                   USE_IAM_AUTH: "false"
               run: |
-                  # Run only tests that are passing - exclude transaction/verification tests
-                  pytest tests/client/ tests/account/ tests/mailer/ tests/assistant/ tests/user/ tests/log/ -v --tb=short
+                  pytest tests/ -v --tb=short
 
     deploy:
         runs-on: ubuntu-latest
