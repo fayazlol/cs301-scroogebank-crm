@@ -89,21 +89,21 @@ class ClientService(IClientService):
     def __init__(
         self,
         session: Session,
-        repository: Optional[BaseClientRepository] = None
+        repository: BaseClientRepository
     ):
         """
         Initialize client service with dependencies.
         
         Follows Dependency Inversion Principle:
         - Accepts abstractions (BaseClientRepository)
-        - Concrete implementations injected via dependency injection
+        - Concrete implementations must be injected (no default instantiation)
+        - Use get_client_service() factory function for default repository
         
         Args:
             session: SQLAlchemy database session
-            repository: Client repository (defaults to ClientRepository)
+            repository: Client repository (required, no default)
         """
-        # Dependency Injection with defaults
-        self.repository = repository or ClientRepository(session)
+        self.repository = repository
         self.session = session
     
     def create_client(self, client_data: ClientCreate) -> ClientResponse:
@@ -294,4 +294,25 @@ class ClientService(IClientService):
             return client_info
         
         return None
+
+
+def get_client_service(session: Session, repository: Optional[BaseClientRepository] = None) -> IClientService:
+    """
+    Factory function to create ClientService with default repository.
+    
+    Follows Dependency Inversion Principle:
+    - Centralizes concrete dependency creation in factory
+    - Service class depends only on abstraction
+    - Allows easy swapping of repository implementations
+    
+    Args:
+        session: SQLAlchemy database session
+        repository: Optional repository instance (defaults to ClientRepository)
+        
+    Returns:
+        IClientService: ClientService instance with default repository
+    """
+    if repository is None:
+        repository = ClientRepository(session)
+    return ClientService(session, repository)
     

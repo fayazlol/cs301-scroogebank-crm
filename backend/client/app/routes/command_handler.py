@@ -14,7 +14,7 @@ from flask import request, g
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 from app.database.connection import ISessionProvider, get_default_session_provider
-from app.services.client_service import IClientService, ClientService
+from app.services.client_service import IClientService, get_client_service
 from app.services.log_handler import ILogHandler, get_client_log_handler
 from app.services.email_handler import IEmailHandler, get_client_email_handler
 from app.services.error_handler import IErrorHandler, get_client_error_handler
@@ -87,7 +87,7 @@ class RouteCommand(ABC):
             tuple: (response_data, status_code)
         """
         self.session = self._session_provider.get_session()
-        self.service = ClientService(self.session)
+        self.service = get_client_service(self.session)
         
         try:
             # Execute business logic (implemented by subclasses)
