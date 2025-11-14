@@ -1,6 +1,6 @@
 from typing import Protocol
-from model import User, UserRole
-from exceptions import CannotDeleteUserError, InvalidUserDataError
+from ..model import User, UserRole
+from ..exceptions import CannotDeleteUserError, InvalidUserDataError
 
 
 class UserAccessPolicy(Protocol):

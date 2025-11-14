@@ -23,10 +23,10 @@ except AttributeError:
 
 from io import StringIO
 
-from models import Transaction
-from service import TransactionService
-from exceptions import SFTPConnectionError
-from sqs_logger import initialize_sqs_logger
+from .models import Transaction
+from .service import TransactionService
+from .exceptions import SFTPConnectionError
+from .sqs_logger import initialize_sqs_logger
 
 # Get logger instance (will use the root logger configured in lambda_handler)
 logger = logging.getLogger(__name__)

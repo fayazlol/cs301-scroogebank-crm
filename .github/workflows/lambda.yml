@@ -27,14 +27,28 @@ jobs:
               with:
                   python-version: "3.11"
 
-            - name: Install test dependencies
+            - name: Install all dependencies
               run: |
                   python -m pip install --upgrade pip
                   pip install -r tests/requirements.txt
+                  pip install -r backend/user/requirements.txt
+                  pip install -r backend/transaction/requirements.txt
+                  pip install -r backend/mailer/requirements.txt
+                  pip install -r backend/log/requirements.txt
+                  pip install -r backend/assistant/requirements.txt
 
             - name: Run pytest tests
+              env:
+                  # Mock AWS credentials for boto3 (required for moto and boto3 initialization)
+                  AWS_ACCESS_KEY_ID: test-access-key-id
+                  AWS_SECRET_ACCESS_KEY: test-secret-access-key
+                  AWS_DEFAULT_REGION: us-east-1
+                  # Service-specific environment variables
+                  COGNITO_USER_POOL_ID: us-east-1_TESTPOOL
+                  FLASK_SECRET_KEY: test-secret-key-for-testing-only
+                  LOG_LEVEL: INFO
               run: |
-                  pytest tests/ -v --tb=short || true
+                  pytest tests/ -v --tb=short
 
     deploy:
         runs-on: ubuntu-latest
