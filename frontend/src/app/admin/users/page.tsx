@@ -314,6 +314,17 @@ export default function ManageUsersPage() {
                   {/* Data Table */}
                   {!loading && !error && (
                     <>
+                      {/* Total User Count */}
+                      <div className="mb-4 text-sm text-muted-foreground">
+                        {filteredUsers.length === users.length ? (
+                          <span>Total: {users.length} {users.length === 1 ? 'user' : 'users'}</span>
+                        ) : (
+                          <span>
+                            Showing {filteredUsers.length} of {users.length} {users.length === 1 ? 'user' : 'users'}
+                          </span>
+                        )}
+                      </div>
+                      
                       {/* Table View - Responsive with horizontal scroll on mobile */}
                       <div className="rounded-md border overflow-x-auto">
                         <Table className="min-w-[640px]">
