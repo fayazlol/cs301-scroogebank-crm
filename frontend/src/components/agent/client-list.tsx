@@ -235,106 +235,108 @@ export function ClientList() {
               No clients found matching your search criteria.
             </div>
           ) : (
-            <div className="rounded-md border overflow-x-auto">
-              <Table className="min-w-[640px]">
-              <TableHeader>
-                <TableRow>
-                    <TableHead className="min-w-[140px]">Client ID</TableHead>
-                    <TableHead className="min-w-[120px]">Name</TableHead>
-                    <TableHead className="min-w-[180px]">Email</TableHead>
-                    <TableHead className="min-w-[120px]">Phone</TableHead>
-                    <TableHead className="min-w-[100px]">Status</TableHead>
-                    <TableHead className="min-w-[80px]">Accounts</TableHead>
-                    <TableHead className="text-right w-[120px] min-w-[120px]">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                  {paginatedClients.map((client) => (
-                  <TableRow key={client.id}>
-                    <TableCell className="font-mono text-sm">{client.id}</TableCell>
-                    <TableCell className="font-medium">
-                      {client.firstName} {client.lastName}
-                    </TableCell>
-                      <TableCell className="break-words">{client.email}</TableCell>
-                    <TableCell>{client.phoneNumber}</TableCell>
-                    <TableCell>
-                      <Badge className={getStatusColor(client.verificationStatus)}>
-                        {client.verificationStatus === "Verified" && <CheckCircle className="h-3 w-3 mr-1" />}
-                        {client.verificationStatus === "Rejected" && <XCircle className="h-3 w-3 mr-1" />}
-                        {client.verificationStatus}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{client.accountCount}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}
-                            className="cursor-pointer"
-                          >
-                          <Eye className="h-4 w-4" />
-                            <span className="sr-only">View client</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => router.push(`/agent/clients/edit?id=${client.id}`)}
-                            className="cursor-pointer"
-                        >
-                          <Edit className="h-4 w-4" />
-                            <span className="sr-only">Edit client</span>
-                        </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setDeleteClientId(client.id)}
-                            className="cursor-pointer"
-                          >
-                          <Trash2 className="h-4 w-4" />
-                            <span className="sr-only">Delete client</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {paginatedClients.length === 0 && (
+            <>
+              <div className="rounded-md border overflow-x-auto">
+                <Table className="min-w-[640px]">
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                      No clients found
-                    </TableCell>
+                      <TableHead className="min-w-[140px]">Client ID</TableHead>
+                      <TableHead className="min-w-[120px]">Name</TableHead>
+                      <TableHead className="min-w-[180px]">Email</TableHead>
+                      <TableHead className="min-w-[120px]">Phone</TableHead>
+                      <TableHead className="min-w-[100px]">Status</TableHead>
+                      <TableHead className="min-w-[80px]">Accounts</TableHead>
+                      <TableHead className="text-right w-[120px] min-w-[120px]">Actions</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-            </div>
-            
-            {/* Pagination Controls */}
-            {!loading && filteredClients.length > 0 && (
-              <div className="mt-4 flex items-center justify-center gap-2 py-3 px-4 border-t">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={goToPreviousPage}
-                  disabled={currentPage === 1}
-                >
-                  Previous
-                </Button>
-
-                <span className="text-sm text-muted-foreground">
-                  Page {currentPage} of {totalPages}
-                </span>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={goToNextPage}
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                </Button>
+                </TableHeader>
+                <TableBody>
+                    {paginatedClients.map((client) => (
+                    <TableRow key={client.id}>
+                      <TableCell className="font-mono text-sm">{client.id}</TableCell>
+                      <TableCell className="font-medium">
+                        {client.firstName} {client.lastName}
+                      </TableCell>
+                        <TableCell className="break-words">{client.email}</TableCell>
+                      <TableCell>{client.phoneNumber}</TableCell>
+                      <TableCell>
+                        <Badge className={getStatusColor(client.verificationStatus)}>
+                          {client.verificationStatus === "Verified" && <CheckCircle className="h-3 w-3 mr-1" />}
+                          {client.verificationStatus === "Rejected" && <XCircle className="h-3 w-3 mr-1" />}
+                          {client.verificationStatus}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{client.accountCount}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => router.push(`/agent/clients/view?id=${client.id}`)}
+                              className="cursor-pointer"
+                            >
+                            <Eye className="h-4 w-4" />
+                              <span className="sr-only">View client</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => router.push(`/agent/clients/edit?id=${client.id}`)}
+                              className="cursor-pointer"
+                          >
+                            <Edit className="h-4 w-4" />
+                              <span className="sr-only">Edit client</span>
+                          </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => setDeleteClientId(client.id)}
+                              className="cursor-pointer"
+                            >
+                            <Trash2 className="h-4 w-4" />
+                              <span className="sr-only">Delete client</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {paginatedClients.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                        No clients found
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
               </div>
-            )}
+              
+              {/* Pagination Controls */}
+              {filteredClients.length > 0 && (
+                <div className="mt-4 flex items-center justify-center gap-2 py-3 px-4 border-t">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={goToPreviousPage}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </Button>
+
+                  <span className="text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={goToNextPage}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
