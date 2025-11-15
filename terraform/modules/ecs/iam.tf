@@ -132,42 +132,42 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
         ]
         Resource = "*"
       }
-    ],
-    concat(
-      var.email_queue_arn != "" ? [
-        {
-          Effect = "Allow"
-          Action = [
-            "sqs:SendMessage",
-            "sqs:GetQueueAttributes",
-            "sqs:GetQueueUrl"
-          ]
-          Resource = var.email_queue_arn
-        }
-      ] : [],
-      var.sqs_log_queue_arn != "" ? [
-        {
-          Effect = "Allow"
-          Action = [
-            "sqs:SendMessage",
-            "sqs:GetQueueAttributes",
-            "sqs:GetQueueUrl"
-          ]
-          Resource = var.sqs_log_queue_arn
-        }
-      ] : [],
-      var.sqs_log_dlq_arn != "" ? [
-        {
-          Effect = "Allow"
-          Action = [
-            "sqs:SendMessage",
-            "sqs:GetQueueAttributes",
-            "sqs:GetQueueUrl"
-          ]
-          Resource = var.sqs_log_dlq_arn
-        }
-      ] : []
-    )
+      ],
+      concat(
+        var.email_queue_arn != "" ? [
+          {
+            Effect = "Allow"
+            Action = [
+              "sqs:SendMessage",
+              "sqs:GetQueueAttributes",
+              "sqs:GetQueueUrl"
+            ]
+            Resource = var.email_queue_arn
+          }
+        ] : [],
+        var.sqs_log_queue_arn != "" ? [
+          {
+            Effect = "Allow"
+            Action = [
+              "sqs:SendMessage",
+              "sqs:GetQueueAttributes",
+              "sqs:GetQueueUrl"
+            ]
+            Resource = var.sqs_log_queue_arn
+          }
+        ] : [],
+        var.sqs_log_dlq_arn != "" ? [
+          {
+            Effect = "Allow"
+            Action = [
+              "sqs:SendMessage",
+              "sqs:GetQueueAttributes",
+              "sqs:GetQueueUrl"
+            ]
+            Resource = var.sqs_log_dlq_arn
+          }
+        ] : []
+      )
     )
   })
 }

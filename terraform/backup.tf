@@ -32,8 +32,8 @@ module "backup" {
 
   # Backup schedule and retention
   backup_schedule          = "cron(0 0 * * ? *)" # Midnight UTC daily
-  backup_retention_days    = 97                   # Keep backups for 97 days total
-  backup_cold_storage_days = 7                    # Move to cold storage after 7 days
+  backup_retention_days    = 97                  # Keep backups for 97 days total
+  backup_cold_storage_days = 7                   # Move to cold storage after 7 days
 
   # KMS encryption (optional)
   kms_key_arn = null # Use AWS managed key

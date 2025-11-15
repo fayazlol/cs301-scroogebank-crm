@@ -11,8 +11,8 @@ resource "aws_s3_bucket" "main" {
   }
 
   tags = {
-    Name        = each.value.name
-    IsWebsite   = tostring(each.value.is_website)
+    Name      = each.value.name
+    IsWebsite = tostring(each.value.is_website)
   }
 }
 
@@ -32,9 +32,9 @@ resource "aws_s3_bucket_public_access_block" "website" {
   for_each                = { for k, v in var.buckets : k => v if v.is_website }
   bucket                  = aws_s3_bucket.main[each.key].id
   block_public_acls       = true
-  block_public_policy     = false  # Allow bucket policy (for CloudFront access)
+  block_public_policy     = false # Allow bucket policy (for CloudFront access)
   ignore_public_acls      = true
-  restrict_public_buckets = false  # Allow bucket policy (for CloudFront access)
+  restrict_public_buckets = false # Allow bucket policy (for CloudFront access)
 }
 
 resource "aws_s3_bucket_public_access_block" "private" {

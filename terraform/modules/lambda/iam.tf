@@ -53,7 +53,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         ]
         Resource = local.lambda_secret_arns
       }] : [],
-      
+
       # CloudWatch Logs (always needed)
       [{
         Effect = "Allow"
@@ -64,7 +64,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         ]
         Resource = "arn:aws:logs:*:*:*"
       }],
-      
+
       # Cognito permissions (if enabled)
       var.enable_cognito_permissions ? [{
         Effect = "Allow"
@@ -83,7 +83,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         ]
         Resource = var.cognito_user_pool_arn
       }] : [],
-      
+
       # SQS permissions (if queues are configured for triggering)
       length(var.sqs_queue_arns) > 0 ? [{
         Effect = "Allow"
@@ -95,7 +95,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         ]
         Resource = var.sqs_queue_arns
       }] : [],
-      
+
       # SQS send-only permissions (for queues this Lambda sends to but isn't triggered by)
       length(var.sqs_send_message_arns) > 0 ? [{
         Effect = "Allow"
@@ -105,7 +105,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
         ]
         Resource = var.sqs_send_message_arns
       }] : [],
-      
+
       # DynamoDB permissions (if enabled)
       var.enable_dynamodb_permissions ? [{
         Effect = "Allow"

@@ -41,21 +41,21 @@ locals {
 # # database name, credentials, and the single endpoint for your application to connect to.
 # # -----------------------------------------------------------------------------
 resource "aws_rds_cluster" "main" {
-  cluster_identifier      = "${var.project_name}-${var.service_name}-aurora-cluster-${var.environment}"
-  engine                  = "aurora-postgresql"
-  engine_version          = "15.8"
-  engine_mode             = "provisioned"
-  database_name           = "${var.db_name}db"
-  master_username         = var.db_username
-  master_password         = local.db_secret.password 
-  db_subnet_group_name    = aws_db_subnet_group.main.name
-  vpc_security_group_ids  = [var.db_security_group_id]
-  skip_final_snapshot     = true
-  deletion_protection     = false
-  enable_http_endpoint    = false
-  
+  cluster_identifier     = "${var.project_name}-${var.service_name}-aurora-cluster-${var.environment}"
+  engine                 = "aurora-postgresql"
+  engine_version         = "15.8"
+  engine_mode            = "provisioned"
+  database_name          = "${var.db_name}db"
+  master_username        = var.db_username
+  master_password        = local.db_secret.password
+  db_subnet_group_name   = aws_db_subnet_group.main.name
+  vpc_security_group_ids = [var.db_security_group_id]
+  skip_final_snapshot    = true
+  deletion_protection    = false
+  enable_http_endpoint   = false
+
   # Encryption at rest (AWS-managed keys)
-  storage_encrypted       = true
+  storage_encrypted = true
 
   # lifecycle {
   #   prevent_destroy = true
@@ -74,12 +74,12 @@ resource "aws_rds_cluster" "main" {
 # Primary instance + optional read replica based on enable_read_replica flag
 # -----------------------------------------------------------------------------
 resource "aws_rds_cluster_instance" "primary" {
-  identifier           = "${var.project_name}-${var.service_name}-aurora-primary-${var.environment}"
-  cluster_identifier   = aws_rds_cluster.main.id
-  instance_class       = "db.t3.medium" 
-  engine               = aws_rds_cluster.main.engine
-  engine_version       = aws_rds_cluster.main.engine_version
-  publicly_accessible  = false
+  identifier          = "${var.project_name}-${var.service_name}-aurora-primary-${var.environment}"
+  cluster_identifier  = aws_rds_cluster.main.id
+  instance_class      = "db.t3.medium"
+  engine              = aws_rds_cluster.main.engine
+  engine_version      = aws_rds_cluster.main.engine_version
+  publicly_accessible = false
 
   tags = {
     Name        = "${var.project_name}-${var.service_name}-aurora-primary-${var.environment}"
@@ -91,13 +91,13 @@ resource "aws_rds_cluster_instance" "primary" {
 
 # Read replica (conditional)
 resource "aws_rds_cluster_instance" "replica" {
-  count                = var.enable_read_replica ? 1 : 0
-  identifier           = "${var.project_name}-${var.service_name}-aurora-replica-${var.environment}"
-  cluster_identifier   = aws_rds_cluster.main.id
-  instance_class       = "db.t3.medium" 
-  engine               = aws_rds_cluster.main.engine
-  engine_version       = aws_rds_cluster.main.engine_version
-  publicly_accessible  = false
+  count               = var.enable_read_replica ? 1 : 0
+  identifier          = "${var.project_name}-${var.service_name}-aurora-replica-${var.environment}"
+  cluster_identifier  = aws_rds_cluster.main.id
+  instance_class      = "db.t3.medium"
+  engine              = aws_rds_cluster.main.engine
+  engine_version      = aws_rds_cluster.main.engine_version
+  publicly_accessible = false
 
   tags = {
     Name        = "${var.project_name}-${var.service_name}-aurora-replica-${var.environment}"
@@ -117,7 +117,7 @@ resource "aws_elasticache_cluster" "redis" {
   count                = var.enable_redis ? 1 : 0
   cluster_id           = "${var.project_name}-${var.service_name}-redis-${var.environment}"
   engine               = "redis"
-  node_type            = "cache.t2.micro" 
+  node_type            = "cache.t2.micro"
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
   engine_version       = "7.0"

@@ -169,7 +169,7 @@ resource "aws_security_group" "alb" {
 
 resource "aws_security_group" "ecs" {
   name        = "${var.project_name}-ecs-sg-${var.environment}"
-  description = "Allow traffic from ALB" 
+  description = "Allow traffic from ALB"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -196,7 +196,7 @@ resource "aws_security_group" "ecs" {
 
 resource "aws_security_group" "db" {
   name        = "${var.project_name}-db-sg-${var.environment}"
-  description = "Allow traffic from ECS services and Lambda" 
+  description = "Allow traffic from ECS services and Lambda"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -223,7 +223,7 @@ resource "aws_security_group" "db" {
 
 resource "aws_security_group" "redis" {
   name        = "${var.project_name}-redis-sg-${var.environment}"
-  description = "Allow traffic from ECS services" 
+  description = "Allow traffic from ECS services"
   vpc_id      = aws_vpc.main.id
 
   ingress {

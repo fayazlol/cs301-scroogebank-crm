@@ -8,7 +8,7 @@ variable "project_name" {
   type        = string
 }
 
-variable "db_name"{
+variable "db_name" {
   description = "The name of the db."
   type        = string
 }
@@ -122,18 +122,18 @@ variable "task_memory" {
 variable "microservices" {
   description = "A map of microservices to deploy, with their specific configurations."
   type = map(object({
-    path_pattern     = any  # Can be string or list(string)
-    container_port   = number
-    container_image  = string
-    task_cpu         = string
-    task_memory      = string
-    priority         = number
+    path_pattern    = any # Can be string or list(string)
+    container_port  = number
+    container_image = string
+    task_cpu        = string
+    task_memory     = string
+    priority        = number
   }))
   default = {
     "client" = {
       path_pattern    = ["/api/clients", "/api/clients/*"]
       container_port  = 8080
-      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest" 
+      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/client-app:latest"
       task_cpu        = "256"
       task_memory     = "512"
       priority        = 87
@@ -141,7 +141,7 @@ variable "microservices" {
     "account" = {
       path_pattern    = ["/api/accounts", "/api/accounts/*"]
       container_port  = 8081
-      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest" 
+      container_image = "148484133023.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-app-dev/account-app:latest"
       task_cpu        = "256"
       task_memory     = "512"
       priority        = 88

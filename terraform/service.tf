@@ -32,7 +32,7 @@ module "ecs_services" {
   for_each = var.microservices # This creates one module instance per service
 
   # --- General Info ---
-  project_name          = "${var.project_name}-${each.key}" 
+  project_name          = "${var.project_name}-${each.key}"
   environment           = var.environment
   ecs_cluster_name      = aws_ecs_cluster.main.name
   vpc_id                = module.network.vpc_id
@@ -56,9 +56,9 @@ module "ecs_services" {
   }
 
   # --- Cognito Environment Variables ---
-  cognito_region        = var.aws_region
-  cognito_user_pool_id  = module.cognito.user_pool_id
-  cognito_client_id     = module.cognito.user_pool_client_id
+  cognito_region       = var.aws_region
+  cognito_user_pool_id = module.cognito.user_pool_id
+  cognito_client_id    = module.cognito.user_pool_client_id
 
   # --- Container & Task Info ---
   container_image = each.value.container_image
@@ -77,7 +77,7 @@ module "ecs_services" {
   # --- SQS Queue Configuration (only for client service) ---
   email_queue_url = each.key == "client" ? module.email_queue.queue_url : ""
   email_queue_arn = each.key == "client" ? module.email_queue.queue_arn : ""
-  
+
   # --- SQS Log Queue Configuration (for all services) ---
   sqs_log_queue_url = module.logging_queue.queue_url
   sqs_log_queue_arn = module.logging_queue.queue_arn
@@ -88,10 +88,10 @@ module "ecs_services" {
   flask_secret_key = var.flask_secret_key
 
   # --- Auto Scaling Configuration ---
-  min_capacity        = 1    # Minimum number of tasks
-  max_capacity        = 10   # Maximum number of tasks
-  cpu_target_value    = 70   # CPU utilization target (percentage)
-  memory_target_value = 80   # Memory utilization target (percentage)
+  min_capacity        = 1  # Minimum number of tasks
+  max_capacity        = 10 # Maximum number of tasks
+  cpu_target_value    = 70 # CPU utilization target (percentage)
+  memory_target_value = 80 # Memory utilization target (percentage)
 }
 
 # ------------------------------------------------------------------------------
@@ -100,15 +100,15 @@ module "ecs_services" {
 module "sftp_server" {
   source = "./modules/sftp"
 
-  project_name         = var.project_name
-  environment          = var.environment
-  vpc_id               = module.network.vpc_id
-  private_subnet_ids   = module.network.private_subnet_ids
-  instance_type        = "t2.micro"
-  sftp_secret_id       = aws_secretsmanager_secret.sftp_credentials.id
-  
+  project_name       = var.project_name
+  environment        = var.environment
+  vpc_id             = module.network.vpc_id
+  private_subnet_ids = module.network.private_subnet_ids
+  instance_type      = "t2.micro"
+  sftp_secret_id     = aws_secretsmanager_secret.sftp_credentials.id
+
   # Allow access from VPC and Lambda security group
-  allowed_cidr_blocks  = [module.network.vpc_cidr]
+  allowed_cidr_blocks = [module.network.vpc_cidr]
 }
 
 # # ------------------------------------------------------------------------------

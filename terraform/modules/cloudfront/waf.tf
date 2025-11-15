@@ -1,6 +1,6 @@
 resource "aws_wafv2_web_acl" "main" {
-  name        = "${var.project_name}-waf-${var.environment}"
-  scope       = "CLOUDFRONT"
+  name  = "${var.project_name}-waf-${var.environment}"
+  scope = "CLOUDFRONT"
   default_action {
     allow {}
   }

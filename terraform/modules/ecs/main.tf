@@ -23,7 +23,7 @@ resource "aws_ecs_task_definition" "main" {
     name      = "${var.project_name}-container"
     image     = "${data.aws_ecr_repository.main.repository_url}:latest"
     essential = true
-    
+
     portMappings = [{
       containerPort = var.container_port
       hostPort      = var.container_port
@@ -45,25 +45,25 @@ resource "aws_ecs_task_definition" "main" {
       { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
       { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id },
       { name = "FLASK_SECRET_KEY", value = var.flask_secret_key }
-    ],
-    concat(
-      var.email_queue_url != "" ? [
-        { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
-      ] : [],
-      var.sqs_log_queue_url != "" ? [
-        { name = "SQS_LOG_QUEUE_URL", value = var.sqs_log_queue_url }
-      ] : [],
-      var.sqs_log_dlq_url != "" ? [
-        { name = "SQS_LOG_DLQ_URL", value = var.sqs_log_dlq_url }
-      ] : []
-    )
+      ],
+      concat(
+        var.email_queue_url != "" ? [
+          { name = "EMAIL_QUEUE_URL", value = var.email_queue_url }
+        ] : [],
+        var.sqs_log_queue_url != "" ? [
+          { name = "SQS_LOG_QUEUE_URL", value = var.sqs_log_queue_url }
+        ] : [],
+        var.sqs_log_dlq_url != "" ? [
+          { name = "SQS_LOG_DLQ_URL", value = var.sqs_log_dlq_url }
+        ] : []
+      )
     )
 
     # Secrets from AWS Secrets Manager
     secrets = [
-      { 
-        name      = "DB_PASSWORD", 
-        valueFrom = var.db_password_secret_arn 
+      {
+        name      = "DB_PASSWORD",
+        valueFrom = var.db_password_secret_arn
       }
     ]
 
@@ -90,12 +90,12 @@ data "aws_region" "current" {}
 # simultaneously in an ECS cluster.
 # -----------------------------------------------------------------------------
 resource "aws_ecs_service" "main" {
-  name            = "${var.project_name}-service-${var.environment}"
-  cluster         = var.ecs_cluster_name
-  task_definition = aws_ecs_task_definition.main.arn
-  launch_type     = "FARGATE"
-  desired_count   = 2
-  enable_execute_command = true 
+  name                   = "${var.project_name}-service-${var.environment}"
+  cluster                = var.ecs_cluster_name
+  task_definition        = aws_ecs_task_definition.main.arn
+  launch_type            = "FARGATE"
+  desired_count          = 2
+  enable_execute_command = true
 
   network_configuration {
     subnets         = var.private_subnet_ids
