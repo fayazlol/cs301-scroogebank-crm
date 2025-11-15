@@ -15,7 +15,7 @@ interface AccountsTableProps {
   onRequestStatusUpdate?: (account: Account) => void
 }
 
-const ITEMS_PER_PAGE = 1
+const ITEMS_PER_PAGE = 10
 
 export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelete, onRequestStatusUpdate }: AccountsTableProps) {
   const [currentPage, setCurrentPage] = useState(1)
