@@ -13,6 +13,7 @@ import { useAccountManagement } from "@/hooks/use-account-management"
 import { AccountsTable } from "@/components/accounts/accounts-table"
 import { CreateAccountDialog } from "@/components/accounts/create-account-dialog"
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog"
+import { UpdateStatusDialog } from "@/components/accounts/update-status-dialog"
 import { getAgentKey } from "@/components/accounts/account-utils"
 import { PlusCircle, Search as SearchIcon } from "lucide-react"
 
@@ -37,6 +38,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     setSearchTerm,
     createState,
     deleteState,
+    updateStatusState,
     saving,
     canManage,
   } = useAccountManagement({ agentKey, toast })
@@ -89,6 +91,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
                     loading={loading}
                     clientNameMap={clientNameMap}
                     onRequestDelete={deleteState.requestDelete}
+                    onRequestStatusUpdate={updateStatusState.requestStatusUpdate}
                   />
                 </CardContent>
               </Card>
@@ -116,6 +119,13 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
         saving={saving}
         onCancel={deleteState.cancel}
         onConfirm={deleteState.confirm}
+      />
+
+      <UpdateStatusDialog
+        target={updateStatusState.target}
+        saving={saving}
+        onCancel={updateStatusState.cancel}
+        onConfirm={updateStatusState.confirm}
       />
     </RoleGuard>
   )
