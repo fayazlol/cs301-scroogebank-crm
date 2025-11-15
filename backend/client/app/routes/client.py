@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.api.decorators import require_agent_or_admin
+from app.api.decorators import require_agent
 from app.routes.command_handler import (
     CreateClientCommand,
     GetClientCommand,
@@ -14,7 +14,7 @@ client_bp = Blueprint('clients', __name__, url_prefix='/api/clients')
 
 
 @client_bp.route('/', methods=['POST'])
-@require_agent_or_admin
+@require_agent
 def create_client():
     """Create client profile"""
     command = CreateClientCommand()
@@ -24,7 +24,7 @@ def create_client():
 
 # IMPORTANT: More specific routes must come BEFORE generic parameter routes
 @client_bp.route('/agent', methods=['GET'])
-@require_agent_or_admin
+@require_agent
 def get_agent_clients():
     """Get all clients for current agent"""
     command = GetAgentClientsCommand()
@@ -33,7 +33,7 @@ def get_agent_clients():
 
 
 @client_bp.route('/<client_id>', methods=['GET'])
-@require_agent_or_admin
+@require_agent
 def get_client(client_id):
     """Get client by id"""
     command = GetClientCommand(client_id)
@@ -43,7 +43,7 @@ def get_client(client_id):
 
 # More specific routes with additional path segments must come before generic parameter routes
 @client_bp.route('/<client_id>/verify', methods=['POST'])
-@require_agent_or_admin
+@require_agent
 def verify_client(client_id):
     """Verify or reject client identity verification"""
     try:
@@ -63,7 +63,7 @@ def verify_client(client_id):
 
 
 @client_bp.route('/<client_id>', methods=['PUT'])
-@require_agent_or_admin
+@require_agent
 def update_client(client_id):
     """Update client profile"""
     command = UpdateClientCommand(client_id)
@@ -72,7 +72,7 @@ def update_client(client_id):
 
 
 @client_bp.route('/<client_id>', methods=['DELETE'])
-@require_agent_or_admin
+@require_agent
 def delete_client(client_id):
     """Soft delete client profile"""
     command = DeleteClientCommand(client_id)

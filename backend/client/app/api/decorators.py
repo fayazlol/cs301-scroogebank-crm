@@ -124,6 +124,10 @@ def require_admin(f):
     """Require admin role"""
     return require_roles([UserRole.ADMIN])(f)
 
+def require_agent(f):
+    """Require agent role"""
+    return require_roles([UserRole.AGENT])(f)
+
 def require_agent_or_admin(f):
     """Require agent or admin role"""
     return require_roles([UserRole.AGENT, UserRole.ADMIN])(f)
