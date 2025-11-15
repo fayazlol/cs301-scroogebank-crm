@@ -7,27 +7,26 @@ const SESSION_TIMEOUT_MS = 30 * 1000 // 30 seconds for testing
 
 // Global timer state - exists outside of React component lifecycle
 let globalTimeoutId: NodeJS.Timeout | null = null
-let isTimerActive = false
-let sessionCallbacks: Set<() => void> = new Set()
+let globalModalSetter: ((show: boolean) => void) | null = null
 
 function startGlobalTimer() {
-  if (isTimerActive) {
+  if (globalTimeoutId !== null) {
     console.log("⏭️ Timer already running, skipping initialization")
     return
   }
   
-  isTimerActive = true
   const startTime = new Date().toLocaleTimeString()
   console.log(`🚀 Starting 30-second global session timer at ${startTime}`)
   
   globalTimeoutId = setTimeout(() => {
     const endTime = new Date().toLocaleTimeString()
-    console.log(`⏰ Session timeout reached at ${endTime} - triggering ${sessionCallbacks.size} callbacks`)
-    // Notify all listeners
-    sessionCallbacks.forEach(callback => {
-      console.log("📞 Calling callback...")
-      callback()
-    })
+    console.log(`⏰ Session timeout reached at ${endTime}`)
+    if (globalModalSetter) {
+      console.log("📞 Triggering modal display")
+      globalModalSetter(true)
+    } else {
+      console.error("❌ No modal setter registered!")
+    }
   }, SESSION_TIMEOUT_MS)
 }
 
@@ -36,8 +35,7 @@ function stopGlobalTimer() {
     clearTimeout(globalTimeoutId)
     globalTimeoutId = null
   }
-  isTimerActive = false
-  sessionCallbacks.clear()
+  globalModalSetter = null
   console.log("🛑 Global timer stopped and reset")
 }
 
@@ -57,22 +55,17 @@ export function useSessionTimeout() {
       return
     }
 
-    console.log("✅ Not on login page, starting timer if needed")
+    console.log("✅ Not on login page, registering modal setter and starting timer")
+    
+    // Register the modal setter globally (only one instance needed)
+    globalModalSetter = setShowTimeoutModal
+    
     // Start global timer if not already running
     startGlobalTimer()
 
-    // Register this component's callback
-    const callback = () => {
-      console.log("🚨 Callback triggered! Setting modal to true")
-      setShowTimeoutModal(true)
-    }
-    sessionCallbacks.add(callback)
-    console.log(`📝 Callback registered. Total callbacks: ${sessionCallbacks.size}`)
-
-    // Cleanup: remove this component's callback (but don't stop the timer)
+    // No cleanup needed - timer persists across navigation
     return () => {
-      console.log("🧹 Cleaning up callback")
-      sessionCallbacks.delete(callback)
+      console.log("🧹 Component cleanup (modal setter remains active)")
     }
   }, [pathname])
 
