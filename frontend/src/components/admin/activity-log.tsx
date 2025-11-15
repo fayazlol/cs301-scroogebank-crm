@@ -111,6 +111,11 @@ export function ActivityLog() {
   useEffect(() => {
     setCurrentPage(1)
     setTotalPages(1)
+    // Clear page tokens for current tab when filters change
+    setTabPageTokens(prev => ({
+      ...prev,
+      [activeTab]: new Map()
+    }))
     fetchActivities(1)
   }, [activeTab, actionFilter, searchQuery])
 
