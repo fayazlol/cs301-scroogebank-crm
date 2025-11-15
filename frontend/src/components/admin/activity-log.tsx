@@ -21,15 +21,18 @@ function formatAdminActivityMessage(activity: UserActivity): string {
 
   // For user management actions
   if (event_type === "user_management_action") {
+    const targetDisplay = activity.target_username || activity.target_user_id || "a user"
     switch (activity_type) {
       case "CREATE":
-        return `${user_name} created a new agent account`
+        return `${user_name} created ${targetDisplay}`
       case "UPDATE":
-        return `${user_name} updated agent information`
+        return `${user_name} updated ${targetDisplay}`
       case "DELETE":
-        return `${user_name} deleted an agent account`
+        return `${user_name} deleted ${targetDisplay}`
+      case "READ":
+        return `${user_name} accessed ${targetDisplay}`
       default:
-        return `${user_name} performed user management action`
+        return `${user_name} performed user management action on ${targetDisplay}`
     }
   }
 
@@ -79,10 +82,15 @@ export function ActivityLog() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Pagination state
+  // Pagination state - separate for each tab
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [pageTokens, setPageTokens] = useState<Map<number, string>>(new Map())
+  // Store tokens per tab: { "all": Map(), "agent-activities": Map(), "user-management": Map() }
+  const [tabPageTokens, setTabPageTokens] = useState<Record<string, Map<number, string>>>({
+    "all": new Map(),
+    "agent-activities": new Map(),
+    "user-management": new Map()
+  })
   const itemsPerPage = 10
 
   // Filters
@@ -90,18 +98,26 @@ export function ActivityLog() {
   const [actionFilter, setActionFilter] = useState<string>("all")
   const [searchQuery, setSearchQuery] = useState("")
 
+  // Get current tab's page tokens
+  const pageTokens = tabPageTokens[activeTab] || new Map()
+
   // Reset action filter when tab changes
   const handleTabChange = (value: string) => {
     setActiveTab(value)
     setActionFilter("all") // Reset filter when changing tabs
   }
 
-  // Reset to page 1 when filters change
+  // Reset to page 1 when filters change or search query changes
   useEffect(() => {
     setCurrentPage(1)
-    setPageTokens(new Map())
+    setTotalPages(1)
+    // Clear page tokens for current tab when filters change
+    setTabPageTokens(prev => ({
+      ...prev,
+      [activeTab]: new Map()
+    }))
     fetchActivities(1)
-  }, [activeTab, actionFilter])
+  }, [activeTab, actionFilter, searchQuery])
 
   const fetchActivities = async (page: number) => {
     try {
@@ -137,25 +153,54 @@ export function ActivityLog() {
       // Backend now handles sorting by timestamp, so use activities as-is
       setActivities(newActivities)
 
-      // Only store token and enable Next if we have BOTH a token AND activities
-      // This prevents "Next" button on empty filtered results
+      // Handle empty results on page > 1 (backend gave us a bad token)
+      if (newActivities.length === 0 && page > 1) {
+        console.log('Empty page detected on page', page, '- going back to previous page')
+        // This page is empty, so the previous page was actually the last page
+        setTotalPages(page - 1)
+        setCurrentPage(page - 1)
+        // Clear tokens for this page and beyond
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.forEach((_, p) => {
+          if (p >= page) currentTabTokens.delete(p)
+        })
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
+        // Fetch the previous page's data
+        if (page > 1) {
+          fetchActivities(page - 1)
+        }
+        return
+      }
+
+      // Store token ONLY if backend signals more data exists AND we got data
+      // Backend only sends next_token when there's truly more data
       if (response?.next_token && newActivities.length > 0) {
-        const newTokens = new Map(pageTokens)
-        newTokens.set(page + 1, response.next_token)
-        setPageTokens(newTokens)
+        // Update tokens for current tab only
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.set(page + 1, response.next_token)
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
         console.log('Storing token for page', page + 1, ':', response.next_token)
         // Allow at least one more page
         setTotalPages(Math.max(totalPages, page + 1))
       } else {
-        // No more data OR no results - this is the last page
-        console.log('Last page - no token or no results')
+        // No token = this is the last page
+        console.log('Last page - no next_token from backend or no activities')
         setTotalPages(page)
-        // Clear any tokens for pages beyond current
-        const newTokens = new Map(pageTokens)
-        newTokens.forEach((_, p) => {
-          if (p > page) newTokens.delete(p)
+        // Clear any tokens for pages beyond current for this tab
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.forEach((_, p) => {
+          if (p > page) currentTabTokens.delete(p)
         })
-        setPageTokens(newTokens)
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
       }
     } catch (err) {
       console.error("Failed to fetch activities:", err)
@@ -194,8 +239,10 @@ export function ActivityLog() {
       const message = formatAdminActivityMessage(activity).toLowerCase()
       const userName = activity.user_name.toLowerCase()
       const clientId = activity.client_id?.toLowerCase() || ""
+      const targetUserId = activity.target_user_id?.toLowerCase() || ""
+      const targetUsername = activity.target_username?.toLowerCase() || ""
 
-      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower)) {
+      if (!message.includes(searchLower) && !userName.includes(searchLower) && !clientId.includes(searchLower) && !targetUserId.includes(searchLower) && !targetUsername.includes(searchLower)) {
         return false
       }
     }
@@ -244,14 +291,37 @@ export function ActivityLog() {
                   </p>
 
                   {/* Additional context */}
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground space-y-1">
                     {activity.event_type === "client_profile_action" && activity.client_id && (
-                      <>Client ID: {activity.client_id}</>
+                      <p>Client ID: {activity.client_id}</p>
                     )}
                     {activity.event_type === "account_action" && activity.account_id && (
-                      <>Account ID: {activity.account_id}</>
+                      <p>Account ID: {activity.account_id}</p>
                     )}
-                  </p>
+                    {activity.event_type === "user_management_action" && activeTab === "user-management" && (
+                      <div className="space-y-1 mt-2">
+                        {(activity.target_username || activity.target_user_id) && (
+                          <p className="font-medium">
+                            Target User: {activity.target_username || activity.target_user_id}
+                            {activity.target_username && activity.target_user_id && (
+                              <span className="text-muted-foreground ml-2">(ID: {activity.target_user_id})</span>
+                            )}
+                          </p>
+                        )}
+                        {activity.attributes_changed && Object.keys(activity.attributes_changed).length > 0 && (
+                          <div className="mt-2 pl-2 border-l-2 border-muted">
+                            <p className="font-medium mb-1">Changes:</p>
+                            {Object.entries(activity.attributes_changed).map(([field, change]) => (
+                              <p key={field} className="text-xs">
+                                <span className="font-medium">{field.replace(/_/g, ' ')}:</span>{' '}
+                                <span className="text-red-600">({change.before})</span> → <span className="text-green-600">({change.after})</span>
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Timestamp */}
@@ -344,8 +414,8 @@ export function ActivityLog() {
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -396,6 +466,12 @@ export function ActivityLog() {
                 <span className="text-sm text-muted-foreground ml-2">
                   Page {currentPage} of {totalPages}
                 </span>
+              </div>
+            )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
               </div>
             )}
           </TabsContent>
@@ -404,8 +480,8 @@ export function ActivityLog() {
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -458,14 +534,20 @@ export function ActivityLog() {
                 </span>
               </div>
             )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="user-management" className="m-0 flex flex-col" style={{ height: '650px' }}>
             <ScrollArea className="flex-1 p-4 sm:p-6">
               {renderActivityList()}
             </ScrollArea>
-            {/* Sticky Pagination */}
-            {!loading && !error && filteredActivities.length > 0 && (
+            {/* Sticky Pagination - Hidden when searching */}
+            {!loading && !error && filteredActivities.length > 0 && !searchQuery && (
               <div className="flex items-center justify-center gap-2 py-3 px-4 border-t bg-background">
                 <Button
                   variant="outline"
@@ -516,6 +598,12 @@ export function ActivityLog() {
                 <span className="text-sm text-muted-foreground ml-2">
                   Page {currentPage} of {totalPages}
                 </span>
+              </div>
+            )}
+            {/* Search active note */}
+            {!loading && !error && searchQuery && filteredActivities.length > 0 && (
+              <div className="py-2 px-4 border-t bg-muted/30 text-center">
+                <span className="text-xs text-muted-foreground">Showing {filteredActivities.length} search result(s) from current page. Clear search to browse all pages.</span>
               </div>
             )}
           </TabsContent>

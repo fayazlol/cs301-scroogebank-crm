@@ -28,6 +28,7 @@ export default function ActivityPage() {
   const [activities, setActivities] = useState<ActivityLog[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<string>("all")
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     // fetchActivities()
@@ -116,8 +117,10 @@ export default function ActivityPage() {
   return (
     <RoleGuard requiredRole="agent">
       <div className="min-h-screen bg-background">
-        <Header />
-        <main className="p-6">
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
+        <div className="flex">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -186,6 +189,7 @@ export default function ActivityPage() {
             </Card>
           </div>
         </main>
+        </div>
       </div>
     </RoleGuard>
   )

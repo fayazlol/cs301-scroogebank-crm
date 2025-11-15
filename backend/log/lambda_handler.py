@@ -12,13 +12,22 @@ import boto3
 from botocore.exceptions import ClientError
 from boto3.dynamodb.conditions import Key, Attr
 
-from config import (
-    USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
-    USER_ACTIVITY_EVENTS, TRANSACTION_LOG_EVENTS, APPLICATION_LOG_EVENTS,
-)
-from transaction_handler import TransactionLogHandler
-from user_activity_handler import UserActivityHandler
-from application_handler import ApplicationLogHandler
+try:
+    from config import (
+        USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
+        USER_ACTIVITY_EVENTS, TRANSACTION_LOG_EVENTS, APPLICATION_LOG_EVENTS,
+    )
+    from transaction_handler import TransactionLogHandler
+    from user_activity_handler import UserActivityHandler
+    from application_handler import ApplicationLogHandler
+except ImportError:
+    from backend.log.config import (
+        USER_ACTIVITY_TABLE, TRANSACTION_LOGS_TABLE, APPLICATION_LOGS_TABLE,
+        USER_ACTIVITY_EVENTS, TRANSACTION_LOG_EVENTS, APPLICATION_LOG_EVENTS,
+    )
+    from backend.log.transaction_handler import TransactionLogHandler
+    from backend.log.user_activity_handler import UserActivityHandler
+    from backend.log.application_handler import ApplicationLogHandler
 
 # Configuration
 logger = logging.getLogger()
@@ -357,14 +366,24 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token ONLY if we have items AND there's more data
-        # This prevents showing "Next" button on empty filtered pages
-        if current_last_key and len(activities) > 0:
+        # Include pagination token ONLY if we have more data
+        # When filtering: Only include next_token if we actually collected MORE than limit
+        # This ensures we don't provide a token when the filter exhausted all matching items
+        if has_filters:
+            # With filters: only include token if we found more items than requested
+            has_more_data = len(all_items) > limit
+        else:
+            # Without filters: include token if DynamoDB has more data
+            has_more_data = current_last_key is not None
+
+        if has_more_data and current_last_key:
+            # Use DynamoDB's LastEvaluatedKey directly
             result['next_token'] = current_last_key
             logger.info(
-                "Including next_token in response (more data available)")
+                f"Including next_token (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
         else:
-            logger.info("No next_token (either no items or no more data)")
+            logger.info(
+                f"No next_token - last page (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
 
         return result
 

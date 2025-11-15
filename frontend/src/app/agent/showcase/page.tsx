@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Header } from "@/components/layout/header"
+import { Sidebar } from "@/components/layout/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -204,6 +205,7 @@ export default function ShowcasePage() {
   const [dateTo, setDateTo] = useState("")
   const [minAmount, setMinAmount] = useState("")
   const [maxAmount, setMaxAmount] = useState("")
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const filteredTransactions = SAMPLE_TRANSACTIONS.filter((t) => {
     if (filter === "deposit" && t.type !== "Deposit") return false
@@ -264,8 +266,10 @@ export default function ShowcasePage() {
   return (
     <RoleGuard requiredRole="agent">
       <div className="min-h-screen bg-background">
-        <Header />
-        <main className="p-6">
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
+        <div className="flex">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-6">
             {/* Header */}
             <div className="flex items-start justify-between">
@@ -635,7 +639,8 @@ export default function ShowcasePage() {
           </Tabs>
         </div>
       </main>
-    </div>
+        </div>
+      </div>
     </RoleGuard>
   )
 }

@@ -44,6 +44,7 @@ function ClientDetailContent() {
     const [loading, setLoading] = useState(true)
     const [showAccountDialog, setShowAccountDialog] = useState(false)
     const [refreshKey, setRefreshKey] = useState(0)
+    const [sidebarOpen, setSidebarOpen] = useState(false)
 
     useEffect(() => {
         if (!id) {
@@ -161,10 +162,10 @@ function ClientDetailContent() {
     if (loading) {
         return (
             <div className="min-h-screen bg-background">
-                <Header />
+                <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
                 <div className="flex">
-                    <Sidebar />
-                    <main className="flex-1 p-6">
+                    <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                    <main className="flex-1 p-3 sm:p-6">
                         <div className="flex items-center justify-center min-h-[400px]">
                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
@@ -177,10 +178,10 @@ function ClientDetailContent() {
     if (!client) {
         return (
             <div className="min-h-screen bg-background">
-                <Header />
+                <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
                 <div className="flex">
-                    <Sidebar />
-                    <main className="flex-1 p-6">
+                    <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                    <main className="flex-1 p-3 sm:p-6">
                         <div className="flex flex-col items-center justify-center min-h-[400px]">
                             <div className="text-center space-y-4">
                                 <div className="text-6xl mb-4">⚠️</div>
@@ -216,10 +217,10 @@ function ClientDetailContent() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header />
+            <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
             <div className="flex">
-                <Sidebar />
-                <main className="flex-1 p-6">
+                <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                <main className="flex-1 p-3 sm:p-6">
                     <div className="max-w-7xl mx-auto space-y-6">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-4">

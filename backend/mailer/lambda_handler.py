@@ -12,7 +12,7 @@ logging.basicConfig(
     format='%(asctime)s [%(levelname)s] [%(name)s] %(message)s',
     datefmt='%Y-%m-%d %H:%M:%S',
     force=True  # Override any existing configuration
-)
+) 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
@@ -323,3 +323,4 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             }
         })
     }
+

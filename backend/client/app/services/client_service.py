@@ -9,6 +9,7 @@ SOLID Principles:
 - Liskov Substitution: Repository implementations are substitutable
 - Dependency Inversion: Depends on abstractions (repository)
 """
+from abc import ABC, abstractmethod
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 from app.repositories.base_client_repository import BaseClientRepository
@@ -18,7 +19,65 @@ from app.models.enums import VerificationStatus
 from app.exceptions.client_exceptions import ClientNotFoundError
 
 
-class ClientService:
+class IClientService(ABC):
+    """
+    Interface for client service operations.
+    
+    Follows Dependency Inversion Principle:
+    - Defines abstraction that command handlers depend on
+    - Concrete implementations can be swapped without changing command handlers
+    """
+    
+    @abstractmethod
+    def create_client(self, client_data: ClientCreate) -> ClientResponse:
+        """Create a new client profile."""
+        pass
+    
+    @abstractmethod
+    def get_client_by_id(self, client_id: str) -> Optional[ClientResponse]:
+        """Get client profile by ID."""
+        pass
+    
+    @abstractmethod
+    def get_clients_by_agent(self, agent_id: str) -> List[ClientResponse]:
+        """Get all clients managed by a specific agent."""
+        pass
+    
+    @abstractmethod
+    def get_all_clients(
+        self,
+        skip: int = 0,
+        limit: int = 100,
+        is_active: Optional[bool] = None
+    ) -> List[ClientResponse]:
+        """Get all clients with pagination."""
+        pass
+    
+    @abstractmethod
+    def update_client(
+        self,
+        client_id: str,
+        client_data: ClientUpdate
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
+        """Update client information."""
+        pass
+    
+    @abstractmethod
+    def update_verification_status(
+        self,
+        client_id: str,
+        status: VerificationStatus
+    ) -> tuple[Optional[ClientResponse], Optional[ClientResponse]]:
+        """Update client verification status."""
+        pass
+    
+    @abstractmethod
+    def delete_client(self, client_id: str) -> Optional[ClientResponse]:
+        """Delete client profile (soft delete)."""
+        pass
+
+
+class ClientService(IClientService):
     """
     Business logic service for client operations.
     
@@ -30,21 +89,21 @@ class ClientService:
     def __init__(
         self,
         session: Session,
-        repository: Optional[BaseClientRepository] = None
+        repository: BaseClientRepository
     ):
         """
         Initialize client service with dependencies.
         
         Follows Dependency Inversion Principle:
         - Accepts abstractions (BaseClientRepository)
-        - Concrete implementations injected via dependency injection
+        - Concrete implementations must be injected (no default instantiation)
+        - Use get_client_service() factory function for default repository
         
         Args:
             session: SQLAlchemy database session
-            repository: Client repository (defaults to ClientRepository)
+            repository: Client repository (required, no default)
         """
-        # Dependency Injection with defaults
-        self.repository = repository or ClientRepository(session)
+        self.repository = repository
         self.session = session
     
     def create_client(self, client_data: ClientCreate) -> ClientResponse:
@@ -199,7 +258,7 @@ class ClientService:
         
         return (existing_client, updated_client)
     
-    def delete_client(self, client_id: str) -> Optional[Dict[str, str]]:
+    def delete_client(self, client_id: str) -> Optional[ClientResponse]:
         """
         Delete client profile (soft delete).
         
@@ -212,27 +271,40 @@ class ClientService:
             client_id: Unique client identifier
             
         Returns:
-            Dict with client info for email notification if deletion successful, None if client not found
+            ClientResponse: Client object before deletion if deletion successful, None if client not found
         """
         # Verify client exists and get their info before deletion
         existing_client = self.repository.get_by_id(client_id)
         if not existing_client:
             return None
         
-        # Store client info for email notification (before deletion)
-        client_info = {
-            "client_id": client_id,
-            "client_email": existing_client.email,
-            "client_name": f"{existing_client.first_name} {existing_client.last_name}",
-            "agent_id": existing_client.agent_id
-        }
-        
         # Delete client via repository (soft delete)
         success = self.repository.delete(client_id)
         
         if success:
-            # Return client info for email notification
-            return client_info
+            # Return client object (before deletion) for logging/email purposes
+            return existing_client
         
         return None
+
+
+def get_client_service(session: Session, repository: Optional[BaseClientRepository] = None) -> IClientService:
+    """
+    Factory function to create ClientService with default repository.
+    
+    Follows Dependency Inversion Principle:
+    - Centralizes concrete dependency creation in factory
+    - Service class depends only on abstraction
+    - Allows easy swapping of repository implementations
+    
+    Args:
+        session: SQLAlchemy database session
+        repository: Optional repository instance (defaults to ClientRepository)
+        
+    Returns:
+        IClientService: ClientService instance with default repository
+    """
+    if repository is None:
+        repository = ClientRepository(session)
+    return ClientService(session, repository)
     

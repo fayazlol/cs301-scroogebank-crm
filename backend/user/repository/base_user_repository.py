@@ -1,7 +1,19 @@
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any
-from model.user import User
-from model.user_role import UserRole
+
+try:
+    # Lambda-style
+    from model.user import User
+    from model.user_role import UserRole
+except ImportError:
+    try:
+        # Package-style
+        from ..model.user import User
+        from ..model.user_role import UserRole
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model.user import User
+        from backend.user.model.user_role import UserRole
 
 class BaseUserRepository(ABC):
     """Abstract base class for user repository operations"""

@@ -18,3 +18,4 @@ def lambda_handler(event, context):
         event['headers'] = {}
 
     return awsgi.response(app, event, context, base64_content_types=set())
+

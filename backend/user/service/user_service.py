@@ -1,10 +1,30 @@
 from typing import Optional, List, Dict, Any
-from model import User, UserRole
-from repository import UserRepository
-from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
-from service.base_user_service import BaseUserService
-from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
-from service.validators import UserValidator
+
+try:
+    # Lambda-style
+    from model import User, UserRole
+    from repository import UserRepository
+    from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+    from service.base_user_service import BaseUserService
+    from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+    from service.validators import UserValidator
+except ImportError:
+    try:
+        # Package-style
+        from ..model import User, UserRole
+        from ..repository import UserRepository
+        from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from .base_user_service import BaseUserService
+        from .policies import DefaultUserAccessPolicy, UserAccessPolicy
+        from .validators import UserValidator
+    except (ImportError, ValueError):
+        # Test-style
+        from backend.user.model import User, UserRole
+        from backend.user.repository import UserRepository
+        from backend.user.exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from backend.user.service.base_user_service import BaseUserService
+        from backend.user.service.policies import DefaultUserAccessPolicy, UserAccessPolicy
+        from backend.user.service.validators import UserValidator
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
@@ -52,11 +72,11 @@ class UserService(BaseUserService):
 
     """create methods"""
 
-    def create_user(self, user: User) -> User:
+    def create_user(self, user: User, current_username: str = None) -> User:
         """Create a new user in the system"""
         try:
             # Business rules
-            self.access_policy.assert_can_create(user)
+            self.access_policy.assert_can_create(user, current_username)
             
             # Business validation: Check if user already exists
             if self._username_exists(user.username):
@@ -82,13 +102,14 @@ class UserService(BaseUserService):
 
     """update methods"""
 
-    def update_user(self, username: str, user_data: Dict[str, Any]) -> tuple[User, User]:
+    def update_user(self, username: str, user_data: Dict[str, Any], current_username: str = None) -> tuple[User, User]:
         """
         Update user information.
         
         Args:
             username: Username of the user to update
             user_data: Dictionary of fields to update
+            current_username: Username of the current user performing the action (for authorization)
             
         Returns:
             tuple: (existing_user, updated_user) - both User objects
@@ -105,7 +126,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username '{username}' not found")
             
             # Business rules (check after fetching user to get enabled status)
-            self.access_policy.assert_can_update(existing_user)
+            self.access_policy.assert_can_update(existing_user, current_username)
             
             # Business validation: Check if email is being changed and already exists
             if 'email' in user_data and user_data['email'] != existing_user.email:
@@ -132,8 +153,14 @@ class UserService(BaseUserService):
 
     """delete methods (soft delete)"""
 
-    def disable_user(self, username: str) -> User:
-        """Disable a user account (soft delete)"""
+    def disable_user(self, username: str, current_username: str = None) -> User:
+        """
+        Disable a user account (soft delete)
+        
+        Args:
+            username: Username of the user to disable
+            current_username: Username of the current user performing the action (for authorization)
+        """
         try:
             # Check existence
             user = self.user_repository.get_user_by_username(username)
@@ -141,7 +168,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username {username} not found")
             
             # Business rules
-            self.access_policy.assert_can_disable(user)
+            self.access_policy.assert_can_disable(user, current_username)
             
             # Disable user via repository
             return self.user_repository.disable_user(username)
