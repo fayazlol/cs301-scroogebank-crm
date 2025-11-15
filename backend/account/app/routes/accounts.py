@@ -123,28 +123,24 @@ def delete_account(account_id):
 @accounts_bp.route('/<account_id>/status', methods=['PATCH'])
 @require_agent_or_admin
 def update_account_status(account_id):
-    """Update account status (e.g., from Pending to Active)"""
+    """Update account status (from Pending to Active)"""
     try:
-        # Validate request data
         data = request.json
         if not data or 'status' not in data:
             return jsonify({'error': 'Missing "status" field in request body'}), 400
         
         new_status = data['status']
         
-        # Validate status value
         valid_statuses = ['Active', 'Inactive', 'Pending']
         if new_status not in valid_statuses:
             return jsonify({'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
-        
-        # Get database session
+
         session = get_db_session()
         account_service = AccountService(session)
-        
-        # Get user info from g.current_user for logging
+
         user_id = getattr(g.current_user, 'user_id', None) if hasattr(g, 'current_user') else None
         user_name = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
-        
+
         # Update account status
         updated_account = account_service.update_account_status(
             account_id=account_id,
