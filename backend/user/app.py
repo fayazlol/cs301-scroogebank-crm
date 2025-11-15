@@ -16,6 +16,10 @@ try:
         InvalidUserDataError,
         UserAlreadyExistsError,
         CannotDeleteUserError,
+        UnauthorizedOperationError,
+        RootAdminProtectedError,
+        DisabledUserOperationError,
+        AdminRoleRestrictedError,
     )
     from decorators import require_admin
 except ImportError:
@@ -27,6 +31,10 @@ except ImportError:
         InvalidUserDataError,
         UserAlreadyExistsError,
         CannotDeleteUserError,
+        UnauthorizedOperationError,
+        RootAdminProtectedError,
+        DisabledUserOperationError,
+        AdminRoleRestrictedError,
     )
     from backend.user.decorators import require_admin
 
@@ -107,8 +115,10 @@ def create_user():
         return jsonify(created.dict()), 201
     except UserAlreadyExistsError as e:
         return jsonify({"error": str(e)}), 409
-    except InvalidUserDataError as e:
+    except (InvalidUserDataError, AdminRoleRestrictedError) as e:
         return jsonify({"error": str(e)}), 400
+    except UnauthorizedOperationError as e:
+        return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": "Failed to create user", "message": str(e)}), 500
 
@@ -129,8 +139,10 @@ def update_user(username: str):
         return jsonify({"error": str(e)}), 404
     except UserAlreadyExistsError as e:
         return jsonify({"error": str(e)}), 409
-    except InvalidUserDataError as e:
+    except (InvalidUserDataError, DisabledUserOperationError) as e:
         return jsonify({"error": str(e)}), 400
+    except (UnauthorizedOperationError, RootAdminProtectedError) as e:
+        return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": "Failed to update user", "message": str(e)}), 500
 
@@ -147,7 +159,7 @@ def disable_user(username: str):
         return jsonify(disabled.dict()), 200
     except UserNotFoundError as e:
         return jsonify({"error": str(e)}), 404
-    except CannotDeleteUserError as e:
+    except (CannotDeleteUserError, UnauthorizedOperationError, RootAdminProtectedError) as e:
         return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": "Failed to disable user", "message": str(e)}), 500

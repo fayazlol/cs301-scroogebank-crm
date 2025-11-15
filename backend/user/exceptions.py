@@ -21,3 +21,23 @@ class CannotDeleteUserError(Exception):
 class AuthenticationError(Exception):
     """Raised when authentication fails"""
     pass
+
+
+class UnauthorizedOperationError(Exception):
+    """Raised when a user attempts an operation they don't have permission for"""
+    pass
+
+
+class RootAdminProtectedError(Exception):
+    """Raised when attempting to modify or delete the RootAdmin account"""
+    pass
+
+
+class DisabledUserOperationError(Exception):
+    """Raised when attempting to perform operations on a disabled user account"""
+    pass
+
+
+class AdminRoleRestrictedError(Exception):
+    """Raised when attempting to create or assign admin role to unauthorized users"""
+    pass

@@ -3,16 +3,34 @@ from typing import Protocol, Optional
 try:
     # Lambda-style
     from model import User, UserRole
-    from exceptions import CannotDeleteUserError, InvalidUserDataError
+    from exceptions import (
+        CannotDeleteUserError,
+        UnauthorizedOperationError,
+        RootAdminProtectedError,
+        DisabledUserOperationError,
+        AdminRoleRestrictedError,
+    )
 except ImportError:
     try:
         # Package-style
         from ..model import User, UserRole
-        from ..exceptions import CannotDeleteUserError, InvalidUserDataError
+        from ..exceptions import (
+            CannotDeleteUserError,
+            UnauthorizedOperationError,
+            RootAdminProtectedError,
+            DisabledUserOperationError,
+            AdminRoleRestrictedError,
+        )
     except (ImportError, ValueError):
         # Test-style
         from backend.user.model import User, UserRole
-        from backend.user.exceptions import CannotDeleteUserError, InvalidUserDataError
+        from backend.user.exceptions import (
+            CannotDeleteUserError,
+            UnauthorizedOperationError,
+            RootAdminProtectedError,
+            DisabledUserOperationError,
+            AdminRoleRestrictedError,
+        )
 
 # Import Flask's g for accessing current user from session
 try:
@@ -64,24 +82,24 @@ class DefaultUserAccessPolicy:
 
     def assert_can_create(self, user: User) -> None:
         if user.role == UserRole.ADMIN.value and user.id != self.ROOT_ADMIN_SUB:
-            raise InvalidUserDataError("Only 'RootAdmin' account is permitted with admin role")
+            raise AdminRoleRestrictedError("Only Root Admin is permitted with creating admin role")
 
     def assert_can_update(self, user: User) -> None:
         if user.id == self.ROOT_ADMIN_SUB:
-            raise InvalidUserDataError("RootAdmin account cannot be modified for security reasons")
+            raise RootAdminProtectedError("Root Admin account cannot be modified for security reasons")
         if not getattr(user, 'enabled', True):  # Default to True if enabled field doesn't exist (backward compatibility)
-            raise InvalidUserDataError("Disabled users cannot be modified")
+            raise DisabledUserOperationError("Disabled users cannot be modified")
         # Only RootAdmin can edit admin users
         current_sub = self._get_current_sub()
         if user.role == UserRole.ADMIN.value and current_sub != self.ROOT_ADMIN_SUB:
-            raise InvalidUserDataError("Only RootAdmin can edit administrator users")
+            raise UnauthorizedOperationError("Only Root Admin can edit admin users")
 
     def assert_can_disable(self, user: User) -> None:
         if user.role == UserRole.ADMIN.value and user.id == self.ROOT_ADMIN_SUB:
-            raise CannotDeleteUserError("Cannot delete root admin user")
+            raise RootAdminProtectedError("Cannot delete Root Admin")
         # Only RootAdmin can disable admin users
         current_sub = self._get_current_sub()
         if user.role == UserRole.ADMIN.value and current_sub != self.ROOT_ADMIN_SUB:
-            raise CannotDeleteUserError("Only RootAdmin can disable administrator users")
+            raise UnauthorizedOperationError("Only Root Admin can edit admin users")
 
 
