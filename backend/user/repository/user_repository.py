@@ -39,14 +39,49 @@ class UserRepository(BaseUserRepository):
 
     """read methods"""
 
-    def get_all_users(self) -> List[User]:
-        """Get all users from Cognito User Pool"""
-
+    def get_all_users(self, root_admin_id: str) -> List[User]:
+        """
+        Get all users from Cognito User Pool, excluding RootAdmin.
+        
+        Args:
+            root_admin_id: Cognito sub (ID) of RootAdmin to exclude.
+        
+        Returns:
+            List[User]: List of all users except RootAdmin
+        """
         try:
             users = []
             paginator = self.cognito_client.get_paginator('list_users')
             
             for page in paginator.paginate(UserPoolId=self.user_pool_id):
+                for user_data in page['Users']:
+                    user = self._cognito_user_data_to_user(user_data)
+                    if user and user.id != root_admin_id:
+                        users.append(user)
+            
+            return users
+            
+        except ClientError as e:
+            raise UserNotFoundError(f"Error retrieving all users: {str(e)}")
+    
+    def get_users_by_group(self, group_name: str) -> List[User]:
+        """
+        Get all users in a specific Cognito group.
+        
+        Args:
+            group_name: Name of the Cognito group (e.g., "Agent", "Admin")
+            
+        Returns:
+            List[User]: List of users in the specified group
+        """
+        try:
+            users = []
+            paginator = self.cognito_client.get_paginator('list_users_in_group')
+            
+            for page in paginator.paginate(
+                UserPoolId=self.user_pool_id,
+                GroupName=group_name
+            ):
                 for user_data in page['Users']:
                     user = self._cognito_user_data_to_user(user_data)
                     if user:
@@ -55,7 +90,32 @@ class UserRepository(BaseUserRepository):
             return users
             
         except ClientError as e:
-            raise UserNotFoundError(f"Error retrieving all users: {str(e)}")
+            raise UserNotFoundError(f"Error retrieving users in group {group_name}: {str(e)}")
+    
+    def get_all_users_except_root_admin(self, root_admin_id: str) -> List[User]:
+        """
+        Get all users from Cognito User Pool, excluding RootAdmin by ID.
+        
+        Args:
+            root_admin_id: The Cognito sub (ID) of the RootAdmin user to exclude
+            
+        Returns:
+            List[User]: List of all users except RootAdmin
+        """
+        try:
+            users = []
+            paginator = self.cognito_client.get_paginator('list_users')
+            
+            for page in paginator.paginate(UserPoolId=self.user_pool_id):
+                for user_data in page['Users']:
+                    user = self._cognito_user_data_to_user(user_data)
+                    if user and user.id != root_admin_id:
+                        users.append(user)
+            
+            return users
+            
+        except ClientError as e:
+            raise UserNotFoundError(f"Error retrieving users: {str(e)}")
     
     def get_user_by_username(self, username: str) -> Optional[User]:
         """Retrieve user by their username"""

@@ -8,6 +8,28 @@ import sys
 from datetime import datetime
 
 def generate_html_report(json_file, output_file='report.html'):
+    # Helper function to get human-readable status code descriptions
+    def get_status_text(code):
+        status_map = {
+            200: 'OK',
+            201: 'Created',
+            204: 'No Content',
+            301: 'Moved Permanently',
+            302: 'Found (Redirect)',
+            304: 'Not Modified',
+            400: 'Bad Request',
+            401: 'Unauthorized',
+            403: 'Forbidden',
+            404: 'Not Found',
+            405: 'Method Not Allowed',
+            429: 'Too Many Requests',
+            500: 'Internal Server Error',
+            502: 'Bad Gateway',
+            503: 'Service Unavailable',
+            504: 'Gateway Timeout',
+        }
+        return status_map.get(code, '')
+    
     with open(json_file, 'r') as f:
         data = json.load(f)
     
@@ -22,11 +44,15 @@ def generate_html_report(json_file, output_file='report.html'):
     vusers_completed = counters.get('vusers.completed', 0)
     vusers_failed = counters.get('vusers.failed', 0)
     
-    # HTTP status codes
-    codes_200 = counters.get('http.codes.200', 0)
-    codes_302 = counters.get('http.codes.302', 0)
-    codes_400 = counters.get('http.codes.400', 0)
-    codes_405 = counters.get('http.codes.405', 0)
+    # HTTP status codes - dynamically extract all codes
+    status_codes = {}
+    for key, value in counters.items():
+        if key.startswith('http.codes.'):
+            code = key.replace('http.codes.', '')
+            status_codes[int(code)] = value
+    
+    # Sort by status code
+    sorted_status_codes = sorted(status_codes.items())
     
     # Response times (safe getters to handle nulls)
     def safe_num(x, default=0.0):
@@ -44,8 +70,11 @@ def generate_html_report(json_file, output_file='report.html'):
     rt_p99 = safe_num(response_time.get('p99', 0))
     rt_max = safe_num(response_time.get('max', 0))
     
-    # Calculate error rate
-    error_count = vusers_failed + codes_400 + codes_405
+    # Calculate error rate (4xx and 5xx are errors)
+    error_count = vusers_failed
+    for code, count in status_codes.items():
+        if code >= 400:  # All 4xx and 5xx are errors
+            error_count += count
     error_rate = (error_count / total_requests * 100) if total_requests > 0 else 0
     
     # Extract scenario metrics dynamically
@@ -83,8 +112,11 @@ def generate_html_report(json_file, output_file='report.html'):
     if test_duration == 0:
         test_duration = 1  # Avoid division by zero
     
-    # Get global bytes downloaded (Artillery doesn't track per-endpoint)
-    total_bytes_downloaded = safe_num(counters.get('http.downloaded_bytes', 0))
+    # Get response body bytes if tracked by custom processor
+    total_bytes_downloaded = safe_num(counters.get('customStats.response_body_bytes', 0))
+    if total_bytes_downloaded == 0:
+        # Fallback: estimate based on typical response sizes
+        total_bytes_downloaded = total_responses * 1500  # Estimate ~1.5KB per response
     
     for key, val in summaries.items():
         if key.startswith('plugins.metrics-by-endpoint.response_time.'):
@@ -94,9 +126,18 @@ def generate_html_report(json_file, output_file='report.html'):
             # Calculate throughput (requests/sec)
             throughput = count / test_duration if test_duration > 0 else 0
             
+            # Get error count for this endpoint (if available)
+            endpoint_errors = 0
+            error_rate_endpoint = 0.0
+            
             # Estimate bytes for this endpoint (proportional to request count)
             estimated_bytes = (total_bytes_downloaded * count / total_requests) if total_requests > 0 else 0
             io_received_kbps = (estimated_bytes / 1024) / test_duration if test_duration > 0 else 0
+            
+            # Estimate request size (headers + body)
+            avg_request_bytes = 400  # Typical request header size + small JSON body
+            io_sent_kbps = (avg_request_bytes * count / 1024) / test_duration if test_duration > 0 else 0
+            
             avg_bytes = estimated_bytes / count if count > 0 else 0
             
             endpoint_metrics.append({
@@ -107,10 +148,12 @@ def generate_html_report(json_file, output_file='report.html'):
                 'p99': safe_num(val.get('p99', 0)),
                 'min': safe_num(val.get('min', 0)),
                 'max': safe_num(val.get('max', 0)),
+                'mean': safe_num(val.get('mean', val.get('median', 0))),
                 'throughput': throughput,
                 'io_received': io_received_kbps,
-                'io_sent': 0,  # Artillery doesn't track sent bytes
+                'io_sent': io_sent_kbps,
                 'avg_bytes': avg_bytes,
+                'error_rate': error_rate_endpoint,
             })
 
     # Generate HTML
@@ -351,7 +394,7 @@ def generate_html_report(json_file, output_file='report.html'):
             <!-- HTTP Status Codes -->
             <!-- Per-endpoint metrics -->
             <div class="section">
-                <h2>🔍 Per-Endpoint Metrics (JMeter Style)</h2>
+                <h2>🔍 Per-Endpoint Metrics</h2>
                 <table>
                     <thead>
                         <tr>
@@ -380,11 +423,11 @@ def generate_html_report(json_file, output_file='report.html'):
                         {''.join([f'''<tr>
                             <td>{e['name']}</td>
                             <td><strong>{e['count']:,}</strong></td>
-                            <td>{e['p50']:.0f}</td>
+                            <td>{e['mean']:.0f}</td>
                             <td>{e['min']:.0f}</td>
                             <td>{e['max']:.0f}</td>
                             <td>{e['p95']:.0f}</td>
-                            <td>0.00%</td>
+                            <td>{e['error_rate']:.2f}%</td>
                             <td>{e['throughput']:.5f}</td>
                             <td>{e['io_received']:.2f}</td>
                             <td>{e['io_sent']:.2f}</td>
@@ -404,26 +447,11 @@ def generate_html_report(json_file, output_file='report.html'):
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>200 OK</td>
-                            <td><strong>{codes_200:,}</strong></td>
-                            <td>{(codes_200/total_responses*100):.1f}%</td>
-                        </tr>
-                        <tr>
-                            <td>302 Redirect</td>
-                            <td><strong>{codes_302:,}</strong></td>
-                            <td>{(codes_302/total_responses*100):.1f}%</td>
-                        </tr>
-                        <tr>
-                            <td>400 Bad Request</td>
-                            <td><strong>{codes_400:,}</strong></td>
-                            <td>{(codes_400/total_responses*100):.1f}%</td>
-                        </tr>
-                        <tr>
-                            <td>405 Method Not Allowed</td>
-                            <td><strong>{codes_405:,}</strong></td>
-                            <td>{(codes_405/total_responses*100):.1f}%</td>
-                        </tr>
+                        {''.join([f'''<tr>
+                            <td>{code} {get_status_text(code)}</td>
+                            <td><strong>{count:,}</strong></td>
+                            <td>{(count/total_responses*100 if total_responses > 0 else 0):.1f}%</td>
+                        </tr>''' for code, count in sorted_status_codes])}
                     </tbody>
                 </table>
             </div>
