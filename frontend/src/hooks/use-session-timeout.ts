@@ -10,6 +10,8 @@ let globalTimeoutId: NodeJS.Timeout | null = null
 let globalModalSetter: ((show: boolean) => void) | null = null
 
 function startGlobalTimer() {
+  console.log(`🔍 Checking timer state: globalTimeoutId = ${globalTimeoutId}`)
+  
   if (globalTimeoutId !== null) {
     console.log("⏭️ Timer already running, skipping initialization")
     return
@@ -28,6 +30,8 @@ function startGlobalTimer() {
       console.error("❌ No modal setter registered!")
     }
   }, SESSION_TIMEOUT_MS)
+  
+  console.log(`✅ Timer set! globalTimeoutId = ${globalTimeoutId}`)
 }
 
 function stopGlobalTimer() {
