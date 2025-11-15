@@ -1,60 +1,71 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 
-const SESSION_TIMEOUT_MS = 1 * 60 * 1000 // 55 minutes in milliseconds
+const SESSION_TIMEOUT_MS = 30 * 1000 // 30 seconds for testing
+
+// Global timer state - exists outside of React component lifecycle
+let globalTimeoutId: NodeJS.Timeout | null = null
+let isTimerActive = false
+let sessionCallbacks: Set<() => void> = new Set()
+
+function startGlobalTimer() {
+  if (isTimerActive) {
+    console.log("Timer already running, skipping initialization")
+    return
+  }
+  
+  isTimerActive = true
+  console.log("🚀 Starting 30-second global session timer...")
+  
+  globalTimeoutId = setTimeout(() => {
+    console.log("⏰ Session timeout reached - triggering callbacks")
+    // Notify all listeners
+    sessionCallbacks.forEach(callback => callback())
+  }, SESSION_TIMEOUT_MS)
+}
+
+function stopGlobalTimer() {
+  if (globalTimeoutId) {
+    clearTimeout(globalTimeoutId)
+    globalTimeoutId = null
+  }
+  isTimerActive = false
+  sessionCallbacks.clear()
+  console.log("🛑 Global timer stopped and reset")
+}
 
 export function useSessionTimeout() {
   const [showTimeoutModal, setShowTimeoutModal] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
-  const timeoutIdRef = useRef<NodeJS.Timeout | null>(null)
-  const isInitializedRef = useRef(false)
 
   useEffect(() => {
-    // Don't start timer on login page
+    // If on login page, stop the global timer
     if (pathname === "/login") {
-      // Reset everything when on login page
-      if (timeoutIdRef.current) {
-        clearTimeout(timeoutIdRef.current)
-        timeoutIdRef.current = null
-      }
-      isInitializedRef.current = false
+      stopGlobalTimer()
+      setShowTimeoutModal(false)
       return
     }
 
-    // Only initialize the timer ONCE when user first leaves login page
-    if (!isInitializedRef.current) {
-      isInitializedRef.current = true
-      
-      console.log("Starting 55-minute session timer...")
-      timeoutIdRef.current = setTimeout(() => {
-        console.log("Session timeout reached - showing modal")
-        setShowTimeoutModal(true)
-      }, SESSION_TIMEOUT_MS)
-    }
+    // Start global timer if not already running
+    startGlobalTimer()
 
-    // Don't cleanup on pathname changes - timer should persist
+    // Register this component's callback
+    const callback = () => {
+      setShowTimeoutModal(true)
+    }
+    sessionCallbacks.add(callback)
+
+    // Cleanup: remove this component's callback (but don't stop the timer)
+    return () => {
+      sessionCallbacks.delete(callback)
+    }
   }, [pathname])
 
-  // Separate effect for modal state to prevent timer restart
-  useEffect(() => {
-    return () => {
-      // Only cleanup on full unmount
-      if (timeoutIdRef.current) {
-        clearTimeout(timeoutIdRef.current)
-      }
-    }
-  }, [])
-
   const handleLogout = () => {
-    // Clear timeout and reset
-    if (timeoutIdRef.current) {
-      clearTimeout(timeoutIdRef.current)
-      timeoutIdRef.current = null
-    }
-    isInitializedRef.current = false
+    stopGlobalTimer()
     setShowTimeoutModal(false)
     router.push("/logout")
   }
