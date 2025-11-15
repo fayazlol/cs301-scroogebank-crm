@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { getUser } from "@/lib/auth"
 import { fetchClientsForAgent, deleteClient, type ClientModel } from "@/lib/clients-service"
 import { CheckCircle, Edit, Eye, Filter, Search, Trash2, X, XCircle, ChevronDown } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -30,11 +29,18 @@ export function ClientList() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const clientsPerPage = 10
   const router = useRouter()
 
   useEffect(() => {
     fetchClients()
   }, [])
+  
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, statusFilter])
 
   const fetchClients = async () => {
     try {
@@ -90,6 +96,33 @@ export function ClientList() {
 
     return true
   })
+  
+  // Calculate pagination
+  const totalPages = Math.max(1, Math.ceil(filteredClients.length / clientsPerPage))
+  
+  // Reset to page 1 if current page is out of bounds
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(1)
+    }
+  }, [totalPages, currentPage])
+  
+  const startIndex = (currentPage - 1) * clientsPerPage
+  const endIndex = startIndex + clientsPerPage
+  const paginatedClients = filteredClients.slice(startIndex, endIndex)
+  
+  // Pagination handlers
+  const goToNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
+  
+  const goToPreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
 
   return (
     <>
@@ -181,7 +214,13 @@ export function ClientList() {
           {/* Showing count */}
           {!loading && (
             <div className="mb-4 text-sm text-muted-foreground">
-              Showing {filteredClients.length} {filteredClients.length === 1 ? 'client' : 'clients'}
+              {filteredClients.length === clients.length ? (
+                <span>Total: {clients.length} {clients.length === 1 ? 'client' : 'clients'}</span>
+              ) : (
+                <span>
+                  Showing {filteredClients.length} of {clients.length} {clients.length === 1 ? 'client' : 'clients'}
+                </span>
+              )}
             </div>
           )}
 
@@ -210,7 +249,7 @@ export function ClientList() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                  {filteredClients.map((client) => (
+                  {paginatedClients.map((client) => (
                   <TableRow key={client.id}>
                     <TableCell className="font-mono text-sm">{client.id}</TableCell>
                     <TableCell className="font-medium">
@@ -259,9 +298,43 @@ export function ClientList() {
                     </TableCell>
                   </TableRow>
                 ))}
+                {paginatedClients.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      No clients found
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
             </div>
+            
+            {/* Pagination Controls */}
+            {!loading && filteredClients.length > 0 && (
+              <div className="mt-4 flex items-center justify-center gap-2 py-3 px-4 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToPreviousPage}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+
+                <span className="text-sm text-muted-foreground">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={goToNextPage}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
           )}
         </CardContent>
       </Card>
