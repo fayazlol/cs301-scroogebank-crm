@@ -41,9 +41,9 @@ module "transaction_lambda" {
   }
 
   # EventBridge schedule configuration
-  enable_schedule = false
-  # schedule_expression  = "rate(15 minutes)"
-  # schedule_description = "Trigger transaction processing Lambda every 15 minutes"
+  enable_schedule      = true
+  schedule_expression  = "rate(15 minutes)"
+  schedule_description = "Trigger transaction processing Lambda every 15 minutes"
 
   # Lambda configuration
   lambda_runtime     = "python3.11"
@@ -55,8 +55,7 @@ module "transaction_lambda" {
     Purpose = "Process transaction files from SFTP server"
   }
 
-  # depends_on = [module.databases, module.sftp_server, module.logging_queue]
-  depends_on = [module.databases, module.logging_queue]
+  depends_on = [module.databases, module.sftp_server, module.logging_queue]
 }
 
 # User Management Lambda 

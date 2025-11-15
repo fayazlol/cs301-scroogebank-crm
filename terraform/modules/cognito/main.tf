@@ -77,11 +77,11 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   # --- MFA Configuration ---
-  mfa_configuration = "OFF"
+  mfa_configuration = "ON"
 
-  # software_token_mfa_configuration {
-  #   enabled = false
-  # }
+  software_token_mfa_configuration {
+    enabled = true
+  }
 
   # --- Email Configuration ---
   email_configuration {

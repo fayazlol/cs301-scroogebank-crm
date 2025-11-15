@@ -24,8 +24,8 @@ Scrooge CRM is a production-ready banking platform that leverages AWS serverless
 - **Transaction Processing** - High-throughput SFTP ingestion with automated validation
 - **AI Assistant** - Intelligent chatbot for customer support powered by Google Generative AI
 - **Audit Logging** - Comprehensive event-driven audit trails with DynamoDB
-- **Email Notifications** - Automated SES integration for transaction alerts
-- **Secure Authentication** - OAuth 2.0 with AWS Cognito and optional MFA
+- **Email Notifications** - Automated SES integration for client CRUD actions and verification
+- **Secure Authentication** - OAuth 2.0 with AWS Cognito and MFA
 
 ---
 
@@ -226,7 +226,7 @@ All AWS resources are provisioned using Terraform for:
 **Authentication & Authorization**
 - **AWS Cognito:** Centralized identity provider
 - **OAuth 2.0 / OpenID Connect:** Industry-standard protocols
-- **Multi-Factor Authentication:** Optional MFA for enhanced security
+- **Multi-Factor Authentication:** MFA for enhanced security
 - **JWT Tokens:** Stateless authentication with short expiration
 
 **Data Security**
@@ -341,7 +341,7 @@ npm run dev
 - **Aaron Poh**
 - **Andre Leo**   
 - **Ashley Chung** 
-- **Muhammmad Fayaz**
+- **Mohamed Fayaz**
 - **Shahul Hameed**
 - **Lim Zhi Yang** 
 
