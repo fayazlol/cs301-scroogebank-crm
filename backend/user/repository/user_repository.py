@@ -90,7 +90,30 @@ class UserRepository(BaseUserRepository):
             return users
             
         except ClientError as e:
-            raise UserNotFoundError(f"Error retrieving users in group {group_name}: {str(e)}")
+            error_code = e.response.get('Error', {}).get('Code', 'Unknown')
+            error_message = e.response.get('Error', {}).get('Message', str(e))
+            # Print error details to console for debugging
+            print("=" * 80)
+            print(f"ERROR in UserRepository.get_users_by_group (group: '{group_name}'):")
+            print(f"Cognito Error Code: {error_code}")
+            print(f"Cognito Error Message: {error_message}")
+            print(f"Full Error Response: {e.response}")
+            print("=" * 80)
+            raise UserNotFoundError(
+                f"Error retrieving users in group '{group_name}': {error_code} - {error_message}"
+            )
+        except Exception as e:
+            import traceback
+            error_details = traceback.format_exc()
+            # Print error details to console for debugging
+            print("=" * 80)
+            print(f"UNEXPECTED ERROR in UserRepository.get_users_by_group (group: '{group_name}'):")
+            print(f"Exception Type: {type(e).__name__}")
+            print(f"Exception Message: {str(e)}")
+            print("\nFull Traceback:")
+            print(error_details)
+            print("=" * 80)
+            raise UserNotFoundError(f"Unexpected error retrieving users in group '{group_name}': {str(e)}")
     
     def get_all_users_except_root_admin(self, root_admin_id: str) -> List[User]:
         """

@@ -73,6 +73,15 @@ class UserService(BaseUserService):
             # Strategy executes query against repository
             return strategy.execute(self.user_repository, self.access_policy)
         except Exception as e:
+            import traceback
+            error_details = traceback.format_exc()
+            print("=" * 80)
+            print("ERROR in UserService.get_all_users:")
+            print(f"Exception Type: {type(e).__name__}")
+            print(f"Exception Message: {str(e)}")
+            print("\nFull Traceback:")
+            print(error_details)
+            print("=" * 80)
             raise InvalidUserDataError(f"Failed to retrieve users: {str(e)}")
 
     def get_user_by_username(self, username: str) -> Optional[User]:
