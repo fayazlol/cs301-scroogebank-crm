@@ -150,14 +150,8 @@ export function ActivityLog() {
       console.log('Next token received:', response?.next_token)
       console.log('Current page:', page, 'Page tokens map:', Array.from(pageTokens.entries()))
 
-      // Sort activities by timestamp descending (client-side)
-      const sortedActivities = [...newActivities].sort((a, b) => {
-        const timeA = a.timestamp || 0
-        const timeB = b.timestamp || 0
-        return timeB - timeA // Descending order (newest first)
-      })
-
-      setActivities(sortedActivities)
+      // Backend now handles sorting by timestamp, so use activities as-is
+      setActivities(newActivities)
 
       // Handle empty results on page > 1 (backend gave us a bad token)
       if (newActivities.length === 0 && page > 1) {
