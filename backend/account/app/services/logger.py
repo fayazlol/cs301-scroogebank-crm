@@ -1,7 +1,3 @@
-"""
-Logging abstraction following Interface Segregation Principle.
-Separates logging concerns from business logic.
-"""
 import json
 import logging
 import os
@@ -18,10 +14,6 @@ logger = logging.getLogger(__name__)
 class AccountLogger(ABC):
     """
     Abstract interface for account action logging.
-    
-    Follows Interface Segregation Principle:
-    - Clients depend only on the logging methods they need
-    - Can have multiple implementations (file, database, cloud, null)
     """
     
     @abstractmethod
@@ -117,10 +109,6 @@ class SQSAccountLogger(AccountLogger):
         """
         Build log entry according to specified format.
         
-        Follows Single Responsibility Principle:
-        - Separates log entry construction from SQS sending
-        - Makes log entry building testable independently
-        
         Args:
             action: Action type (CREATE_ACCOUNT, UPDATE_ACCOUNT, etc.)
             account_id: Account identifier
@@ -128,18 +116,15 @@ class SQSAccountLogger(AccountLogger):
             user_name: User name (optional)
             details: Additional details to log (optional)
             
-        Returns:
-            Dict: Formatted log entry ready for SQS
         """
         # Map action to CRUD operation
         activity_type = self._map_action_to_crud(action)
         
         # Build attributes_changed for UPDATE operations
         attributes_changed = self._build_attributes_changed(activity_type, details)
-        
-        # Build log entry with field names matching DynamoDB schema
+
         log_entry = {
-            "event_type": "account_action",  # Required for log processor routing
+            "event_type": "account_action",  
             "activity_id": str(uuid.uuid4()),
             "account_id": account_id,
             "user_id": user_id or "",
@@ -195,7 +180,6 @@ class SQSAccountLogger(AccountLogger):
         if updated_fields:
             attributes_changed = {}
             for field_name, field_data in updated_fields.items():
-                # Keep field name with underscores for consistency (e.g., "account_status" stays "account_status")
                 
                 # Handle both old format (just value) and new format (dict with before/after)
                 if isinstance(field_data, dict) and "before" in field_data and "after" in field_data:
@@ -250,24 +234,24 @@ class SQSAccountLogger(AccountLogger):
             )
             
             message_id = response.get('MessageId')
-            print(f"[LOGGER] ✓ SQS message sent successfully: {message_id}")
+            print(f"[LOGGER] SQS message sent successfully: {message_id}")
             print(f"[LOGGER]   Action: {log_entry.get('activity_type')}, Account: {log_entry.get('account_id')}")
             logger.debug(f"SQS account log sent successfully: {message_id}")
             return True
             
         except ClientError as e:
             error_code = e.response['Error']['Code']
-            print(f"[LOGGER] ✗ Failed to send to SQS ({error_code}): {str(e)}")
+            print(f"[LOGGER] Failed to send to SQS ({error_code}): {str(e)}")
             logger.error(f"Failed to send SQS account log ({error_code}): {str(e)}")
             
             # Send to DLQ if available
             if self.dlq_url:
-                print(f"[LOGGER] → Sending to DLQ...")
+                print(f"[LOGGER] Sending to DLQ...")
                 self._send_to_dlq(log_entry, f"SQS send failed: {error_code} - {str(e)}")
             
             return False
         except Exception as e:
-            print(f"[LOGGER] ✗ Unexpected error: {str(e)}")
+            print(f"[LOGGER] Unexpected error: {str(e)}")
             logger.error(f"Unexpected error sending SQS account log: {str(e)}")
             
             # Send to DLQ if available
@@ -293,7 +277,6 @@ class SQSAccountLogger(AccountLogger):
             return False
         
         try:
-            # Enhance log entry with failure information
             dlq_entry = {
                 **log_entry,
                 "dlq_reason": "SQS_SEND_FAILED",
@@ -333,8 +316,6 @@ class SQSAccountLogger(AccountLogger):
             return False
 
 
-# Eager initialization of SQS logger at module import time
-# This ensures the logger is ready immediately for this frequently-used service
 def _initialize_sqs_logger() -> AccountLogger:
     """
     Initialize SQS logger eagerly at module load time.
@@ -362,14 +343,5 @@ _sqs_logger = _initialize_sqs_logger()
 def get_account_logger() -> AccountLogger:
     """
     Factory function to get account logger instance.
-    
-    Follows Dependency Inversion Principle:
-    - Returns abstraction (AccountLogger), not concrete implementation
-    - Can be easily swapped with real implementation later
-    
-    Returns:
-        AccountLogger: Logger instance (SQSAccountLogger, disabled if queue not configured)
-        
-    Note: Logger is eagerly initialized at module import time for performance.
     """
     return _sqs_logger

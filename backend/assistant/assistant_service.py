@@ -10,7 +10,7 @@ from typing import List, Dict, Any, Optional
 from google import genai
 from google.genai import types
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__) 
 
 
 def get_google_api_key() -> str:
@@ -76,11 +76,6 @@ Admin Role Pages
     •	Actions:
         •	Create: "Add New User" button
         •	Edit/Enable/Disable/Reset password via three-dot menu on user row
-    3.	System-Wide Transaction Monitor
-    •	View/audit all bank transactions
-    •	Features: search by client/transaction ID, filter by date/type/status, audit trail
-    •	Access: sidebar "View Transactions" link
-    •	Actions: filter, apply filters, view details, audit trail via three-dot menu
 
 Agent Role Pages
     1.	Dashboard
@@ -115,7 +110,7 @@ Agent Role Pages
 Common UI Components
     •	Header: Scrooge Global Bank branding, user profile dropdown (name, email, role), sign out option
     •	Sidebar:
-        •	Admin: Dashboard, User Management, View Transactions
+        •	Admin: Dashboard, User Management
         •	Agent: Dashboard, Clients, Accounts, Transactions
     •	Role-Based Access Control: RoleGuard protects routes; access restricted by role
 
@@ -127,7 +122,6 @@ Common Navigation Patterns
     •	Add Account (Agent): Client Details → Add Account button → fill form → submit
     •	View Account Details (Agent): Client Details → Accounts section → select account
     •	View Transactions (Agent): Sidebar → Transactions → filter → view list
-    •	View System Transactions (Admin): Sidebar → View Transactions → filter → apply → view details
     •	Manage CRM Users (Admin): Sidebar → User Management → search/browse → three-dot menu for actions
     •	Add CRM User (Admin): User Management → Add New User button → fill form → assign role → submit
     •	Sign Out: Click user name (top right) → Sign Out → session cleared → redirected to login
@@ -189,7 +183,7 @@ Key Terminology
         
         try:
             # Add role context to system instruction
-            role_context = f"\n\nCurrent user role: {user_role.upper()}"
+            role_context = f"\n\nCurrent user role: {user_role.upper()}, only allow queries for YOUR role and email functionality"
             system_instruction = self.SYSTEM_INSTRUCTION + role_context
             
             logger.info(f"Processing query for {user_role}: {query[:100]}...")

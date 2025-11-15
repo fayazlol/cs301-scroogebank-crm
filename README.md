@@ -1,162 +1,348 @@
-# cs301_scroogebank
+# Scrooge CRM - Cloud-Native Banking Platform
 
-Every commit message should look like this:
+![AWS](https://img.shields.io/badge/AWS-Cloud-FF9900?logo=amazon-aws)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react)
+![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)
+![Tests](https://img.shields.io/badge/Tests-408%20passing-success)
+![Coverage](https://img.shields.io/badge/Coverage-61%25-yellow)
 
-`<type>: [<Jira-Ticket>] <Summary>`
+> A serverless, cloud-native Customer Relationship Management system built on AWS for Scrooge Global Bank, demonstrating enterprise-grade microservices architecture and modern DevOps practices.
 
--   **type**: What kind of change is this? (`feat`, `fix`, `chore`, etc.)
--   **Jira-Ticket**: The ticket number from our Jira board.
--   **Summary**: A quick, lowercase summary of what you did.
-
----
-
-## Commit Types
-
--   `feat`: Adding a new feature.
--   `fix`: Squashing a bug.
--   `chore`: Updating dependencies, build scripts, or other non-user-facing stuff.
--   `docs`: Writing or fixing documentation.
--   `style`: Formatting changes, fixing typos, adding semicolons—nothing that changes the logic.
--   `refactor`: Reworking code without adding features or fixing bugs.
--   `test`: Adding or improving tests.
-
----
-# Deployment of backend code to ECR
+**CS301 IT Systems Architecture - Singapore Management University (2024-2025)**
 
 ---
 
-## 1. Prerequisites
+## 🎯 Overview
 
-Before you begin, ensure you have installed and configured on your local machine:
+Scrooge CRM is a production-ready banking platform that leverages AWS serverless and containerized microservices to deliver a scalable, secure, and cost-effective solution for client management, account operations, and financial transaction processing.
 
-- **Terraform**: [Installation Guide](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli)  
+### Key Features
+
+- **Client Management** - Full CRUD operations with role-based access control
+- **Account Services** - Multi-account management with transaction history and balance tracking
+- **Transaction Processing** - High-throughput SFTP ingestion with automated validation
+- **AI Assistant** - Intelligent chatbot for customer support powered by Google Generative AI
+- **Audit Logging** - Comprehensive event-driven audit trails with DynamoDB
+- **Email Notifications** - Automated SES integration for transaction alerts
+- **Secure Authentication** - OAuth 2.0 with AWS Cognito and optional MFA
 
 ---
 
-## 2. Infrastructure Setup with Terraform
+## 🏗️ Architecture
 
-This section covers how to use Terraform to create all the necessary AWS resources — from the network to the application servers.
+### System Design
+
+The platform follows a **microservices architecture** with a clear separation between containerized services (ECS Fargate) for synchronous operations and serverless functions (AWS Lambda) for event-driven workloads.
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         CloudFront CDN                          │
+│                    (React SPA Distribution)                     │
+└─────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                  Application Load Balancer                      │
+│              (Path-based routing to services)                   │
+└─────────────────────────────────────────────────────────────────┘
+                        │               │
+        ┌───────────────┘               └───────────────┐
+        ▼                                               ▼
+┌──────────────────┐                          ┌──────────────────┐
+│  Client Service  │                          │ Account Service  │
+│   (ECS Fargate)  │                          │  (ECS Fargate)   │
+│                  │                          │                  │
+│ • Client CRUD    │                          │ • Account CRUD   │
+│ • Profile Mgmt   │                          │ • Redis Cache    │
+│ • Validation     │                          │ • Balance Check  │
+└──────────────────┘                          └──────────────────┘
+        │                                               │
+        └───────────────┐               ┌───────────────┘
+                        ▼               ▼
+                  ┌─────────────────────────┐
+                  │   Aurora PostgreSQL     │
+                  │    (Multi-AZ RDS)       │
+                  │                         │
+                  │ • Clients               │
+                  │ • Accounts              │
+                  │ • Transactions          │
+                  │ • Users                 │
+                  └─────────────────────────┘
+```
+
+### Frontend Layer
+
+**Technology:** React 18 + TypeScript with Material-UI components
+
+- **Hosting:** AWS S3 with CloudFront CDN for global distribution
+- **Authentication:** Integrated with AWS Cognito for OAuth 2.0 flows
+- **State Management:** React Context API for lightweight state handling
+- **Build Tool:** Vite for fast development and optimized production builds
+- **Responsive Design:** Mobile-first approach with Material-UI theming
+
+**Key Pages:**
+- Client dashboard with search and filtering
+- Account management with transaction history
+- User profile and authentication flows
+- Admin panel for system monitoring
+
+### Backend Microservices (ECS Fargate)
+
+**Client Service**
+- RESTful API for client profile management
+- CRUD operations with input validation
+- Integration with Aurora PostgreSQL
+- Deployed as containerized Flask application
+
+**Account Service**
+- Account lifecycle management (create, update, close)
+- Transaction history retrieval
+- Real-time balance calculations
+- ElastiCache Redis integration for performance optimization
+- Deployed as containerized Flask application
+
+**Why ECS Fargate?**
+- Long-running HTTP services requiring persistent connections
+- Predictable traffic patterns with baseline load
+- Easier integration with Application Load Balancer
+- Container reusability across environments
+
+### Serverless Functions (AWS Lambda)
+
+**Transaction Processor**
+- Processes financial transactions from SFTP landing zone (S3)
+- Validates transaction format and business rules
+- Writes to Aurora PostgreSQL via connection pooling
+- Triggers SQS messages for downstream logging
+- **Trigger:** S3 event on new file upload
+
+**User Management Service**
+- User authentication and authorization workflows
+- JWT token generation and validation
+- Password reset and email verification
+- **Trigger:** API Gateway HTTP requests
+
+**Mailer Service**
+- Sends transactional emails via AWS SES
+- Template rendering for different email types
+- Retry logic with exponential backoff
+- **Trigger:** SQS messages from other services
+
+**Log Processor**
+- Centralized audit logging for compliance
+- Processes log events from SQS queue
+- Batch writes to DynamoDB for cost optimization
+- Supports multiple log types (user activity, transactions, system events)
+- **Trigger:** SQS queue polling
+
+**Assistant Service**
+- AI-powered chatbot using Google Generative AI
+- Natural language query processing
+- Context-aware responses based on user session
+- **Trigger:** API Gateway WebSocket connections
+
+**Authentication Service (Cognito Lambda Triggers)**
+- Pre-signup validation
+- Post-authentication hooks
+- Custom claims injection into JWT tokens
+- **Trigger:** Cognito user pool events
+
+**Why Lambda?**
+- Event-driven workloads with variable traffic
+- Cost optimization (pay per invocation)
+- Automatic scaling without capacity planning
+- Ideal for async processing and integrations
+
+### Data Layer
+
+**Aurora PostgreSQL (Multi-AZ)**
+- Primary relational database for transactional data
+- Automated backups with point-in-time recovery
+- Read replicas for query performance
+- Encrypted at rest with AWS KMS
+
+**Tables:**
+- `clients` - Client profile information
+- `accounts` - Account details and balances
+- `transactions` - Financial transaction records
+- `users` - System users and authentication data
+
+**ElastiCache (Redis)**
+- Session storage for authenticated users
+- Caching layer for frequently accessed account data
+- Reduces database load for read-heavy operations
+- Sub-millisecond response times
+
+**DynamoDB**
+- High-throughput audit log storage
+- Time-series data with TTL for automatic cleanup
+- Flexible schema for different log event types
+- Cost-effective for write-heavy workloads
+
+**Tables:**
+- `audit_logs` - System-wide audit trail
+- `user_activity` - User action tracking
+- `transaction_logs` - Transaction processing events
+
+**Amazon S3**
+- SFTP landing zone for transaction file uploads
+- Frontend static asset hosting
+- Document storage for client files
+- Versioning enabled for compliance
+
+**Amazon SQS**
+- Decouples services for async communication
+- Dead Letter Queue (DLQ) for failed message handling
+- Ensures at-least-once delivery guarantee
+- Buffer for log processing to handle traffic spikes
+
+### Infrastructure as Code
+
+**Terraform Configuration**
+
+All AWS resources are provisioned using Terraform for:
+- Reproducible infrastructure across environments
+- Version-controlled infrastructure changes
+- Automated dependency management
+- Easy environment teardown and recreation
+
+**Key Modules:**
+- `network.tf` - VPC, subnets, security groups, NAT gateways
+- `database.tf` - Aurora cluster, ElastiCache, DynamoDB tables
+- `compute.tf` - ECS clusters, task definitions, services
+- `lambda.tf` - Lambda functions, IAM roles, event triggers
+- `storage.tf` - S3 buckets, SQS queues
+- `security.tf` - Cognito user pools, Secrets Manager
+
+### Security Architecture
+
+**Network Security**
+- **VPC Isolation:** Private subnets for databases and backend services
+- **Security Groups:** Whitelist-based ingress/egress rules
+- **NACLs:** Additional network-level access control
+- **NAT Gateway:** Secure outbound internet access for private subnets
+
+**Authentication & Authorization**
+- **AWS Cognito:** Centralized identity provider
+- **OAuth 2.0 / OpenID Connect:** Industry-standard protocols
+- **Multi-Factor Authentication:** Optional MFA for enhanced security
+- **JWT Tokens:** Stateless authentication with short expiration
+
+**Data Security**
+- **Encryption at Rest:** KMS encryption for RDS, S3, DynamoDB
+- **Encryption in Transit:** TLS 1.2+ for all communications
+- **Secrets Management:** AWS Secrets Manager for credentials
+- **IAM Roles:** Principle of least privilege for service permissions
+
+**Compliance**
+- Comprehensive audit logging for regulatory requirements
+- Automated backup retention policies
+- Data residency controls (ap-southeast-1 region)
 
 ---
 
-### Step 2.1: Configure Your AWS Credentials
+## 💻 Technology Stack
 
-First, configure the AWS CLI with the credentials for your IAM user. This will create a credentials file that Terraform will automatically use. use the credentials from your learner lab for now
+### Cloud & Infrastructure
+- **AWS Services:** ECS, Lambda, Aurora RDS, Cognito, S3, CloudFront, ElastiCache, DynamoDB, SQS, SES
+- **IaC:** Terraform 1.0+
+- **CI/CD:** GitHub Actions
+- **Containerization:** Docker
+
+### Backend
+- **Language:** Python 3.11
+- **Framework:** Flask for REST APIs
+- **ORM:** SQLAlchemy
+- **AWS SDK:** boto3
+
+### Frontend
+- **Framework:** React 18 + TypeScript
+- **UI Library:** Material-UI (MUI)
+- **Build Tool:** Vite
+- **State:** React Context API
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- AWS Account with appropriate IAM permissions
+- Terraform 1.0+
+- Python 3.11+
+- Node.js 18+
+- Docker Desktop
+
+### Infrastructure Deployment
 
 ```bash
-code ~/.aws/credentials 
+# Configure AWS credentials
+aws configure
+
+# Initialize Terraform
+cd terraform
+terraform init
+
+# Review infrastructure plan
+terraform plan -var-file=terraform.tfvars
+
+# Deploy infrastructure (takes ~15-20 minutes)
+terraform apply -var-file=terraform.tfvars -auto-approve
 ```
 
-
-### Step 2.2: Plan and Apply the Infrastructure
-
-Now you can create the infrastructure.
-
-#### Review the Plan
-Preview all the resources that will be created:
+### Backend Deployment
 
 ```bash
-terraform plan
+# Authenticate with ECR
+aws ecr get-login-password --region ap-southeast-1 | \
+  docker login --username AWS --password-stdin <account-id>.dkr.ecr.ap-southeast-1.amazonaws.com
+
+# Build and push client service
+cd backend/client
+docker build -t scrooge-crm-client-app-dev .
+docker tag scrooge-crm-client-app-dev:latest \
+  <account-id>.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-client-app-dev:latest
+docker push <account-id>.dkr.ecr.ap-southeast-1.amazonaws.com/scrooge-crm-client-app-dev:latest
+
+# Lambda functions deploy via GitHub Actions or manual zip upload
 ```
 
-#### Apply the Plan
-If you’re satisfied with the plan, apply it:
+### Frontend Deployment
 
 ```bash
-terraform apply -auto-approve
+cd frontend
+npm install
+npm run build
+aws s3 sync dist/ s3://scrooge-crm-frontend-bucket
+aws cloudfront create-invalidation --distribution-id <id> --paths "/*"
 ```
 
-> This process can take **15–20 minutes**, as services like **RDS** and **ElastiCache** take time to provision.
-
-Head to ec2 Load Balancer, and retrieve the dns url of the alb
-
----
-
-## 3. Backend Application Deployment
-
-Once the infrastructure is up, your backend team can deploy their microservices (e.g., **Client** and **Account**).
-
-This involves building a Docker image and pushing it to the **ECR** repository that Terraform created.
-
----
-
-### Step 3.1: Build Your Docker Image
-
-Navigate to the source code directory for your microservice (e.g., the `client-service` folder) — it should contain a `Dockerfile`.
+### Local Development
 
 ```bash
-# Example for the 'client' service
-docker build -t client-app .
-```
+# Backend
+cd backend/client
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
 
-> **Troubleshooting:**  
-> If you see an error like:
-> ```
-> The system cannot find the file specified
-> Cannot connect to the Docker daemon
-> ```
-> It means **Docker Desktop is not running**. Start Docker Desktop and wait until it’s ready before rerunning the command.
-
----
-
-### Step 3.2: Authenticate Docker with ECR
-
-You need to grant Docker permission to push to your private AWS registry. Run this command to get a temporary login token:
-
-```bash
-aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <your-aws-account-id>.dkr.ecr.<region>.amazonaws.com
-```
-
-You should see:
-
-```
-Login Succeeded
+# Frontend
+cd frontend
+npm install
+npm run dev
 ```
 
 ---
 
-### Step 3.3: Tag and Push the Image
+## 👥 Team - Group G1-T3
 
-Before pushing, tag your image with the full ECR repository name.
-
-#### Tag the Image
-
-```bash
-# Format
-docker tag <local-image-name>:latest <your-aws-account-id>.dkr.ecr.<region>.amazonaws.com/scrooge-crm-app-dev/client-app:latest 
-```
-
-#### Push the Image
-
-```bash
-docker push <your-aws-account-id>.dkr.ecr.<region>.amazonaws.com/scrooge-crm-app-dev/client-app:latest 
-```
-
-Once the push completes, the **ECS service** will automatically detect the new image (if tagged as `:latest`) and start a new task with your updated code.
+- **Aaron Poh**
+- **Andre Leo**   
+- **Ashley Chung** 
+- **Muhammmad Fayaz**
+- **Shahul Hameed**
+- **Lim Zhi Yang** 
 
 ---
-
-## 4. Testing Your Deployed Service
-
-The **Application Load Balancer (ALB)** routes traffic based on the path.  
-To test your service, combine the ALB’s DNS name with your service’s path pattern.
-
-- **ALB DNS Name:** Get this from the `terraform apply` output.  
-- **Service Path:** Defined in your `variables.tf` file (e.g., `/client/*` or `/account/*`).
-
-Use a tool like **Postman** or **curl** to test your endpoints.
-
----
-
-### Example using `curl`
-
-```bash
-# Example:
-# ALB DNS: my-alb-12345.us-east-1.elb.amazonaws.com
-# Endpoint: /client/all
-
-curl http://my-alb-12345.us-east-1.elb.amazonaws.com/client/all
-```
-
-The ALB will route this request to your **client-app** container, and you should receive a response from your application.
-

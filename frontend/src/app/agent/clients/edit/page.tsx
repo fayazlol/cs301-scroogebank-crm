@@ -59,6 +59,7 @@ function EditClientForm() {
         postalCode: "",
     })
     const [originalData, setOriginalData] = useState<ClientFormData | null>(null)
+    const [sidebarOpen, setSidebarOpen] = useState(false)
 
     const clientId = searchParams.get('id')
 
@@ -496,10 +497,10 @@ function EditClientForm() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header />
+            <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
             <div className="flex">
-                <Sidebar />
-                <div className="container max-w-4xl mx-auto py-8 px-4">
+                <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                <div className="container max-w-4xl mx-auto py-4 sm:py-8 px-3 sm:px-4">
                     <div className="mb-6">
                         <h1 className="text-3xl font-bold">Edit Client Profile</h1>
                         <p className="text-muted-foreground mt-2">

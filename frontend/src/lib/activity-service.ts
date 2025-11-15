@@ -13,6 +13,8 @@ export interface UserActivity {
     event_type: string
     client_id?: string
     account_id?: string
+    target_user_id?: string // For user_management_action events
+    target_username?: string // Username of target user (for user_management_action)
     user_name: string
     date_time: string
     attributes_changed?: Record<string, AttributeChange>

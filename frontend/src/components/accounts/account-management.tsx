@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { useAccountManagement } from "@/hooks/use-account-management"
 import { AccountsTable } from "@/components/accounts/accounts-table"
 import { CreateAccountDialog } from "@/components/accounts/create-account-dialog"
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog"
+import { UpdateStatusDialog } from "@/components/accounts/update-status-dialog"
 import { getAgentKey } from "@/components/accounts/account-utils"
 import { PlusCircle, Search as SearchIcon } from "lucide-react"
 
@@ -25,6 +27,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   const { user } = useAuth()
   const { toast } = useToast()
   const agentKey = getAgentKey(user?.username, user?.email, user?.id)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const {
     loading,
@@ -35,6 +38,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
     setSearchTerm,
     createState,
     deleteState,
+    updateStatusState,
     saving,
     canManage,
   } = useAccountManagement({ agentKey, toast })
@@ -42,10 +46,10 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
   return (
     <RoleGuard requiredRole={requiredRole}>
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
         <div className="flex">
-          <Sidebar />
-          <main className="flex-1 p-6">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 p-3 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -87,6 +91,7 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
                     loading={loading}
                     clientNameMap={clientNameMap}
                     onRequestDelete={deleteState.requestDelete}
+                    onRequestStatusUpdate={updateStatusState.requestStatusUpdate}
                   />
                 </CardContent>
               </Card>
@@ -114,6 +119,13 @@ export function AccountManagementShell({ requiredRole, title, description }: Acc
         saving={saving}
         onCancel={deleteState.cancel}
         onConfirm={deleteState.confirm}
+      />
+
+      <UpdateStatusDialog
+        target={updateStatusState.target}
+        saving={saving}
+        onCancel={updateStatusState.cancel}
+        onConfirm={updateStatusState.confirm}
       />
     </RoleGuard>
   )

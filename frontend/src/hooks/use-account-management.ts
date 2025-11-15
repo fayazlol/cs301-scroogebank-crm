@@ -12,6 +12,7 @@ import {
   createAccount as createAccountApi,
   deleteAccountById,
   fetchAccountsForAgent as fetchAccountsForAgentApi,
+  updateAccountStatus as updateAccountStatusApi,
 } from "@/lib/accounts-service"
 import { fetchClientsForAgent as fetchClientsForAgentApi, type ClientModel } from "@/lib/clients-service"
 import { initialAccountFormState, mapApiAccountToAccount, type AccountFormState } from "@/components/accounts/account-utils"
@@ -45,6 +46,12 @@ interface UseAccountManagementResult {
     cancel: () => void
     confirm: () => Promise<void>
   }
+  updateStatusState: {
+    target: Account | null
+    requestStatusUpdate: (account: Account) => void
+    cancel: () => void
+    confirm: (accountId: string, newStatus: string) => Promise<void>
+  }
   saving: boolean
   canManage: boolean
 }
@@ -58,6 +65,7 @@ export function useAccountManagement({ agentKey, toast }: UseAccountManagementAr
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState<AccountFormState>(initialAccountFormState)
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null)
+  const [updateStatusTarget, setUpdateStatusTarget] = useState<Account | null>(null)
   const [saving, setSaving] = useState(false)
 
   const canManage = Boolean(agentKey)
@@ -275,6 +283,37 @@ export function useAccountManagement({ agentKey, toast }: UseAccountManagementAr
     }
   }, [cancelDelete, deleteTarget, toast])
 
+  const requestStatusUpdate = useCallback((account: Account) => {
+    setUpdateStatusTarget(account)
+  }, [])
+
+  const cancelStatusUpdate = useCallback(() => {
+    setUpdateStatusTarget(null)
+  }, [])
+
+  const confirmStatusUpdate = useCallback(async (accountId: string, newStatus: string) => {
+    setSaving(true)
+    try {
+      const updatedAccount = await updateAccountStatusApi(accountId, newStatus)
+      const mapped = mapApiAccountToAccount(updatedAccount)
+      setAllAccounts((prev) => prev.map((item) => (item.accountId === accountId ? mapped : item)))
+      toast({
+        title: "Status updated",
+        description: `Account ${accountId} status changed to ${newStatus}.`,
+      })
+      cancelStatusUpdate()
+    } catch (error) {
+      console.error("Update account status failed:", error)
+      toast({
+        title: "Failed to update status",
+        description: error instanceof Error ? error.message : "Unexpected error occurred.",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }, [cancelStatusUpdate, toast])
+
   return {
     loading,
     clients,
@@ -295,6 +334,12 @@ export function useAccountManagement({ agentKey, toast }: UseAccountManagementAr
       requestDelete,
       cancel: cancelDelete,
       confirm: confirmDelete,
+    },
+    updateStatusState: {
+      target: updateStatusTarget,
+      requestStatusUpdate,
+      cancel: cancelStatusUpdate,
+      confirm: confirmStatusUpdate,
     },
     saving,
     canManage,

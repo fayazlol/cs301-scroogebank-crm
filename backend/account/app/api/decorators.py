@@ -70,14 +70,9 @@ def require_auth(f):
         if error:
             return jsonify(error), status_code
 
-        # Create TokenPayload from session data
         token_payload = TokenPayload(user_data)
-
-        # Store validated token payload on the request context so handlers
-        # can access user information without re-validating the token.
         g.current_user = token_payload
 
-        # Derive role from token claims
         derived_role = None
         for r in UserRole:
             if token_payload.has_role(r):
@@ -106,7 +101,6 @@ def require_roles(required_roles: List[UserRole]):
                     'error': f'Requires one of these roles: {[r.value for r in required_roles]}'
                 }), 403
 
-            # Store validated token payload and derived role on the request context
             g.current_user = token_payload
             derived_role = None
             for r in UserRole:

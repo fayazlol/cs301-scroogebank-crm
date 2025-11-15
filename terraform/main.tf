@@ -123,7 +123,7 @@ module "alb" {
       lambda_function_name = module.user_auth_lambda.lambda_function_name
       path_patterns        = ["/oauth2/idpresponse*", "/api/auth/status*"]
       priority             = 89
-      cognito_auth         = null
+      cognito_auth         = null 
     }
     user-auth = {
       lambda_arn           = module.user_auth_lambda.lambda_function_arn
@@ -140,19 +140,6 @@ module "alb" {
         session_timeout            = 3600
       }
     }
-    user-processor = {
-      lambda_arn           = module.user_lambda.lambda_function_arn
-      lambda_function_name = module.user_lambda.lambda_function_name
-      path_patterns        = ["/api/users", "/api/users/*"]
-      priority             = 100
-    }
-    transaction-processor = {
-      lambda_arn           = module.transaction_lambda.lambda_function_arn
-      lambda_function_name = module.transaction_lambda.lambda_function_name
-      path_patterns        = ["/api/transactions", "/api/transactions/*"]
-      priority             = 101
-    }
-
     assistant-chatbot = {
       lambda_arn           = module.assistant_lambda.lambda_function_arn
       lambda_function_name = module.assistant_lambda.lambda_function_name
@@ -165,12 +152,57 @@ module "alb" {
         on_unauthenticated_request = "authenticate"
         scope                      = "openid profile"
         session_cookie_name        = "AWSELBAuthSessionCookie"
-        session_timeout            = 604800
+        session_timeout            = 3600
+      }
+    }
+    user-processor = {
+      lambda_arn           = module.user_lambda.lambda_function_arn
+      lambda_function_name = module.user_lambda.lambda_function_name
+      path_patterns        = ["/api/users", "/api/users/*"]
+      priority             = 100
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 3600
+      }
+    }
+    transaction-processor = {
+      lambda_arn           = module.transaction_lambda.lambda_function_arn
+      lambda_function_name = module.transaction_lambda.lambda_function_name
+      path_patterns        = ["/api/transactions", "/api/transactions/*"]
+      priority             = 101
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 3600
+      }
+    }
+    log-processor = {
+      lambda_arn           = module.log_lambda.lambda_function_arn
+      lambda_function_name = module.log_lambda.lambda_function_name
+      path_patterns        = ["/api/logs", "/api/logs/*"]
+      priority             = 102
+      cognito_auth = {
+        user_pool_arn              = module.cognito.user_pool_arn
+        user_pool_client_id        = module.cognito.user_pool_client_id
+        user_pool_domain           = module.cognito.user_pool_domain
+        on_unauthenticated_request = "authenticate"
+        scope                      = "openid profile"
+        session_cookie_name        = "AWSELBAuthSessionCookie"
+        session_timeout            = 3600  
       }
     }
   }
-  
-  depends_on = [module.user_lambda, module.user_auth_lambda, module.transaction_lambda, module.assistant_lambda]
+
+  depends_on = [module.user_lambda, module.user_auth_lambda, module.transaction_lambda, module.assistant_lambda, module.log_lambda]
 }
 
 # ------------------------------------------------------------------------------

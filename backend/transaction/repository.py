@@ -10,8 +10,12 @@ from typing import List, Optional, Dict
 import boto3
 from botocore.exceptions import ClientError
 
-from models import Transaction
-from exceptions import DatabaseError
+try:
+    from models import Transaction
+    from exceptions import DatabaseError
+except ImportError:
+    from backend.transaction.models import Transaction
+    from backend.transaction.exceptions import DatabaseError
 
 logger = logging.getLogger(__name__)
 

@@ -3,16 +3,17 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatCurrency, formatDate, getStatusVariant } from "@/components/accounts/account-utils"
 import { getClientDisplayName, type Account } from "@/lib/mock-data/accounts"
-import { Trash2 } from "lucide-react"
+import { Trash2, Edit } from "lucide-react"
 
 interface AccountsTableProps {
   accounts: Account[]
   loading: boolean
   clientNameMap: Map<string, string>
   onRequestDelete: (account: Account) => void
+  onRequestStatusUpdate?: (account: Account) => void
 }
 
-export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelete }: AccountsTableProps) {
+export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelete, onRequestStatusUpdate }: AccountsTableProps) {
   if (loading) {
     return <div className="py-8 text-center text-muted-foreground">Loading accounts...</div>
   }
@@ -59,6 +60,18 @@ export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelet
                 <TableCell>{account.branchId}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
+                    {onRequestStatusUpdate && account.accountStatus === "Pending" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="cursor-pointer text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                        onClick={() => onRequestStatusUpdate(account)}
+                        title="Update status to Active"
+                      >
+                        <Edit className="h-4 w-4" />
+                        <span className="sr-only">Update status</span>
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"

@@ -4,19 +4,31 @@ Mirrors the existing business logic (service + repository), without decorators f
 """
 from typing import Any, Dict
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, g
 from flask_cors import CORS
 
-from repository import UserRepository
-from service import UserService, get_user_log_handler
-from model import User
-from exceptions import (
-    UserNotFoundError,
-    InvalidUserDataError,
-    UserAlreadyExistsError,
-    CannotDeleteUserError,
-)
-from decorators import require_admin
+try:
+    from repository import UserRepository
+    from service import UserService, get_user_log_handler
+    from model import User
+    from exceptions import (
+        UserNotFoundError,
+        InvalidUserDataError,
+        UserAlreadyExistsError,
+        CannotDeleteUserError,
+    )
+    from decorators import require_admin
+except ImportError:
+    from backend.user.repository import UserRepository
+    from backend.user.service import UserService, get_user_log_handler
+    from backend.user.model import User
+    from backend.user.exceptions import (
+        UserNotFoundError,
+        InvalidUserDataError,
+        UserAlreadyExistsError,
+        CannotDeleteUserError,
+    )
+    from backend.user.decorators import require_admin
 
 # App setup
 app = Flask(__name__)
@@ -51,7 +63,7 @@ def _json_body() -> Dict[str, Any]:
     return data
 
 
-@app.route("/api/users", methods=["GET"])
+@app.route("/api/users", methods=["GET"]) 
 @require_admin
 def get_all_users():
     try:
@@ -87,7 +99,9 @@ def create_user():
     try:
         body = _json_body()
         user = User(**body)
-        created = user_service.create_user(user)
+        # Get current user's username from Flask context
+        current_username = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
+        created = user_service.create_user(user, current_username)
         
         # Log action after successful creation
         log_handler.log_create_user(created)
@@ -106,8 +120,10 @@ def create_user():
 def update_user(username: str):
     try:
         body = _json_body()
+        # Get current user's username from Flask context
+        current_username = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
         # Service returns both existing and updated users to avoid redundant calls
-        existing_user, updated = user_service.update_user(username, body)
+        existing_user, updated = user_service.update_user(username, body, current_username)
         
         # Log action after successful update (handler builds updated_fields internally)
         log_handler.log_update_user(username, existing_user, body)
@@ -127,7 +143,9 @@ def update_user(username: str):
 @require_admin
 def disable_user(username: str):
     try:
-        disabled = user_service.disable_user(username)
+        # Get current user's username from Flask context
+        current_username = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
+        disabled = user_service.disable_user(username, current_username)
         
         # Log action after successful disable
         log_handler.log_disable_user(disabled)

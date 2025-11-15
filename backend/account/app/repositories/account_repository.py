@@ -106,6 +106,29 @@ class AccountRepository:
         
         return result > 0
     
+    @invalidate_cache("accounts:by_id:*", "accounts:by_client:*", "accounts:agent:*")
+    def update_status(self, account_id: str, new_status: str) -> Optional[AccountDB]:
+        """Update account status"""
+        account = self.session.query(AccountORM).filter(
+            and_(
+                AccountORM.account_id == account_id,
+                AccountORM.is_active == True
+            )
+        ).first()
+        
+        if not account:
+            return None
+        
+        # Store old status for logging
+        old_status = account.account_status
+        
+        # Update status
+        account.account_status = new_status
+        self.session.flush()
+        self.session.refresh(account)
+        
+        return self._to_model(account), old_status
+    
     def _to_model(self, orm_obj: AccountORM) -> AccountDB:
         """Convert ORM object to Pydantic model"""
         if orm_obj is None:

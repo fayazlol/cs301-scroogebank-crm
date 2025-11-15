@@ -38,28 +38,6 @@ def account_to_response(account: AccountDB) -> dict:
 
 accounts_bp = Blueprint('accounts', __name__, url_prefix='/api/accounts')
 
-@accounts_bp.route('/debug/headers', methods=['GET'])
-def debug_headers():
-    """Debug endpoint to show all request headers (REMOVE IN PRODUCTION!)"""
-    headers = dict(request.headers)
-    alb_headers = {
-        k: v for k, v in headers.items() 
-        if k.lower().startswith('x-amzn-oidc') or k.lower() in ['authorization', 'cookie']
-    }
-    return jsonify({
-        'alb_auth_headers': alb_headers,
-        'all_headers': headers
-    }), 200
-
-@accounts_bp.route('/debug/session', methods=['GET'])
-def debug_session():
-    """Debug endpoint to show Flask session data (REMOVE IN PRODUCTION!)"""
-    from flask import session as flask_session
-    return jsonify({
-        'session_data': dict(flask_session),
-        'cookies': dict(request.cookies)
-    }), 200
-
 @accounts_bp.route('/', methods=['POST'])
 @require_agent_or_admin
 def create_account():
@@ -87,48 +65,6 @@ def create_account():
     finally:
         session.close()
 
-@accounts_bp.route('/<account_id>', methods=['GET'])
-@require_agent_or_admin
-def get_account_by_id(account_id):
-    """Get account by ID (Agent or Admin) NOT IN USE"""
-    try:
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        account = account_service.get_account_by_id(account_id)
-        
-        if not account:
-            return jsonify({'error': 'Account not found'}), 404
-        
-        return jsonify(account_to_response(account)), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch account by id")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
-@accounts_bp.route('/client/<client_id>', methods=['GET'])
-@require_agent_or_admin
-def get_account_by_client_id(client_id):
-    """Get account by client ID (Agent or Admin) NOT IN USE"""
-    try:
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        account = account_service.get_account_by_client_id(client_id)
-        
-        if not account:
-            return jsonify({'error': 'Account not found for this client'}), 404
-        
-        return jsonify(account_to_response(account)), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch account by client id")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
 @accounts_bp.route('/agent/my-accounts', methods=['GET'])
 @require_agent_or_admin
 def get_my_accounts():
@@ -144,41 +80,10 @@ def get_my_accounts():
         accounts = account_service.get_accounts_by_agent(preferred_username)
         
         response = jsonify([account_to_response(acc) for acc in accounts])
-        # Prevent CloudFront from caching user-specific data
-        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, private'
-        response.headers['Pragma'] = 'no-cache'
-        response.headers['Expires'] = '0'
         return response, 200
         
     except Exception as e:
         current_app.logger.exception("Failed to fetch agent accounts")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        session.close()
-
-@accounts_bp.route('/', methods=['GET'])
-@require_admin
-def get_all_accounts():
-    """Get all accounts with pagination NOT IN USE"""
-    try:
-        skip = request.args.get('skip', 0, type=int)
-        limit = request.args.get('limit', 100, type=int)
-        
-        # Validate pagination params
-        if skip < 0:
-            return jsonify({'error': 'skip must be >= 0'}), 400
-        if limit < 1 or limit > 500:
-            return jsonify({'error': 'limit must be between 1 and 500'}), 400
-        
-        session = get_db_session()
-        account_service = AccountService(session)
-        
-        accounts = account_service.get_all_accounts(skip=skip, limit=limit)
-        
-        return jsonify([account_to_response(acc) for acc in accounts]), 200
-        
-    except Exception as e:
-        current_app.logger.exception("Failed to fetch all accounts")
         return jsonify({'error': str(e)}), 500
     finally:
         session.close()
@@ -209,6 +114,50 @@ def delete_account(account_id):
         
     except Exception as e:
         current_app.logger.exception("Failed to delete account")
+        session.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+
+@accounts_bp.route('/<account_id>/status', methods=['PATCH'])
+@require_agent_or_admin
+def update_account_status(account_id):
+    """Update account status (from Pending to Active)"""
+    try:
+        data = request.json
+        if not data or 'status' not in data:
+            return jsonify({'error': 'Missing "status" field in request body'}), 400
+        
+        new_status = data['status']
+        
+        valid_statuses = ['Active', 'Inactive', 'Pending']
+        if new_status not in valid_statuses:
+            return jsonify({'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
+
+        session = get_db_session()
+        account_service = AccountService(session)
+
+        user_id = getattr(g.current_user, 'user_id', None) if hasattr(g, 'current_user') else None
+        user_name = getattr(g.current_user, 'preferred_username', None) if hasattr(g, 'current_user') else None
+
+        # Update account status
+        updated_account = account_service.update_account_status(
+            account_id=account_id,
+            new_status=new_status,
+            user_id=user_id,
+            user_name=user_name
+        )
+        
+        if not updated_account:
+            return jsonify({'error': 'Account not found'}), 404
+        
+        session.commit()
+        
+        return jsonify(account_to_response(updated_account)), 200
+        
+    except Exception as e:
+        current_app.logger.exception("Failed to update account status")
         session.rollback()
         return jsonify({'error': str(e)}), 500
     finally:

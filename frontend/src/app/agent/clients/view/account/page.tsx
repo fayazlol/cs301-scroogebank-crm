@@ -88,6 +88,7 @@ function AccountDetailContent() {
     const [account, setAccount] = useState<Account | null>(null)
     const [loading, setLoading] = useState(true)
     const [refreshKey, setRefreshKey] = useState(0)
+    const [sidebarOpen, setSidebarOpen] = useState(false)
 
     useEffect(() => {
         if (!accountId) {
@@ -198,10 +199,10 @@ function AccountDetailContent() {
     if (loading) {
         return (
             <div className="min-h-screen bg-background">
-                <Header />
+                <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
                 <div className="flex">
-                    <Sidebar />
-                    <main className="flex-1 p-6">
+                    <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                    <main className="flex-1 p-3 sm:p-6">
                         <div className="text-center text-muted-foreground">Loading account details...</div>
                     </main>
                 </div>
@@ -212,10 +213,10 @@ function AccountDetailContent() {
     if (!account || !accountId) {
         return (
             <div className="min-h-screen bg-background">
-                <Header />
+                <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
                 <div className="flex">
-                    <Sidebar />
-                    <main className="flex-1 p-6">
+                    <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                    <main className="flex-1 p-3 sm:p-6">
                         <div className="text-center text-muted-foreground">Account not found</div>
                     </main>
                 </div>
@@ -225,10 +226,10 @@ function AccountDetailContent() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header />
+            <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} isMenuOpen={sidebarOpen} />
             <div className="flex">
-                <Sidebar />
-                <main className="flex-1 p-6">
+                <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                <main className="flex-1 p-3 sm:p-6">
                     <div className="max-w-7xl mx-auto space-y-6">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-4">

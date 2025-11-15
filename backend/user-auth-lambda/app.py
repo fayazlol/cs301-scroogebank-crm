@@ -106,7 +106,7 @@ def login():
 def authorize():
     try:
         # Debug: Log the original request
-        print("=" * 80)
+        print("=" * 80) 
         print("AUTHORIZE ROUTE - DEBUG START")
         print(f"AUTHORIZE ROUTE - Original request URL: {request.url}")
         print(f"AUTHORIZE ROUTE - Request path: {request.path}")
