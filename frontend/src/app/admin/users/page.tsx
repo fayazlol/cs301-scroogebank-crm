@@ -55,6 +55,8 @@ export default function ManageUsersPage() {
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const usersPerPage = 20
   
   // Get current user to check if they are RootAdmin
   const currentUser = typeof window !== "undefined" ? getUser() : null
@@ -63,6 +65,59 @@ export default function ManageUsersPage() {
   useEffect(() => {
     fetchUsers()
   }, [])
+  
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, roleFilter, statusFilter])
+  
+  // Filter users based on search and filters
+  const filteredUsers = users.filter((user) => {
+    // Search filter
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase()
+      const matchesSearch =
+        user.name.toLowerCase().includes(query) ||
+        user.email.toLowerCase().includes(query) ||
+        user.username.toLowerCase().includes(query)
+      if (!matchesSearch) return false
+    }
+    
+    // Role filter
+    if (roleFilter && user.role !== roleFilter) return false
+    
+    // Status filter
+    if (statusFilter && user.status !== statusFilter) return false
+    
+    return true
+  })
+  
+  // Calculate pagination
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / usersPerPage))
+  
+  // Reset to page 1 if current page is out of bounds
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(1)
+    }
+  }, [totalPages, currentPage])
+  
+  const startIndex = (currentPage - 1) * usersPerPage
+  const endIndex = startIndex + usersPerPage
+  const paginatedUsers = filteredUsers.slice(startIndex, endIndex)
+  
+  // Pagination handlers
+  const goToNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
+  
+  const goToPreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
 
   const fetchUsers = async () => {
     try {
@@ -273,27 +328,7 @@ export default function ManageUsersPage() {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {users
-                              .filter((user) => {
-                                // Search filter
-                                if (searchQuery) {
-                                  const query = searchQuery.toLowerCase()
-                                  const matchesSearch =
-                                    user.name.toLowerCase().includes(query) ||
-                                    user.email.toLowerCase().includes(query) ||
-                                    user.username.toLowerCase().includes(query)
-                                  if (!matchesSearch) return false
-                                }
-                                
-                                // Role filter
-                                if (roleFilter && user.role !== roleFilter) return false
-                                
-                                // Status filter
-                                if (statusFilter && user.status !== statusFilter) return false
-                                
-                                return true
-                              })
-                              .map((user) => (
+                            {paginatedUsers.map((user) => (
                                 <TableRow key={user.id}>
                                   <TableCell className="font-medium">{user.name}</TableCell>
                                   <TableCell className="font-mono text-sm">{user.username}</TableCell>
@@ -370,25 +405,7 @@ export default function ManageUsersPage() {
                                   </TableCell>
                                 </TableRow>
                               ))}
-                            {users.filter((user) => {
-                                // Search filter
-                                if (searchQuery) {
-                                  const query = searchQuery.toLowerCase()
-                                  const matchesSearch =
-                                    user.name.toLowerCase().includes(query) ||
-                                    user.email.toLowerCase().includes(query) ||
-                                    user.username.toLowerCase().includes(query)
-                                  if (!matchesSearch) return false
-                                }
-                                
-                                // Role filter
-                                if (roleFilter && user.role !== roleFilter) return false
-                                
-                                // Status filter
-                                if (statusFilter && user.status !== statusFilter) return false
-                                
-                                return true
-                              }).length === 0 && (
+                            {paginatedUsers.length === 0 && (
                               <TableRow>
                                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                   No users found
@@ -398,6 +415,33 @@ export default function ManageUsersPage() {
                           </TableBody>
                         </Table>
                       </div>
+                      
+                      {/* Pagination Controls */}
+                      {!loading && !error && filteredUsers.length > 0 && (
+                        <div className="mt-4 flex items-center justify-center gap-2 py-3 px-4 border-t">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={goToPreviousPage}
+                            disabled={currentPage === 1}
+                          >
+                            Previous
+                          </Button>
+
+                          <span className="text-sm text-muted-foreground">
+                            Page {currentPage} of {totalPages}
+                          </span>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={goToNextPage}
+                            disabled={currentPage === totalPages}
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      )}
                     </>
                   )}
                 </CardContent>
