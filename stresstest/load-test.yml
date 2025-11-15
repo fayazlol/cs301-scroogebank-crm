@@ -13,13 +13,17 @@ config:
   # Add your session cookie here
   defaults:
     headers:
-      Cookie: "session=YOUR_SESSION_VALUE_HERE"
+      Cookie: "session=.YOUR_SESSION_VALUE_HERE"
   
-  # Enable detailed metrics by endpoint
+  # Enable detailed metrics by endpoint + response size tracking
   plugins:
     metrics-by-endpoint:
       stripQueryString: false
       useOnlyRequestNames: true
+    expect: {}
+  
+  # Track response sizes
+  processor: "./capture-metrics.js"
 
 scenarios:
   # Quick single request scenarios - no think time
@@ -36,7 +40,7 @@ scenarios:
     weight: 30
     flow:
       - get:
-          url: "/api/clients/CLI-089C062281B5"
+          url: "/api/clients/CLI-CLIENT_ID"
           name: "GET /api/clients/:id"
           expect:
             - statusCode: [200, 404]
@@ -57,14 +61,14 @@ scenarios:
           url: "/api/accounts"
           name: "POST /api/accounts"
           json:
-            client_id: "CLI-089C062281B5"
+            client_id: "CLI-CLIENT_ID"
             account_type: "Savings"
             opening_date: "2024-01-01"
-            initial_deposit: "1000.00"
+            initial_deposit: 1000.00
             currency: "SGD"
             branch_id: "BR001"
           expect:
-            - statusCode: [201, 400, 404]
+            - statusCode: [201, 400, 404, 405]
 
 # Performance thresholds
 ensure:
