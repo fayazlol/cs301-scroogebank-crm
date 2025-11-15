@@ -55,7 +55,6 @@ export function UpdateStatusDialog({ target, saving, onCancel, onConfirm }: Upda
               <SelectContent>
                 <SelectItem value="Active">Active</SelectItem>
                 <SelectItem value="Pending">Pending</SelectItem>
-                <SelectItem value="Inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>
           </div>

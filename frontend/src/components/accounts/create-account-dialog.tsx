@@ -88,11 +88,8 @@ export function CreateAccountDialog({
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ACCOUNT_STATUSES.map((status: AccountStatus) => (
-                    <SelectItem key={status} value={status}>
-                      {status}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="Pending">Pending</SelectItem>
+                  <SelectItem value="Active">Active</SelectItem>
                 </SelectContent>
               </Select>
             </div>
