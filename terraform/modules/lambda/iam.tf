@@ -77,7 +77,7 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
           "cognito-idp:AdminAddUserToGroup",
           "cognito-idp:AdminRemoveUserFromGroup",
           "cognito-idp:ListUsers",
-          "cognito-idp:AdminSetUserPassword",
+          "cognito-idp:ListUsersInGroup",
           "cognito-idp:AdminDisableUser",
           "cognito-idp:AdminEnableUser"
         ]
