@@ -209,21 +209,22 @@ def get_user_activities(
     last_evaluated_key: Dict[str, Any] = None
 ) -> Dict[str, Any]:
     """
-    Get user activities from DynamoDB.
+    Get user activities from DynamoDB with proper timestamp-based sorting.
 
     For agents: Filter by user_id (their own activities)
     For admins: Get all system activities
     Supports filtering by event_type, activity_type, and pagination
 
-    When filters are applied, keeps fetching until we get the requested number of filtered items
-    or run out of data. This ensures consistent page sizes even with sparse filtered data.
+    This implementation fetches ALL matching items, sorts them by timestamp,
+    then returns the requested page. The pagination token contains the last
+    item's timestamp and activity_id for cursor-based pagination.
 
     Args:
         user_id: Filter by user ID (for agent view)
         limit: Maximum number of activities to return
         event_type: Filter by event type (e.g., 'client_profile_action', 'account_action', 'user_management_action')
         activity_type: Filter by activity type (CREATE, UPDATE, DELETE, READ)
-        last_evaluated_key: Pagination token from previous request
+        last_evaluated_key: Pagination token from previous request (contains timestamp and activity_id)
 
     Returns:
         Dict with activities, count, and optional next_token for pagination
@@ -232,36 +233,38 @@ def get_user_activities(
         table = user_activity_table
         has_filters = event_type is not None or activity_type is not None
 
-        # Accumulate results when filtering
-        all_items = []
-        current_last_key = last_evaluated_key
-        fetch_count = 0
-        max_fetches = 10  # Safety limit to prevent infinite loops
+        # Extract cursor from pagination token (if provided)
+        cursor_timestamp = None
+        cursor_activity_id = None
+        if last_evaluated_key:
+            cursor_timestamp = last_evaluated_key.get('timestamp')
+            cursor_activity_id = last_evaluated_key.get('activity_id')
+            logger.info(
+                f"Using cursor: timestamp={cursor_timestamp}, activity_id={cursor_activity_id}")
 
-        # Keep fetching until we have enough items or run out of data
-        while len(all_items) < limit and fetch_count < max_fetches:
+        # Fetch ALL items (up to a reasonable limit to prevent memory issues)
+        all_items = []
+        scan_last_key = None
+        fetch_count = 0
+        max_fetches = 20  # Increased safety limit
+        max_total_items = 1000  # Don't fetch more than 1000 items total
+
+        while fetch_count < max_fetches and len(all_items) < max_total_items:
             fetch_count += 1
 
             # Build parameters for this fetch
             params = {
-                # Fetch more when filtering to reduce round trips
-                'Limit': limit if not has_filters else limit * 3
+                'Limit': 100  # Fetch in batches of 100
             }
 
-            # Add pagination token if provided
-            if current_last_key:
-                logger.info(
-                    f"Fetch {fetch_count}: Using ExclusiveStartKey: {current_last_key}")
-                params['ExclusiveStartKey'] = current_last_key
-            else:
-                logger.info(f"Fetch {fetch_count}: Starting from beginning")
+            # Add DynamoDB pagination token if we have one
+            if scan_last_key:
+                params['ExclusiveStartKey'] = scan_last_key
 
             if user_id:
                 # Agent: Query by user_id using GSI
                 params['IndexName'] = 'UserActivityIndex'
                 params['KeyConditionExpression'] = Key('user_id').eq(user_id)
-                # Sort by timestamp descending (only valid for Query)
-                params['ScanIndexForward'] = False
 
                 # Add filter expressions for event_type and/or activity_type if specified
                 filter_conditions = []
@@ -281,8 +284,6 @@ def get_user_activities(
                 response = table.query(**params)
             else:
                 # Admin: Scan all activities
-                # Note: Scan does not support ScanIndexForward parameter
-                # Add filter expressions for event_type and/or activity_type if specified
                 filter_conditions = []
                 if event_type:
                     filter_conditions.append(Attr('event_type').eq(event_type))
@@ -299,45 +300,52 @@ def get_user_activities(
 
                 response = table.scan(**params)
 
-            logger.info(
-                f"Fetch {fetch_count}: DynamoDB returned {len(response.get('Items', []))} items")
-            logger.info(
-                f"Fetch {fetch_count}: LastEvaluatedKey present: {'LastEvaluatedKey' in response}")
-
             items = response.get('Items', [])
             all_items.extend(items)
+            scan_last_key = response.get('LastEvaluatedKey')
 
-            # Update the last evaluated key for next iteration
-            current_last_key = response.get('LastEvaluatedKey')
+            logger.info(
+                f"Fetch {fetch_count}: Retrieved {len(items)} items, total so far: {len(all_items)}")
 
-            # If no filters, return after first fetch (original behavior)
-            if not has_filters:
+            # Stop if no more data from DynamoDB
+            if not scan_last_key:
+                logger.info(f"Fetch {fetch_count}: No more data from DynamoDB")
                 break
 
-            # If no more data, stop fetching
-            if not current_last_key:
-                logger.info(f"Fetch {fetch_count}: No more data available")
-                break
+        logger.info(f"Total items fetched from DynamoDB: {len(all_items)}")
 
-            # If we have enough items, stop fetching
-            if len(all_items) >= limit:
-                logger.info(
-                    f"Fetch {fetch_count}: Collected {len(all_items)} items, enough for limit {limit}")
-                break
-
-        # Sort all collected items by timestamp descending (newest first)
-        # This must be done BEFORE trimming to ensure correct pagination order
+        # Sort ALL items by timestamp descending (newest first)
         all_items_sorted = sorted(
             all_items,
-            key=lambda x: x.get('timestamp', 0),
+            key=lambda x: (x.get('timestamp', 0), x.get('activity_id', '')),
             reverse=True  # Descending order (newest first)
         )
         logger.info(f"Sorted {len(all_items_sorted)} items by timestamp")
 
-        # Now trim to exact limit for consistent page size
+        # Apply cursor-based filtering if we have a cursor
+        if cursor_timestamp is not None and cursor_activity_id:
+            # Filter out items that are newer than or equal to the cursor
+            filtered_items = []
+            for item in all_items_sorted:
+                item_timestamp = item.get('timestamp', 0)
+                item_activity_id = item.get('activity_id', '')
+
+                # Skip items until we find the cursor
+                if item_timestamp > cursor_timestamp:
+                    continue
+                elif item_timestamp == cursor_timestamp and item_activity_id >= cursor_activity_id:
+                    continue
+                else:
+                    # This item is older than the cursor, include it
+                    filtered_items.append(item)
+
+            all_items_sorted = filtered_items
+            logger.info(
+                f"After cursor filtering: {len(all_items_sorted)} items remain")
+
+        # Take only the requested limit
         items = all_items_sorted[:limit]
-        logger.info(
-            f"Trimming to {len(items)} items (limit={limit}, collected={len(all_items_sorted)})")
+        logger.info(f"Returning {len(items)} items (limit={limit})")
 
         # Parse and format activities
         activities = []
@@ -350,15 +358,12 @@ def get_user_activities(
 
             activities.append(item)
 
-        # Log first and last activity IDs to check if we're getting different data
+        # Log first and last activity for debugging
         if activities:
             logger.info(
-                f"First activity ID: {activities[0].get('activity_id')}")
+                f"First activity: timestamp={activities[0].get('timestamp')}, id={activities[0].get('activity_id')}")
             logger.info(
-                f"Last activity ID: {activities[-1].get('activity_id')}")
-            logger.info(f"Total activities being returned: {len(activities)}")
-            logger.info(
-                f"DynamoDB current_last_key exists: {current_last_key is not None}")
+                f"Last activity: timestamp={activities[-1].get('timestamp')}, id={activities[-1].get('activity_id')}")
 
         # Build response
         result = {
@@ -366,24 +371,20 @@ def get_user_activities(
             'count': len(activities)
         }
 
-        # Include pagination token ONLY if we have more data
-        # When filtering: Only include next_token if we actually collected MORE than limit
-        # This ensures we don't provide a token when the filter exhausted all matching items
-        if has_filters:
-            # With filters: only include token if we found more items than requested
-            has_more_data = len(all_items) > limit
-        else:
-            # Without filters: include token if DynamoDB has more data
-            has_more_data = current_last_key is not None
-
-        if has_more_data and current_last_key:
-            # Use DynamoDB's LastEvaluatedKey directly
-            result['next_token'] = current_last_key
+        # Include next_token if there are more items available
+        has_more_data = len(all_items_sorted) > limit
+        if has_more_data and activities:
+            # Create cursor from the last item in the current page
+            last_item = activities[-1]
+            result['next_token'] = {
+                'timestamp': last_item.get('timestamp'),
+                'activity_id': last_item.get('activity_id')
+            }
             logger.info(
-                f"Including next_token (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
+                f"Including next_token with cursor: timestamp={last_item.get('timestamp')}, activity_id={last_item.get('activity_id')}")
         else:
             logger.info(
-                f"No next_token - last page (collected={len(all_items)}, returned={len(activities)}, has_last_key={current_last_key is not None})")
+                f"No next_token - last page (has_more={has_more_data}, items={len(activities)})")
 
         return result
 
