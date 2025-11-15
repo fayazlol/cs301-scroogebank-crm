@@ -76,15 +76,17 @@ export default function ManageUsersPage() {
       }
 
       if (response.data) {
-        // Map backend format to frontend format
-        const mappedUsers: User[] = response.data.map((backendUser) => ({
-          id: backendUser.id || backendUser.username,
-          username: backendUser.username, // Store actual username for API calls
-          name: `${backendUser.given_name} ${backendUser.family_name}`,
-          email: backendUser.email,
-          role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
-          status: backendUser.enabled !== false ? "Active" : "Disabled", // Use enabled field from backend
-        }))
+        // Map backend format to frontend format and filter out RootAdmin
+        const mappedUsers: User[] = response.data
+          .filter((backendUser) => backendUser.username !== "RootAdmin") // Always hide RootAdmin from table
+          .map((backendUser) => ({
+            id: backendUser.id || backendUser.username,
+            username: backendUser.username, // Store actual username for API calls
+            name: `${backendUser.given_name} ${backendUser.family_name}`,
+            email: backendUser.email,
+            role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
+            status: backendUser.enabled !== false ? "Active" : "Disabled", // Use enabled field from backend
+          }))
         setUsers(mappedUsers)
       }
     } catch (err) {
