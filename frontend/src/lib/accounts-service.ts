@@ -109,6 +109,15 @@ export async function deleteAccountById(accountId: string): Promise<void> {
   await request<void>(`/${accountId}`, { method: 'DELETE' })
 }
 
+export async function updateAccountStatus(accountId: string, status: string): Promise<AccountModel> {
+  const body = { status }
+  const data = await request<AccountApiModel>(`/${accountId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+  return normalizeAccount(data)
+}
+
 export async function createAccount(payload: CreateAccountRequest): Promise<AccountModel> {
   const initialDepositRounded = Math.round(payload.initialDeposit * 100) / 100
   const body = {

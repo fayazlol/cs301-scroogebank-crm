@@ -52,3 +52,37 @@ class AccountService:
             )
             print(f"[SERVICE] Account {account_id} deletion logged successfully")       
         return success
+    
+    def update_account_status(
+        self, 
+        account_id: str, 
+        new_status: str,
+        user_id: Optional[str] = None, 
+        user_name: Optional[str] = None
+    ) -> Optional[AccountDB]:
+        """Update account status (e.g., from Pending to Active)"""
+        result = self.repository.update_status(account_id, new_status)
+        
+        if result:
+            account, old_status = result
+            print(f"[SERVICE] Account status updated: {account_id} from {old_status} to {new_status}, logging to SQS...")
+            
+            # Log account status update
+            self.logger.log_account_action(
+                action="UPDATE_ACCOUNT",
+                account_id=account_id,
+                user_id=user_id,
+                user_name=user_name,
+                details={
+                    "updated_fields": {
+                        "account_status": {
+                            "before": old_status,
+                            "after": new_status
+                        }
+                    }
+                }
+            )
+            print(f"[SERVICE] Account {account_id} status update logged successfully")
+            return account
+        
+        return None
