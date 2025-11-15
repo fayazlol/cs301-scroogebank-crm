@@ -15,7 +15,7 @@ variable "alb_listener_arn" {
 }
 variable "path_pattern" {
   description = "The URL path pattern(s) to route to this service. Can be a single string or a list of strings."
-  type        = any  # Allow both string and list(string)
+  type        = any # Allow both string and list(string)
 }
 
 # --- Container & Task Inputs ---

@@ -14,7 +14,7 @@ locals {
 data "archive_file" "placeholder_zip" {
   type        = "zip"
   output_path = "${path.module}/placeholder.zip"
-  
+
   source {
     content  = "def lambda_handler(event, context): return {'statusCode': 200, 'body': 'Placeholder - deploy via GitHub Actions'}"
     filename = "lambda_handler.py"
@@ -23,13 +23,13 @@ data "archive_file" "placeholder_zip" {
 
 # Lambda Function
 resource "aws_lambda_function" "main" {
-  function_name    = "${var.project_name}-${var.environment}-${var.lambda_name}"
-  role             = aws_iam_role.lambda_execution_role.arn
-  handler          = var.lambda_handler
-  runtime          = var.lambda_runtime
-  timeout          = var.lambda_timeout
-  memory_size      = var.lambda_memory_size
-  architectures    = ["x86_64"]
+  function_name = "${var.project_name}-${var.environment}-${var.lambda_name}"
+  role          = aws_iam_role.lambda_execution_role.arn
+  handler       = var.lambda_handler
+  runtime       = var.lambda_runtime
+  timeout       = var.lambda_timeout
+  memory_size   = var.lambda_memory_size
+  architectures = ["x86_64"]
 
   # Code will be deployed via GitHub Actions workflow
   # This just creates the function with a placeholder

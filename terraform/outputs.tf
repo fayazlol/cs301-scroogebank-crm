@@ -1,4 +1,4 @@
-﻿# Essential outputs only
+# Essential outputs only
 output "domain_name" {
   value = var.domain_name
 }

@@ -39,7 +39,7 @@ variable "db_password" {
   sensitive   = true
 }
 
-variable "db_name"{
+variable "db_name" {
   description = "The name given to the database."
   type        = string
 }

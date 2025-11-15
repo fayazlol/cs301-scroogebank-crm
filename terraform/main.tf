@@ -28,22 +28,22 @@ module "acm_cloudfront" {
     aws = aws.us-east-1
   }
 
-  project_name              = var.project_name
-  environment               = var.environment
-  domain_name               = var.domain_name
+  project_name = var.project_name
+  environment  = var.environment
+  domain_name  = var.domain_name
   # Enable validation now that DNS is propagated
-  validation_record_fqdns   = values(aws_route53_record.cert_validation)[*].fqdn
+  validation_record_fqdns = values(aws_route53_record.cert_validation)[*].fqdn
 }
 
 # Certificate for ALB - MUST be in the same region as the ALB (ap-southeast-1)
 module "acm_alb" {
   source = "./modules/acm"
 
-  project_name              = var.project_name
-  environment               = var.environment
-  domain_name               = var.domain_name
+  project_name = var.project_name
+  environment  = var.environment
+  domain_name  = var.domain_name
   # Don't validate yet - will be done manually after DNS is configured
-  validation_record_fqdns   = []
+  validation_record_fqdns = []
 }
 
 # Route 53 DNS Management
@@ -104,8 +104,8 @@ module "alb" {
   public_subnet_ids     = module.network.public_subnet_ids
   alb_security_group_id = module.network.alb_security_group_id
   # Pass the ARN from the regional 'acm_alb' module
-  acm_certificate_arn   = module.acm_alb.certificate_arn
-  
+  acm_certificate_arn = module.acm_alb.certificate_arn
+
   # Default Cognito auth for HTTPS listener default action
   default_cognito_auth = {
     user_pool_arn              = module.cognito.user_pool_arn
@@ -116,14 +116,14 @@ module "alb" {
     session_cookie_name        = "AWSELBAuthSessionCookie"
     session_timeout            = 3600
   }
-  
+
   lambda_integrations = {
     user-auth-status = {
       lambda_arn           = module.user_auth_lambda.lambda_function_arn
       lambda_function_name = module.user_auth_lambda.lambda_function_name
       path_patterns        = ["/oauth2/idpresponse*", "/api/auth/status*"]
       priority             = 89
-      cognito_auth         = null 
+      cognito_auth         = null
     }
     user-auth = {
       lambda_arn           = module.user_auth_lambda.lambda_function_arn
@@ -197,7 +197,7 @@ module "alb" {
         on_unauthenticated_request = "authenticate"
         scope                      = "openid profile"
         session_cookie_name        = "AWSELBAuthSessionCookie"
-        session_timeout            = 3600  
+        session_timeout            = 3600
       }
     }
   }
@@ -210,7 +210,7 @@ module "alb" {
 # Creates the CDN for the frontend and the WAF for security.
 # ------------------------------------------------------------------------------
 module "cloudfront" {
-  source = "./modules/cloudfront"
+  source    = "./modules/cloudfront"
   providers = { aws = aws.us-east-1 }
 
   project_name                   = var.project_name
@@ -219,7 +219,7 @@ module "cloudfront" {
   s3_bucket_regional_domain_name = module.s3.bucket_regional_domain_names["frontend"]
   alb_dns_name                   = module.alb.dns_name
   # Pass the ARN from the global 'acm_cloudfront' module
-  acm_certificate_arn            = module.acm_cloudfront.certificate_arn
+  acm_certificate_arn = module.acm_cloudfront.certificate_arn
 }
 
 # ------------------------------------------------------------------------------
@@ -229,12 +229,12 @@ module "cloudfront" {
 module "cognito" {
   source = "./modules/cognito"
 
-  project_name            = var.project_name
-  environment             = var.environment
-  domain_name             = var.domain_name
-  frontend_callback_urls  = var.cognito_callback_urls
-  frontend_logout_urls    = var.cognito_logout_urls
-  documents_bucket_arn    = module.s3.bucket_arns["documents"]
+  project_name           = var.project_name
+  environment            = var.environment
+  domain_name            = var.domain_name
+  frontend_callback_urls = var.cognito_callback_urls
+  frontend_logout_urls   = var.cognito_logout_urls
+  documents_bucket_arn   = module.s3.bucket_arns["documents"]
 }
 
 # ------------------------------------------------------------------------------
@@ -244,11 +244,11 @@ module "cognito" {
 module "ses" {
   source = "./modules/ses"
 
-  project_name          = var.project_name
-  environment           = var.environment
-  domain_name           = var.domain_name
-  from_email            = "noreply@${var.domain_name}"
-  route53_zone_id       = aws_route53_zone.main.zone_id
+  project_name             = var.project_name
+  environment              = var.environment
+  domain_name              = var.domain_name
+  from_email               = "noreply@${var.domain_name}"
+  route53_zone_id          = aws_route53_zone.main.zone_id
   create_configuration_set = true
 
   tags = {
@@ -268,9 +268,9 @@ module "email_queue" {
   queue_name   = "${var.project_name}-email-queue-${var.environment}"
 
   # Queue configuration for email sending
-  visibility_timeout_seconds = 300   # 5 minutes (Lambda timeout + buffer)
+  visibility_timeout_seconds = 300    # 5 minutes (Lambda timeout + buffer)
   message_retention_seconds  = 345600 # 4 days
-  receive_wait_time_seconds  = 10    # Long polling enabled
+  receive_wait_time_seconds  = 10     # Long polling enabled
   max_message_size           = 262144 # 256 KB
 
   # Dead letter queue for failed email sends
@@ -314,13 +314,13 @@ resource "aws_s3_bucket_policy" "cloudfront_access" {
   policy = jsonencode({
     Version = "2012-10-17",
     Statement = [{
-      Sid       = "AllowCloudFrontServicePrincipal",
-      Effect    = "Allow",
+      Sid    = "AllowCloudFrontServicePrincipal",
+      Effect = "Allow",
       Principal = {
         Service = "cloudfront.amazonaws.com"
       },
-      Action    = "s3:GetObject",
-      Resource  = "${module.s3.bucket_arns["frontend"]}/*",
+      Action   = "s3:GetObject",
+      Resource = "${module.s3.bucket_arns["frontend"]}/*",
       Condition = {
         StringEquals = {
           "AWS:SourceArn" = module.cloudfront.distribution_arn

@@ -121,7 +121,7 @@ resource "aws_iam_role_policy_attachment" "sftp_ssm_policy" {
 locals {
   mock_transactions_script = file("${path.module}/../../../backend/transaction/mock-sftp/mock_transactions.py")
   sftp_service_file        = file("${path.module}/../../../backend/transaction/mock-sftp/sftp.service")
-  
+
   user_data = templatefile("${path.module}/user_data.sh", {
     project_name             = var.project_name
     environment              = var.environment
@@ -132,10 +132,10 @@ locals {
 
 # EC2 Instance for SFTP Server
 resource "aws_instance" "sftp_server" {
-  ami                     = data.aws_ami.amazon_linux.id
+  ami                    = data.aws_ami.amazon_linux.id
   instance_type          = var.instance_type
   key_name               = aws_key_pair.sftp_key.key_name
-  vpc_security_group_ids  = [aws_security_group.sftp_sg.id]
+  vpc_security_group_ids = [aws_security_group.sftp_sg.id]
   subnet_id              = var.private_subnet_ids[0] # Place in first private subnet
   iam_instance_profile   = aws_iam_instance_profile.sftp_ec2_profile.name
   user_data              = base64encode(local.user_data)
@@ -146,7 +146,7 @@ resource "aws_instance" "sftp_server" {
   # Root volume configuration
   root_block_device {
     volume_type           = "gp3"
-    volume_size           = 30  
+    volume_size           = 30
     delete_on_termination = true
     encrypted             = true
 

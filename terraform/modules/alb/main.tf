@@ -19,7 +19,7 @@ resource "aws_lb_target_group" "main" {
   port        = 80
   protocol    = "HTTP"
   vpc_id      = var.vpc_id
-  target_type = "ip" 
+  target_type = "ip"
 
   health_check {
     enabled             = true
@@ -88,12 +88,12 @@ resource "aws_lb_listener" "http" {
 
 resource "aws_lb_listener" "https" {
   count = var.acm_certificate_arn != "" ? 1 : 0
-  
+
   load_balancer_arn = aws_lb.main.arn
   port              = 443
   protocol          = "HTTPS"
 
-  certificate_arn   = var.acm_certificate_arn
+  certificate_arn = var.acm_certificate_arn
 
   # Default action: Authenticate with Cognito first, then forward
   default_action {
@@ -158,7 +158,7 @@ resource "aws_lb_listener_rule" "lambda_api" {
       values = each.value.path_patterns
     }
   }
-  
+
   tags = {
     Name        = "${var.project_name}-${each.key}-rule-${var.environment}"
     Environment = var.environment

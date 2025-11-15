@@ -73,7 +73,7 @@ resource "aws_backup_plan" "main" {
   rule {
     rule_name         = "daily-backup-rule"
     target_vault_name = aws_backup_vault.main.name
-    schedule          = var.backup_schedule  # Daily at midnight UTC by default
+    schedule          = var.backup_schedule # Daily at midnight UTC by default
 
     lifecycle {
       delete_after       = var.backup_retention_days

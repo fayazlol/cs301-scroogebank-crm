@@ -138,9 +138,9 @@ resource "aws_cognito_user_pool_client" "frontend" {
   logout_urls   = var.frontend_logout_urls
 
   # --- Token Configuration ---
-  id_token_validity      = 60  # minutes
-  access_token_validity  = 60  # minutes
-  refresh_token_validity = 30  # days
+  id_token_validity      = 60 # minutes
+  access_token_validity  = 60 # minutes
+  refresh_token_validity = 30 # days
 
   token_validity_units {
     id_token      = "minutes"
@@ -168,7 +168,7 @@ resource "aws_cognito_user_pool_client" "frontend" {
   read_attributes = [
     "email",
     "email_verified",
-    "family_name", 
+    "family_name",
     "given_name",
     "preferred_username"
   ]
@@ -176,7 +176,7 @@ resource "aws_cognito_user_pool_client" "frontend" {
   write_attributes = [
     "email",
     "family_name",
-    "given_name", 
+    "given_name",
     "preferred_username"
   ]
 

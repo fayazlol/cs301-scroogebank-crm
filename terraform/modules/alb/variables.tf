@@ -36,7 +36,7 @@ variable "lambda_integrations" {
     lambda_function_name = string
     path_patterns        = list(string)
     priority             = number
-    cognito_auth         = optional(object({
+    cognito_auth = optional(object({
       user_pool_arn              = string
       user_pool_client_id        = string
       user_pool_domain           = string
