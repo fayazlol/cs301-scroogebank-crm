@@ -56,7 +56,7 @@ export default function ManageUsersPage() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
-  const usersPerPage = 20
+  const usersPerPage = 10
   
   // Get current user to check if they are RootAdmin
   const currentUser = typeof window !== "undefined" ? getUser() : null
