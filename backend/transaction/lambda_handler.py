@@ -491,3 +491,4 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             return _alb_response({"error": str(ex)}, 500)
 
     return _alb_response({"message": "not found"}, 404)
+

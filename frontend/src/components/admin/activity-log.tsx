@@ -111,6 +111,11 @@ export function ActivityLog() {
   useEffect(() => {
     setCurrentPage(1)
     setTotalPages(1)
+    // Clear page tokens for current tab when filters change
+    setTabPageTokens(prev => ({
+      ...prev,
+      [activeTab]: new Map()
+    }))
     fetchActivities(1)
   }, [activeTab, actionFilter, searchQuery])
 
@@ -154,9 +159,31 @@ export function ActivityLog() {
 
       setActivities(sortedActivities)
 
-      // Store token ONLY if backend signals more data exists
+      // Handle empty results on page > 1 (backend gave us a bad token)
+      if (newActivities.length === 0 && page > 1) {
+        console.log('Empty page detected on page', page, '- going back to previous page')
+        // This page is empty, so the previous page was actually the last page
+        setTotalPages(page - 1)
+        setCurrentPage(page - 1)
+        // Clear tokens for this page and beyond
+        const currentTabTokens = new Map(pageTokens)
+        currentTabTokens.forEach((_, p) => {
+          if (p >= page) currentTabTokens.delete(p)
+        })
+        setTabPageTokens(prev => ({
+          ...prev,
+          [activeTab]: currentTabTokens
+        }))
+        // Fetch the previous page's data
+        if (page > 1) {
+          fetchActivities(page - 1)
+        }
+        return
+      }
+
+      // Store token ONLY if backend signals more data exists AND we got data
       // Backend only sends next_token when there's truly more data
-      if (response?.next_token) {
+      if (response?.next_token && newActivities.length > 0) {
         // Update tokens for current tab only
         const currentTabTokens = new Map(pageTokens)
         currentTabTokens.set(page + 1, response.next_token)
@@ -169,7 +196,7 @@ export function ActivityLog() {
         setTotalPages(Math.max(totalPages, page + 1))
       } else {
         // No token = this is the last page
-        console.log('Last page - no next_token from backend')
+        console.log('Last page - no next_token from backend or no activities')
         setTotalPages(page)
         // Clear any tokens for pages beyond current for this tab
         const currentTabTokens = new Map(pageTokens)

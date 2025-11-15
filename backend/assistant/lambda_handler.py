@@ -163,3 +163,4 @@ def handle_alb_request(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     # Route not found
     return _alb_response({"message": "not found"}, 404)
 
+

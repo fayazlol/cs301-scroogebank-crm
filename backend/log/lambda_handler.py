@@ -364,9 +364,15 @@ def get_user_activities(
         }
 
         # Include pagination token ONLY if we have more data
-        # Signal: we collected more items than limit OR DynamoDB has LastEvaluatedKey with full page
-        has_more_data = (len(all_items) > limit) or (
-            current_last_key and len(activities) == limit)
+        # When filtering: Only include next_token if we actually collected MORE than limit
+        # This ensures we don't provide a token when the filter exhausted all matching items
+        if has_filters:
+            # With filters: only include token if we found more items than requested
+            has_more_data = len(all_items) > limit
+        else:
+            # Without filters: include token if DynamoDB has more data
+            has_more_data = current_last_key is not None
+
         if has_more_data and current_last_key:
             # Use DynamoDB's LastEvaluatedKey directly
             result['next_token'] = current_last_key
