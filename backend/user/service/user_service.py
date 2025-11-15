@@ -76,7 +76,7 @@ class UserService(BaseUserService):
         """Create a new user in the system"""
         try:
             # Business rules
-            self.access_policy.assert_can_create(user)
+            self.access_policy.assert_can_create()
             
             # Business validation: Check if user already exists
             if self._username_exists(user.username):

@@ -1,4 +1,5 @@
 from typing import Protocol, Optional
+import os
 
 try:
     # Lambda-style
@@ -46,8 +47,8 @@ class UserAccessPolicy(Protocol):
     Open for extension: add new policies or override behaviors without changing service code.
     """
 
-    def assert_can_create(self, user: User) -> None:
-        """Validate whether a user with the given attributes can be created."""
+    def assert_can_create(self) -> None:
+        """Validate whether the current user can create users."""
         ...
 
     def assert_can_update(self, user: User) -> None:
@@ -69,7 +70,19 @@ class DefaultUserAccessPolicy:
     - RootAdmin (admin) cannot be disabled.
     """
 
-    ROOT_ADMIN_SUB = "99ca45ac-9091-7055-83bf-95262ac22de6"
+    def __init__(self):
+        """
+        Initialize policy with ROOT_ADMIN_SUB from environment variable.
+        Falls back to default value if not set (for backward compatibility/testing).
+        """
+        self.ROOT_ADMIN_SUB = os.getenv(
+            'ROOT_ADMIN_SUB',
+        )
+        if not self.ROOT_ADMIN_SUB:
+            raise ValueError(
+                "ROOT_ADMIN_SUB environment variable is required. "
+                "Set it to the Cognito sub (User ID) of the Root Admin user."
+            )
 
     def _get_current_sub(self) -> Optional[str]:
         """
@@ -80,9 +93,11 @@ class DefaultUserAccessPolicy:
             return getattr(g.current_user, 'sub', None)
         return None
 
-    def assert_can_create(self, user: User) -> None:
-        if user.role == UserRole.ADMIN.value and user.id != self.ROOT_ADMIN_SUB:
-            raise AdminRoleRestrictedError("Only Root Admin is permitted with creating admin role")
+    def assert_can_create(self) -> None:
+        # Only RootAdmin can create users (check current user from session)
+        current_sub = self._get_current_sub()
+        if current_sub != self.ROOT_ADMIN_SUB:
+            raise UnauthorizedOperationError("Only Root Admin can create users")
 
     def assert_can_update(self, user: User) -> None:
         if user.id == self.ROOT_ADMIN_SUB:
