@@ -10,17 +10,20 @@ from typing import List
 try:
     # Lambda-style
     from model import User
+    from model.user_role import UserRole
     from service.policies import UserAccessPolicy
     from repository import UserRepository
 except ImportError:
     try:
         # Package-style
         from ..model import User
+        from ..model.user_role import UserRole
         from .policies import UserAccessPolicy
         from ..repository import UserRepository
     except (ImportError, ValueError):
         # Test-style
         from backend.user.model import User
+        from backend.user.model.user_role import UserRole
         from backend.user.service.policies import UserAccessPolicy
         from backend.user.repository import UserRepository
 
@@ -64,7 +67,7 @@ class RegularAdminQueryStrategy(UserQueryStrategy):
     
     def execute(self, repository: UserRepository, policy: UserAccessPolicy) -> List[User]:
         """Execute query for Agent group users only"""
-        return repository.get_users_by_group("Agent")
+        return repository.get_users_by_group(UserRole.AGENT.value.capitalize())
 
 
 class UserQueryStrategyFactory:

@@ -9,20 +9,6 @@ resource "aws_vpc" "main" {
   }
 }
 
-# --- TO BE ADDED LATER ---
-# 1. VPC FLOW LOGS: For capturing information about the IP traffic going to and
-#    from network interfaces in your VPC. This is critical for security auditing.
-# resource "aws_flow_log" "main" {
-#   ...
-# }
-
-# 2. VPC ENDPOINTS: To allow private resources to securely access other AWS
-#    services (like S3, SQS, Secrets Manager) without going over the internet.
-# resource "aws_vpc_endpoint" "s3" {
-#   ...
-# }
-
-
 # -----------------------------------------------------------------------------
 # SUBNETS
 # Three tiers of subnets across our availability zones for network segmentation.
