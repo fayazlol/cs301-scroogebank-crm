@@ -87,6 +87,8 @@ jobs:
           target: ${{ github.event.inputs.target_url != '' && github.event.inputs.target_url || secrets.BACKEND_URL }}
           # Disable automatic issue creation to avoid artifact naming conflicts
           cmd_options: "-a"
+          # Use a valid artifact name with run number to make it unique
+          artifact_name: zap-scan-${{ github.run_number }}
 
       - name: Upload ZAP Scan Reports
         if: always()
