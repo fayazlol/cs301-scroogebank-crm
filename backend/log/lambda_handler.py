@@ -316,8 +316,19 @@ def get_user_activities(
                     f"Fetch {fetch_count}: Collected {len(all_items)} items, enough for limit {limit}")
                 break
 
-        # Trim to exactly the limit requested
-        items = all_items[:limit]
+        # Sort all collected items by timestamp descending (newest first)
+        # This must be done BEFORE trimming to ensure correct pagination order
+        all_items_sorted = sorted(
+            all_items,
+            key=lambda x: x.get('timestamp', 0),
+            reverse=True  # Descending order (newest first)
+        )
+        logger.info(f"Sorted {len(all_items_sorted)} items by timestamp")
+
+        # Now trim to exact limit for consistent page size
+        items = all_items_sorted[:limit]
+        logger.info(
+            f"Trimming to {len(items)} items (limit={limit}, collected={len(all_items_sorted)})")
 
         # Parse and format activities
         activities = []
@@ -337,11 +348,8 @@ def get_user_activities(
             logger.info(
                 f"Last activity ID: {activities[-1].get('activity_id')}")
             logger.info(f"Total activities being returned: {len(activities)}")
-
-        # IMPORTANT: Do NOT sort results when using pagination!
-        # Sorting breaks DynamoDB pagination by reordering items after they've been fetched.
-        # For proper sorted pagination, use a GSI with timestamp as sort key.
-        # For now, accept results in DynamoDB's natural order.
+            logger.info(
+                f"DynamoDB current_last_key exists: {current_last_key is not None}")
 
         # Build response
         result = {
