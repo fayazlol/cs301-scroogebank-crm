@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 
 
-const SESSION_TIMEOUT_MS = 30 * 1000 // 30 seconds for testing
+const SESSION_TIMEOUT_MS = 55 * 60 * 1000 
 const SESSION_START_KEY = "session_start_time"
 
 function getSessionStartTime(): number | null {
@@ -44,15 +44,11 @@ export function useSessionTimeout() {
     if (!sessionStart) {
       sessionStart = Date.now()
       setSessionStartTime(sessionStart)
-      console.log(`🚀 Session started at ${new Date(sessionStart).toLocaleTimeString()}`)
-    } else {
-      console.log(`⏳ Existing session started at ${new Date(sessionStart).toLocaleTimeString()}`)
     }
 
     // Calculate remaining time
     const elapsed = Date.now() - sessionStart
     const remaining = SESSION_TIMEOUT_MS - elapsed
-    console.log(`⏱️ Elapsed: ${elapsed}ms, Remaining: ${remaining}ms`)
 
     if (remaining <= 0) {
       setShowTimeoutModal(true)
