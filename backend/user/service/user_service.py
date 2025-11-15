@@ -4,7 +4,10 @@ try:
     # Lambda-style
     from model import User, UserRole
     from repository import UserRepository
-    from exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+    from exceptions import (
+        UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError,
+        UnauthorizedOperationError, RootAdminProtectedError, DisabledUserOperationError
+    )
     from service.base_user_service import BaseUserService
     from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
     from service.validators import UserValidator
@@ -13,7 +16,10 @@ except ImportError:
         # Package-style
         from ..model import User, UserRole
         from ..repository import UserRepository
-        from ..exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from ..exceptions import (
+            UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError,
+            UnauthorizedOperationError, RootAdminProtectedError, DisabledUserOperationError
+        )
         from .base_user_service import BaseUserService
         from .policies import DefaultUserAccessPolicy, UserAccessPolicy
         from .validators import UserValidator
@@ -21,7 +27,10 @@ except ImportError:
         # Test-style
         from backend.user.model import User, UserRole
         from backend.user.repository import UserRepository
-        from backend.user.exceptions import UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, CannotDeleteUserError, AuthenticationError
+        from backend.user.exceptions import (
+            UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError,
+            UnauthorizedOperationError, RootAdminProtectedError, DisabledUserOperationError
+        )
         from backend.user.service.base_user_service import BaseUserService
         from backend.user.service.policies import DefaultUserAccessPolicy, UserAccessPolicy
         from backend.user.service.validators import UserValidator
@@ -76,7 +85,7 @@ class UserService(BaseUserService):
         """Create a new user in the system"""
         try:
             # Business rules
-            self.access_policy.assert_can_create()
+            self.access_policy.assert_can_create(user)
             
             # Business validation: Check if user already exists
             if self._username_exists(user.username):
@@ -92,8 +101,8 @@ class UserService(BaseUserService):
             # Create user via repository
             return self.user_repository.create_user(user)
             
-        except (UserAlreadyExistsError, InvalidUserDataError):
-            # Re-raise repository exceptions (including Cognito API errors)
+        except (UserAlreadyExistsError, InvalidUserDataError, UnauthorizedOperationError):
+            # Re-raise repository and policy exceptions
             raise
         except Exception as e:
             raise InvalidUserDataError(f"Failed to create user: {str(e)}")
@@ -143,8 +152,9 @@ class UserService(BaseUserService):
             # Return both existing and updated users to avoid redundant calls
             return (existing_user, updated_user)
             
-        except (UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError):
-            # Re-raise repository exceptions 
+        except (UserNotFoundError, InvalidUserDataError, UserAlreadyExistsError, 
+                UnauthorizedOperationError, RootAdminProtectedError, DisabledUserOperationError):
+            # Re-raise repository and policy exceptions
             raise
         except Exception as e:
             raise InvalidUserDataError(f"Failed to update user: {str(e)}")
@@ -173,8 +183,8 @@ class UserService(BaseUserService):
             # Disable user via repository
             return self.user_repository.disable_user(username)
             
-        except (UserNotFoundError, CannotDeleteUserError):
-            # Re-raise repository exceptions
+        except (UserNotFoundError, UnauthorizedOperationError, RootAdminProtectedError):
+            # Re-raise repository and policy exceptions
             raise
         except Exception as e:
             raise InvalidUserDataError(f"Failed to disable user: {str(e)}")

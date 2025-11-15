@@ -15,11 +15,9 @@ try:
         UserNotFoundError,
         InvalidUserDataError,
         UserAlreadyExistsError,
-        CannotDeleteUserError,
         UnauthorizedOperationError,
         RootAdminProtectedError,
         DisabledUserOperationError,
-        AdminRoleRestrictedError,
     )
     from decorators import require_admin
 except ImportError:
@@ -30,11 +28,9 @@ except ImportError:
         UserNotFoundError,
         InvalidUserDataError,
         UserAlreadyExistsError,
-        CannotDeleteUserError,
         UnauthorizedOperationError,
         RootAdminProtectedError,
         DisabledUserOperationError,
-        AdminRoleRestrictedError,
     )
     from backend.user.decorators import require_admin
 
@@ -115,7 +111,7 @@ def create_user():
         return jsonify(created.dict()), 201
     except UserAlreadyExistsError as e:
         return jsonify({"error": str(e)}), 409
-    except (InvalidUserDataError, AdminRoleRestrictedError) as e:
+    except InvalidUserDataError as e:
         return jsonify({"error": str(e)}), 400
     except UnauthorizedOperationError as e:
         return jsonify({"error": str(e)}), 403
@@ -159,7 +155,7 @@ def disable_user(username: str):
         return jsonify(disabled.dict()), 200
     except UserNotFoundError as e:
         return jsonify({"error": str(e)}), 404
-    except (CannotDeleteUserError, UnauthorizedOperationError, RootAdminProtectedError) as e:
+    except (UnauthorizedOperationError, RootAdminProtectedError) as e:
         return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": "Failed to disable user", "message": str(e)}), 500
