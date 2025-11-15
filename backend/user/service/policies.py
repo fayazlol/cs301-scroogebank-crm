@@ -1,4 +1,4 @@
-from typing import Protocol, Optional
+from typing import Protocol, Optional, List
 import os
 
 try:
@@ -52,11 +52,25 @@ class UserAccessPolicy(Protocol):
     def assert_can_disable(self, user: User) -> None:
         """Validate whether the given user can be disabled."""
         ...
+    
+    def assert_can_read_all_users(self) -> bool:
+        """
+        Check if the current user can read all users (RootAdmin permission).
+        
+        Returns:
+            bool: True if RootAdmin (can read all users), False if regular admin (can only read agents)
+        """
+        ...
 
 
 class DefaultUserAccessPolicy:
     """
     Default business rules for user access control:
+    
+    View:
+    - RootAdmin: Can view all users except RootAdmin itself.
+    - Regular admins: Can only view Agent users.
+    - Uses query-based filtering for efficiency.
     
     Create:
     - If creating an admin user, only RootAdmin can do it.
@@ -96,6 +110,14 @@ class DefaultUserAccessPolicy:
         if g is not None and hasattr(g, 'current_user') and g.current_user:
             return getattr(g.current_user, 'sub', None)
         return None
+    
+    def _is_root_admin(self) -> bool:
+        """
+        Check if the current user is RootAdmin.
+        Uses only the immutable Cognito sub (ID) for security.
+        """
+        current_id = self._get_current_id()
+        return current_id == self.ROOT_ADMIN_ID
 
     def assert_can_create(self, user: User) -> None:
         """
@@ -112,10 +134,8 @@ class DefaultUserAccessPolicy:
             UnauthorizedOperationError: If non-RootAdmin tries to create an admin user.
         """
         # If admin user is being created, only RootAdmin can do it
-        if user.role == UserRole.ADMIN.value:
-            current_id = self._get_current_id()
-            if current_id != self.ROOT_ADMIN_ID:
-                raise UnauthorizedOperationError("Only Root Admin can create admin users")
+        if user.role == UserRole.ADMIN.value and not self._is_root_admin():
+            raise UnauthorizedOperationError("Only Root Admin can create admin users")
 
     def assert_can_update(self, user: User) -> None:
         """
@@ -143,8 +163,7 @@ class DefaultUserAccessPolicy:
             raise DisabledUserOperationError("Disabled users cannot be modified")
         
         # If admin user is being updated, only RootAdmin can do it
-        current_id = self._get_current_id()
-        if user.role == UserRole.ADMIN.value and current_id != self.ROOT_ADMIN_ID:
+        if user.role == UserRole.ADMIN.value and not self._is_root_admin():
             raise UnauthorizedOperationError("Only Root Admin can edit admin users")
 
     def assert_can_disable(self, user: User) -> None:
@@ -167,8 +186,20 @@ class DefaultUserAccessPolicy:
             raise RootAdminProtectedError("Cannot delete Root Admin")
         
         # If admin user is being disabled, only RootAdmin can do it
-        current_id = self._get_current_id()
-        if user.role == UserRole.ADMIN.value and current_id != self.ROOT_ADMIN_ID:
+        if user.role == UserRole.ADMIN.value and not self._is_root_admin():
             raise UnauthorizedOperationError("Only Root Admin can disable admin users")
+    
+    def assert_can_read_all_users(self) -> bool:
+        """
+        Check if the current user can read all users (RootAdmin permission).
+        
+        Rules:
+        - RootAdmin: Returns True (can read all users except RootAdmin itself).
+        - Regular admins: Returns False (can only read Agent users).
+        
+        Returns:
+            bool: True if RootAdmin, False if regular admin
+        """
+        return self._is_root_admin()
 
 

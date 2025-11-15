@@ -11,6 +11,7 @@ try:
     from service.base_user_service import BaseUserService
     from service.policies import DefaultUserAccessPolicy, UserAccessPolicy
     from service.validators import UserValidator
+    from service.strategies import UserQueryStrategyFactory
 except ImportError:
     try:
         # Package-style
@@ -34,6 +35,7 @@ except ImportError:
         from backend.user.service.base_user_service import BaseUserService
         from backend.user.service.policies import DefaultUserAccessPolicy, UserAccessPolicy
         from backend.user.service.validators import UserValidator
+        from backend.user.service.strategies import UserQueryStrategyFactory
 
 class UserService(BaseUserService):
     """Service layer for user management operations"""
@@ -57,9 +59,19 @@ class UserService(BaseUserService):
     """read methods"""
 
     def get_all_users(self) -> List[User]:
-        """Get all users in the system"""
+        """
+        Get all users in the system, filtered based on current user's permissions.
+        
+        Uses Strategy Pattern:
+        - Factory creates appropriate strategy based on policy's assert_can_read_all_users()
+        - Strategy executes the appropriate repository query
+        - Follows Open/Closed Principle - new strategies can be added without modifying service
+        """
         try:
-            return self.user_repository.get_all_users()
+            # Factory creates appropriate strategy based on read permissions
+            strategy = UserQueryStrategyFactory.create(self.access_policy)
+            # Strategy executes query against repository
+            return strategy.execute(self.user_repository, self.access_policy)
         except Exception as e:
             raise InvalidUserDataError(f"Failed to retrieve users: {str(e)}")
 

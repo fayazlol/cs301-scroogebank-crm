@@ -131,32 +131,16 @@ export default function ManageUsersPage() {
       }
 
       if (response.data) {
-        // Get current user to determine filtering rules
-        const currentUser = typeof window !== "undefined" ? getUser() : null
-        const isRootAdmin = currentUser?.username === "RootAdmin"
-        
-        // Map backend format to frontend format and apply filters
-        const mappedUsers: User[] = response.data
-          .filter((backendUser) => {
-            // Always hide RootAdmin from table
-            if (backendUser.username === "RootAdmin") return false
-            
-            // Regular admins can only view agents
-            if (!isRootAdmin && currentUser?.role === "admin") {
-              return backendUser.role.toLowerCase() === "agent"
-            }
-            
-            // RootAdmin can see all users (except RootAdmin, already filtered)
-            return true
-          })
-          .map((backendUser) => ({
-            id: backendUser.id || backendUser.username,
-            username: backendUser.username, // Store actual username for API calls
-            name: `${backendUser.given_name} ${backendUser.family_name}`,
-            email: backendUser.email,
-            role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
-            status: backendUser.enabled !== false ? "Active" : "Disabled", // Use enabled field from backend
-          }))
+        // Backend already filters users based on current user's permissions
+        // Map backend format to frontend format
+        const mappedUsers: User[] = response.data.map((backendUser) => ({
+          id: backendUser.id || backendUser.username,
+          username: backendUser.username, // Store actual username for API calls
+          name: `${backendUser.given_name} ${backendUser.family_name}`,
+          email: backendUser.email,
+          role: backendUser.role.charAt(0).toUpperCase() + backendUser.role.slice(1), // Capitalize first letter
+          status: backendUser.enabled !== false ? "Active" : "Disabled", // Use enabled field from backend
+        }))
         setUsers(mappedUsers)
       }
     } catch (err) {
