@@ -100,11 +100,15 @@ class DefaultUserAccessPolicy:
             raise UnauthorizedOperationError("Only Root Admin can create users")
 
     def assert_can_update(self, user: User) -> None:
+        # RootAdmin cannot be updated at all
         if user.id == self.ROOT_ADMIN_SUB:
             raise RootAdminProtectedError("Root Admin account cannot be modified for security reasons")
-        if not getattr(user, 'enabled', True):  # Default to True if enabled field doesn't exist (backward compatibility)
+        
+        # Disabled users cannot be updated at all
+        if not getattr(user, 'enabled'):
             raise DisabledUserOperationError("Disabled users cannot be modified")
-        # Only RootAdmin can edit admin users
+        
+        # If admin user is being updated, only RootAdmin can do it
         current_sub = self._get_current_sub()
         if user.role == UserRole.ADMIN.value and current_sub != self.ROOT_ADMIN_SUB:
             raise UnauthorizedOperationError("Only Root Admin can edit admin users")
