@@ -88,6 +88,7 @@ module "user_lambda" {
     COGNITO_CLIENT_ID    = module.cognito.user_pool_client_id
     COGNITO_DOMAIN       = module.cognito.cognito_domain_url
     FLASK_SECRET_KEY     = var.flask_secret_key
+    ROOT_ADMIN_ID        = var.root_admin_id
     SQS_LOG_QUEUE_URL    = module.logging_queue.queue_url
     SQS_LOG_DLQ_URL      = module.logging_queue.dlq_url
   }

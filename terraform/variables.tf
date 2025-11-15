@@ -91,6 +91,12 @@ variable "flask_secret_key" {
   sensitive   = true
 }
 
+variable "root_admin_id" {
+  description = "Cognito sub (User ID) of the Root Admin user. This is the immutable identifier for the RootAdmin account."
+  type        = string
+  sensitive   = true
+}
+
 # SFTP Lambda configuration
 variable "sftp_secret_name" {
   description = "Name of the Secrets Manager secret that contains SFTP credentials (optional)."
