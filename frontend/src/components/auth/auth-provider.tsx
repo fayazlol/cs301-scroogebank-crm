@@ -6,6 +6,8 @@ import { createContext, useContext, useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { type FrontendUser, getToken, userToFrontendUser } from "@/lib/auth"
 import { authService, type User } from "@/lib/auth-service"
+import { useSessionTimeout } from "@/hooks/use-session-timeout"
+import { SessionTimeoutModal } from "@/components/auth/session-timeout-modal"
 
 interface AuthContextType {
   user: FrontendUser | null
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   const pathname = usePathname()
+  const { showTimeoutModal, handleLogout: handleTimeoutLogout } = useSessionTimeout()
 
   const handleLogout = async () => {
     try {
@@ -117,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ user, token, loading, logout: handleLogout }}>
       {children}
+      <SessionTimeoutModal open={showTimeoutModal} onLogout={handleTimeoutLogout} />
     </AuthContext.Provider>
   )
 }
