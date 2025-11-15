@@ -76,7 +76,7 @@ class UserService(BaseUserService):
         """Create a new user in the system"""
         try:
             # Business rules
-            self.access_policy.assert_can_create(user, current_username)
+            self.access_policy.assert_can_create(user)
             
             # Business validation: Check if user already exists
             if self._username_exists(user.username):
@@ -126,7 +126,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username '{username}' not found")
             
             # Business rules (check after fetching user to get enabled status)
-            self.access_policy.assert_can_update(existing_user, current_username)
+            self.access_policy.assert_can_update(existing_user)
             
             # Business validation: Check if email is being changed and already exists
             if 'email' in user_data and user_data['email'] != existing_user.email:
@@ -168,7 +168,7 @@ class UserService(BaseUserService):
                 raise UserNotFoundError(f"User with username {username} not found")
             
             # Business rules
-            self.access_policy.assert_can_disable(user, current_username)
+            self.access_policy.assert_can_disable(user)
             
             # Disable user via repository
             return self.user_repository.disable_user(username)
