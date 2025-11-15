@@ -8,6 +8,7 @@ on:
       - YSL-31-Staging
       - YSL-33
       - YSL-36
+      - YSL-31-Update-Status
     paths:
       - "frontend/**"
   workflow_dispatch:
