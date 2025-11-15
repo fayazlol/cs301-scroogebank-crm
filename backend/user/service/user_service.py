@@ -24,6 +24,7 @@ except ImportError:
         from .base_user_service import BaseUserService
         from .policies import DefaultUserAccessPolicy, UserAccessPolicy
         from .validators import UserValidator
+        from .strategies import UserQueryStrategyFactory
     except (ImportError, ValueError):
         # Test-style
         from backend.user.model import User, UserRole

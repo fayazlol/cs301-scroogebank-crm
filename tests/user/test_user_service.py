@@ -18,6 +18,7 @@ def mock_access_policy():
     policy.assert_can_create = Mock()
     policy.assert_can_update = Mock()
     policy.assert_can_disable = Mock()
+    policy.assert_can_read_all_users = Mock(return_value=True)
     return policy
 
 
@@ -145,7 +146,7 @@ class TestUserServiceUpdate:
         update_data = {'email': 'newemail@example.com'}
         
         # Act
-        result = user_service.update_user("testuser", update_data)
+        existing_user, result = user_service.update_user("testuser", update_data)
         
         # Assert
         assert result.email == 'newemail@example.com'

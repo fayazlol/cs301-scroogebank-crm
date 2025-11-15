@@ -128,7 +128,7 @@ class TestGetAllUsers:
         mock_cognito_client.admin_list_groups_for_user.return_value = _create_groups_response('admin')
         
         repo = UserRepository()
-        users = repo.get_all_users()
+        users = repo.get_all_users(root_admin_id='test-root-admin-id')
         
         assert len(users) == 2
         assert users[0].username == 'user1'
@@ -144,7 +144,7 @@ class TestGetAllUsers:
         mock_paginator.paginate.return_value = [{'Users': []}]
         
         repo = UserRepository()
-        users = repo.get_all_users()
+        users = repo.get_all_users(root_admin_id='test-root-admin-id')
         
         assert users == []
     
@@ -163,7 +163,7 @@ class TestGetAllUsers:
         repo = UserRepository()
         
         with pytest.raises(UserNotFoundError, match="Error retrieving all users"):
-            repo.get_all_users()
+            repo.get_all_users(root_admin_id='test-root-admin-id')
     
     def test_get_all_users_skips_invalid_user_data(self, mock_env_vars, mock_cognito_client):
         """Test get_all_users skips users with invalid data."""
@@ -183,7 +183,7 @@ class TestGetAllUsers:
         mock_cognito_client.admin_list_groups_for_user.return_value = _create_groups_response('admin')
         
         repo = UserRepository()
-        users = repo.get_all_users()
+        users = repo.get_all_users(root_admin_id='test-root-admin-id')
         
         # Only valid user is returned
         assert len(users) == 1

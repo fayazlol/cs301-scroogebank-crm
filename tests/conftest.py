@@ -55,6 +55,7 @@ except (ImportError, FileNotFoundError):
 os.environ.setdefault("FLASK_SECRET_KEY", os.getenv("FLASK_SECRET_KEY", "test-secret-key-for-testing"))
 os.environ.setdefault("COGNITO_USER_POOL_ID", os.getenv("COGNITO_USER_POOL_ID", "us-east-1_TESTPOOL"))
 os.environ.setdefault("LOG_LEVEL", os.getenv("LOG_LEVEL", "INFO"))
+os.environ.setdefault("ROOT_ADMIN_ID", os.getenv("ROOT_ADMIN_ID", "test-root-admin-id-12345"))
 
 # DynamoDB table names for log service
 os.environ.setdefault("USER_ACTIVITY_TABLE", os.getenv("USER_ACTIVITY_TABLE", "test-user-activity"))
