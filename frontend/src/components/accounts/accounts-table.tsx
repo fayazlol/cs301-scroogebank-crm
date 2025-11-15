@@ -1,9 +1,11 @@
+import React, { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatCurrency, formatDate, getStatusVariant } from "@/components/accounts/account-utils"
 import { getClientDisplayName, type Account } from "@/lib/mock-data/accounts"
 import { Trash2, Edit } from "lucide-react"
+import { Pagination } from "@/components/ui/pagination"
 
 interface AccountsTableProps {
   accounts: Account[]
@@ -13,7 +15,25 @@ interface AccountsTableProps {
   onRequestStatusUpdate?: (account: Account) => void
 }
 
+const ITEMS_PER_PAGE = 10
+
 export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelete, onRequestStatusUpdate }: AccountsTableProps) {
+  const [currentPage, setCurrentPage] = useState(1)
+
+  // Paginate accounts
+  const paginatedAccounts = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
+    const endIndex = startIndex + ITEMS_PER_PAGE
+    return accounts.slice(startIndex, endIndex)
+  }, [accounts, currentPage])
+
+  const totalPages = Math.ceil(accounts.length / ITEMS_PER_PAGE)
+
+  // Reset to page 1 when accounts change
+  useMemo(() => {
+    setCurrentPage(1)
+  }, [accounts.length])
+
   if (loading) {
     return <div className="py-8 text-center text-muted-foreground">Loading accounts...</div>
   }
@@ -42,7 +62,7 @@ export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelet
           </TableRow>
         </TableHeader>
         <TableBody>
-          {accounts.map((account) => {
+          {paginatedAccounts.map((account) => {
             const clientName = clientNameMap.get(account.clientId) || getClientDisplayName(account.clientId)
             const statusLabel = account.accountStatus ?? "Pending"
             const statusVariant = getStatusVariant(account.accountStatus)
@@ -88,6 +108,21 @@ export function AccountsTable({ accounts, loading, clientNameMap, onRequestDelet
           })}
         </TableBody>
       </Table>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-4 mt-4 border-t">
+          <p className="text-sm text-muted-foreground">
+            Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} to{" "}
+            {Math.min(currentPage * ITEMS_PER_PAGE, accounts.length)} of{" "}
+            {accounts.length} accounts
+          </p>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
     </div>
   )
 }
