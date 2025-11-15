@@ -34,7 +34,6 @@ jobs:
                   pip install -r backend/account/requirements.txt
 
             - name: Run pytest tests
-              continue-on-error: true  # Allow deployment even if tests fail (TODO: Remove before submission)
               env:
                   # Mock AWS credentials for boto3
                   AWS_ACCESS_KEY_ID: test-access-key-id
