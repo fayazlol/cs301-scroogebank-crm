@@ -222,24 +222,26 @@ function ClientDetailContent() {
                 <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
                 <main className="flex-1 p-3 sm:p-6">
                     <div className="max-w-7xl mx-auto space-y-6">
-                        <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-4">
-                                <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => router.push("/agent/clients")}>
+                        {/* Back Button and Client Name together */}
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                            <div className="flex items-center gap-4 flex-1 min-w-0">
+                                <Button variant="ghost" size="sm" className="cursor-pointer flex-shrink-0" onClick={() => router.push("/agent/clients")}>
                                     <ArrowLeft className="h-4 w-4 mr-2" />
                                     Back to Clients
                                 </Button>
-                                <div>
-                                    <h1 className="text-3xl font-bold">
+                                <div className="flex-1 min-w-0">
+                                    <h1 className="text-2xl sm:text-3xl font-bold truncate">
                                         {client.firstName} {client.lastName}
                                     </h1>
                                     <p className="text-muted-foreground mt-1">Client Details</p>
                                 </div>
                             </div>
 
-                            <div className="flex gap-2">
+                            {/* Action Buttons - Stack vertically on mobile, horizontally on desktop */}
+                            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                                 <Button
                                     variant="outline"
-                                    className="cursor-pointer"
+                                    className="cursor-pointer w-full sm:w-auto"
                                     onClick={() => router.push(`/agent/clients/edit?id=${id}`)}
                                 >
                                     <Pencil className="h-4 w-4 mr-2" />
@@ -249,7 +251,7 @@ function ClientDetailContent() {
                                     <>
                                         <Button 
                                             onClick={() => handleUpdateVerificationStatus("Verified")} 
-                                            className="cursor-pointer"
+                                            className="cursor-pointer w-full sm:w-auto"
                                         >
                                             <CheckCircle className="h-4 w-4 mr-2" />
                                             Verify Client
@@ -258,7 +260,7 @@ function ClientDetailContent() {
                                             <Button 
                                                 variant="destructive"
                                                 onClick={() => handleUpdateVerificationStatus("Rejected")} 
-                                                className="cursor-pointer"
+                                                className="cursor-pointer w-full sm:w-auto"
                                             >
                                                 <XCircle className="h-4 w-4 mr-2" />
                                                 Reject Client
@@ -266,7 +268,11 @@ function ClientDetailContent() {
                                         )}
                                     </>
                                 )}
-                                <Button variant="outline" className="cursor-pointer" onClick={() => setShowAccountDialog(true)}>
+                                <Button 
+                                    variant="outline" 
+                                    className="cursor-pointer w-full sm:w-auto" 
+                                    onClick={() => setShowAccountDialog(true)}
+                                >
                                     <Plus className="h-4 w-4 mr-2" />
                                     Add Account
                                 </Button>
