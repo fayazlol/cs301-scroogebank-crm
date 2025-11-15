@@ -293,22 +293,43 @@ export default function ManageUsersPage() {
                                     </Badge>
                                   </TableCell>
                                   <TableCell>
-                                    {/* Only show edit button if:
-                                        - User is not an admin, OR
-                                        - Current user is RootAdmin (can edit admin users) */}
-                                    {(user.role.toLowerCase() !== "admin" || isRootAdmin) && (
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={async () => {
-                                          // Fetch full user data to get all fields including username
-                                          try {
-                                            const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
-                                            if (response.data) {
-                                              setSelectedUser(response.data)
-                                              setEditUserOpen(true)
-                                            } else {
-                                              // Fallback: reconstruct from available data
+                                    {/* Show edit button only if:
+                                        - User is not RootAdmin (RootAdmin cannot be edited)
+                                        - User is not disabled (when viewing as RootAdmin, disabled users cannot be edited)
+                                        - AND (User is not an admin OR current user is RootAdmin) */}
+                                    {(() => {
+                                      const isUserRootAdmin = user.username === "RootAdmin"
+                                      const isUserDisabled = user.status === "Disabled"
+                                      const canEditBasedOnRole = user.role.toLowerCase() !== "admin" || isRootAdmin
+                                      const shouldShowEdit = !isUserRootAdmin && !(isRootAdmin && isUserDisabled) && canEditBasedOnRole
+                                      
+                                      return shouldShowEdit ? (
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          onClick={async () => {
+                                            // Fetch full user data to get all fields including username
+                                            try {
+                                              const response = await apiClient.get<BackendUser>(`/api/users/${user.username}`)
+                                              if (response.data) {
+                                                setSelectedUser(response.data)
+                                                setEditUserOpen(true)
+                                              } else {
+                                                // Fallback: reconstruct from available data
+                                                const backend = {
+                                                  id: user.id,
+                                                  username: user.username,
+                                                  given_name: user.name.split(" ")[0] || "",
+                                                  family_name: user.name.split(" ").slice(1).join(" ") || "",
+                                                  email: user.email,
+                                                  role: user.role.toLowerCase(),
+                                                } as BackendUser
+                                                setSelectedUser(backend)
+                                                setEditUserOpen(true)
+                                              }
+                                            } catch (err) {
+                                              console.error("Failed to fetch user details:", err)
+                                              // Fallback: use stored username
                                               const backend = {
                                                 id: user.id,
                                                 username: user.username,
@@ -320,26 +341,13 @@ export default function ManageUsersPage() {
                                               setSelectedUser(backend)
                                               setEditUserOpen(true)
                                             }
-                                          } catch (err) {
-                                            console.error("Failed to fetch user details:", err)
-                                            // Fallback: use stored username
-                                            const backend = {
-                                              id: user.id,
-                                              username: user.username,
-                                              given_name: user.name.split(" ")[0] || "",
-                                              family_name: user.name.split(" ").slice(1).join(" ") || "",
-                                              email: user.email,
-                                              role: user.role.toLowerCase(),
-                                            } as BackendUser
-                                            setSelectedUser(backend)
-                                            setEditUserOpen(true)
-                                          }
-                                        }}
-                                      >
-                                        <Pencil className="h-4 w-4" />
-                                        <span className="sr-only">Edit user</span>
-                                      </Button>
-                                    )}
+                                          }}
+                                        >
+                                          <Pencil className="h-4 w-4" />
+                                          <span className="sr-only">Edit user</span>
+                                        </Button>
+                                      ) : null
+                                    })()}
                                   </TableCell>
                                 </TableRow>
                               ))}
