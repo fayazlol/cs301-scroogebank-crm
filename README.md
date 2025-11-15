@@ -4,12 +4,10 @@
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python)
 ![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react)
 ![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)
-![Tests](https://img.shields.io/badge/Tests-408%20passing-success)
-![Coverage](https://img.shields.io/badge/Coverage-61%25-yellow)
 
 > A serverless, cloud-native Customer Relationship Management system built on AWS for Scrooge Global Bank, demonstrating enterprise-grade microservices architecture and modern DevOps practices.
 
-**CS301 IT Systems Architecture - Singapore Management University (2024-2025)**
+**CS301 IT Systems Architecture**
 
 ---
 
