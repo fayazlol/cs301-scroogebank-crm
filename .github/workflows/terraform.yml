@@ -85,6 +85,22 @@ jobs:
       - name: Terraform Plan
         id: plan
         working-directory: ${{ env.TF_WORKING_DIR }}
+        env:
+          TF_VAR_aws_region: ${{ vars.TF_VAR_AWS_REGION }}
+          TF_VAR_project_name: ${{ vars.TF_VAR_PROJECT_NAME }}
+          TF_VAR_db_name: ${{ vars.TF_VAR_DB_NAME }}
+          TF_VAR_vpc_cidr: ${{ vars.TF_VAR_VPC_CIDR }}
+          TF_VAR_availability_zones: ${{ vars.TF_VAR_AVAILABILITY_ZONES }}
+          TF_VAR_environment: ${{ vars.TF_VAR_ENVIRONMENT }}
+          TF_VAR_domain_name: ${{ vars.TF_VAR_DOMAIN_NAME }}
+          TF_VAR_sftp_path: ${{ vars.TF_VAR_SFTP_PATH }}
+          TF_VAR_task_cpu: ${{ vars.TF_VAR_TASK_CPU }}
+          TF_VAR_task_memory: ${{ vars.TF_VAR_TASK_MEMORY }}
+          TF_VAR_cognito_callback_urls: ${{ vars.TF_VAR_COGNITO_CALLBACK_URLS }}
+          TF_VAR_cognito_logout_urls: ${{ vars.TF_VAR_COGNITO_LOGOUT_URLS }}
+          TF_VAR_db_username: ${{ secrets.TF_VAR_DB_USERNAME }}
+          TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
+          TF_VAR_flask_secret_key: ${{ secrets.TF_VAR_FLASK_SECRET_KEY }}
         run: |
           terraform plan -no-color -input=false -out=tfplan
         continue-on-error: true
@@ -190,6 +206,22 @@ jobs:
       
       - name: Terraform Plan (for apply)
         working-directory: ${{ env.TF_WORKING_DIR }}
+        env:
+          TF_VAR_aws_region: ${{ vars.TF_VAR_AWS_REGION }}
+          TF_VAR_project_name: ${{ vars.TF_VAR_PROJECT_NAME }}
+          TF_VAR_db_name: ${{ vars.TF_VAR_DB_NAME }}
+          TF_VAR_vpc_cidr: ${{ vars.TF_VAR_VPC_CIDR }}
+          TF_VAR_availability_zones: ${{ vars.TF_VAR_AVAILABILITY_ZONES }}
+          TF_VAR_environment: ${{ vars.TF_VAR_ENVIRONMENT }}
+          TF_VAR_domain_name: ${{ vars.TF_VAR_DOMAIN_NAME }}
+          TF_VAR_sftp_path: ${{ vars.TF_VAR_SFTP_PATH }}
+          TF_VAR_task_cpu: ${{ vars.TF_VAR_TASK_CPU }}
+          TF_VAR_task_memory: ${{ vars.TF_VAR_TASK_MEMORY }}
+          TF_VAR_cognito_callback_urls: ${{ vars.TF_VAR_COGNITO_CALLBACK_URLS }}
+          TF_VAR_cognito_logout_urls: ${{ vars.TF_VAR_COGNITO_LOGOUT_URLS }}
+          TF_VAR_db_username: ${{ secrets.TF_VAR_DB_USERNAME }}
+          TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
+          TF_VAR_flask_secret_key: ${{ secrets.TF_VAR_FLASK_SECRET_KEY }}
         run: |
           terraform plan -no-color -input=false -out=tfplan
           terraform show -no-color tfplan > plan_output.txt
@@ -205,6 +237,22 @@ jobs:
       
       - name: Terraform Apply
         working-directory: ${{ env.TF_WORKING_DIR }}
+        env:
+          TF_VAR_aws_region: ${{ vars.TF_VAR_AWS_REGION }}
+          TF_VAR_project_name: ${{ vars.TF_VAR_PROJECT_NAME }}
+          TF_VAR_db_name: ${{ vars.TF_VAR_DB_NAME }}
+          TF_VAR_vpc_cidr: ${{ vars.TF_VAR_VPC_CIDR }}
+          TF_VAR_availability_zones: ${{ vars.TF_VAR_AVAILABILITY_ZONES }}
+          TF_VAR_environment: ${{ vars.TF_VAR_ENVIRONMENT }}
+          TF_VAR_domain_name: ${{ vars.TF_VAR_DOMAIN_NAME }}
+          TF_VAR_sftp_path: ${{ vars.TF_VAR_SFTP_PATH }}
+          TF_VAR_task_cpu: ${{ vars.TF_VAR_TASK_CPU }}
+          TF_VAR_task_memory: ${{ vars.TF_VAR_TASK_MEMORY }}
+          TF_VAR_cognito_callback_urls: ${{ vars.TF_VAR_COGNITO_CALLBACK_URLS }}
+          TF_VAR_cognito_logout_urls: ${{ vars.TF_VAR_COGNITO_LOGOUT_URLS }}
+          TF_VAR_db_username: ${{ secrets.TF_VAR_DB_USERNAME }}
+          TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
+          TF_VAR_flask_secret_key: ${{ secrets.TF_VAR_FLASK_SECRET_KEY }}
         run: |
           terraform apply -auto-approve -input=false tfplan
       
