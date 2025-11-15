@@ -76,9 +76,24 @@ export default function ManageUsersPage() {
       }
 
       if (response.data) {
-        // Map backend format to frontend format and filter out RootAdmin
+        // Get current user to determine filtering rules
+        const currentUser = typeof window !== "undefined" ? getUser() : null
+        const isRootAdmin = currentUser?.username === "RootAdmin"
+        
+        // Map backend format to frontend format and apply filters
         const mappedUsers: User[] = response.data
-          .filter((backendUser) => backendUser.username !== "RootAdmin") // Always hide RootAdmin from table
+          .filter((backendUser) => {
+            // Always hide RootAdmin from table
+            if (backendUser.username === "RootAdmin") return false
+            
+            // Regular admins can only view agents
+            if (!isRootAdmin && currentUser?.role === "admin") {
+              return backendUser.role.toLowerCase() === "agent"
+            }
+            
+            // RootAdmin can see all users (except RootAdmin, already filtered)
+            return true
+          })
           .map((backendUser) => ({
             id: backendUser.id || backendUser.username,
             username: backendUser.username, // Store actual username for API calls
@@ -195,7 +210,9 @@ export default function ManageUsersPage() {
                                     </SelectTrigger>
                                     <SelectContent>
                                       <SelectItem value="all">All Roles</SelectItem>
-                                      <SelectItem value="Admin">Administrator</SelectItem>
+                                      {isRootAdmin && (
+                                        <SelectItem value="Admin">Administrator</SelectItem>
+                                      )}
                                       <SelectItem value="Agent">Agent</SelectItem>
                                     </SelectContent>
                                   </Select>
