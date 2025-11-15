@@ -78,20 +78,9 @@ def get_all_users():
         
         return jsonify([u.dict() for u in users]), 200
     except Exception as e:
-        import traceback
-        error_details = traceback.format_exc()
-        # Print full error details to console for debugging
-        print("=" * 80)
-        print("ERROR in get_all_users endpoint:")
-        print(f"Exception Type: {type(e).__name__}")
-        print(f"Exception Message: {str(e)}")
-        print("\nFull Traceback:")
-        print(error_details)
-        print("=" * 80)
         return jsonify({
             "error": "Failed to retrieve users", 
-            "message": str(e),
-            "type": type(e).__name__
+            "message": str(e)
         }), 500
 
 
