@@ -114,11 +114,13 @@ class DefaultUserAccessPolicy:
             raise UnauthorizedOperationError("Only Root Admin can edit admin users")
 
     def assert_can_disable(self, user: User) -> None:
-        if user.role == UserRole.ADMIN.value and user.id == self.ROOT_ADMIN_SUB:
+        # RootAdmin cannot be disabled at all
+        if user.id == self.ROOT_ADMIN_SUB:
             raise RootAdminProtectedError("Cannot delete Root Admin")
-        # Only RootAdmin can disable admin users
+        
+        # If admin user is being disabled, only RootAdmin can do it
         current_sub = self._get_current_sub()
         if user.role == UserRole.ADMIN.value and current_sub != self.ROOT_ADMIN_SUB:
-            raise UnauthorizedOperationError("Only Root Admin can edit admin users")
+            raise UnauthorizedOperationError("Only Root Admin can disable admin users")
 
 
