@@ -10,63 +10,51 @@ export function useSessionTimeout() {
   const router = useRouter()
   const pathname = usePathname()
   const timeoutIdRef = useRef<NodeJS.Timeout | null>(null)
-  const sessionStartTimeRef = useRef<number | null>(null)
+  const isInitializedRef = useRef(false)
 
   useEffect(() => {
     // Don't start timer on login page
     if (pathname === "/login") {
-      // Clear any existing timeout if user goes back to login
+      // Reset everything when on login page
       if (timeoutIdRef.current) {
         clearTimeout(timeoutIdRef.current)
         timeoutIdRef.current = null
-        sessionStartTimeRef.current = null
       }
+      isInitializedRef.current = false
       return
     }
 
-    // If modal is already showing, don't restart timer
-    if (showTimeoutModal) {
-      return
-    }
-
-    // If session hasn't started yet, start it now
-    if (!sessionStartTimeRef.current) {
-      sessionStartTimeRef.current = Date.now()
+    // Only initialize the timer ONCE when user first leaves login page
+    if (!isInitializedRef.current) {
+      isInitializedRef.current = true
       
-      // Set timeout for 55 minutes from now
+      console.log("Starting 55-minute session timer...")
       timeoutIdRef.current = setTimeout(() => {
+        console.log("Session timeout reached - showing modal")
         setShowTimeoutModal(true)
       }, SESSION_TIMEOUT_MS)
-    } else {
-      // Session already started, calculate remaining time
-      const elapsed = Date.now() - sessionStartTimeRef.current
-      const remaining = SESSION_TIMEOUT_MS - elapsed
+    }
 
-      if (remaining <= 0) {
-        // Time already expired
-        setShowTimeoutModal(true)
-      } else if (!timeoutIdRef.current) {
-        // Re-create timeout with remaining time (shouldn't normally happen, but defensive)
-        timeoutIdRef.current = setTimeout(() => {
-          setShowTimeoutModal(true)
-        }, remaining)
+    // Don't cleanup on pathname changes - timer should persist
+  }, [pathname])
+
+  // Separate effect for modal state to prevent timer restart
+  useEffect(() => {
+    return () => {
+      // Only cleanup on full unmount
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current)
       }
     }
-
-    // Cleanup only on unmount, not on pathname changes
-    return () => {
-      // Don't clear the timeout on pathname changes - only on unmount
-      // The timeout should persist across navigation
-    }
-  }, [pathname, showTimeoutModal])
+  }, [])
 
   const handleLogout = () => {
-    // Clear timeout and reset session
+    // Clear timeout and reset
     if (timeoutIdRef.current) {
       clearTimeout(timeoutIdRef.current)
       timeoutIdRef.current = null
     }
-    sessionStartTimeRef.current = null
+    isInitializedRef.current = false
     setShowTimeoutModal(false)
     router.push("/logout")
   }
