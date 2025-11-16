@@ -2,7 +2,10 @@ export function formatDate(date: string) {
   if (!date) return "-"
   const parsed = new Date(date)
   if (Number.isNaN(parsed.getTime())) return date
-  return new Intl.DateTimeFormat("en-SG", { dateStyle: "medium" }).format(parsed)
+  return new Intl.DateTimeFormat("en-SG", { 
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(parsed)
 }
 
 export function getStatusVariant(status: string) {
