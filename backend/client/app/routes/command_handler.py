@@ -375,7 +375,7 @@ class UpdateClientCommand(RouteCommand):
                 existing_client=self.existing_client,
                 update_data=self.update_data,
                 updated_field_names=self.updated_fields,
-                agent_id=self.updated_client.agent_id
+                user_id=self.updated_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
@@ -466,7 +466,7 @@ class VerifyClientCommand(RouteCommand):
                 client_id=self.client_id,
                 before_status=before_status,
                 after_status="Verified",
-                agent_id=self.verified_client.agent_id
+                user_id=self.verified_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
@@ -518,7 +518,7 @@ class RejectClientVerificationCommand(RouteCommand):
                 client_id=self.client_id,
                 before_status=before_status,
                 after_status="Rejected",
-                agent_id=self.rejected_client.agent_id
+                user_id=self.rejected_client.agent_id
             )
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
@@ -552,8 +552,8 @@ class DeleteClientCommand(RouteCommand):
     def _log_after_commit(self, result: tuple[Any, int]) -> None:
         """Log DELETE_CLIENT action after successful commit"""
         if self.deleted_client:
-            agent_id = self.deleted_client.agent_id
-            self._log_handler.log_delete_client(self.client_id, agent_id)
+            user_id = self.deleted_client.agent_id
+            self._log_handler.log_delete_client(self.client_id, user_id)
     
     def _send_emails_after_commit(self, result: tuple[Any, int]) -> None:
         """Send deletion email after successful commit"""

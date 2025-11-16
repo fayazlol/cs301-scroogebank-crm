@@ -29,8 +29,8 @@ class ClientLogger(ABC):
         self,
         action: str,
         client_id: str,
-        agent_id: Optional[str] = None,
-        agent_name: Optional[str] = None,
+        user_id: Optional[str] = None,
+        user_name: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
         """
@@ -39,8 +39,8 @@ class ClientLogger(ABC):
         Args:
             action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
             client_id: Client identifier
-            agent_id: Agent identifier (optional, for audit purposes)
-            agent_name: Agent name (optional, for frontend display)
+            user_id: User identifier (optional, for audit purposes)
+            user_name: User name (optional, for frontend display)
             details: Additional details to log (optional, may contain updated_fields for UPDATE operations)
         """
         pass
@@ -366,7 +366,7 @@ def _initialize_sqs_logger() -> ClientLogger:
         # Create a minimal disabled logger instance
         return type('DisabledLogger', (ClientLogger,), {
             'enabled': False,
-            'log_client_action': lambda self, action, client_id, agent_id=None, agent_name=None, details=None: None
+            'log_client_action': lambda self, action, client_id, user_id=None, user_name=None, details=None: None
         })()
 
 # Eagerly initialize the logger singleton at module import

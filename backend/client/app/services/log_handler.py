@@ -35,7 +35,7 @@ class ILogHandler(ABC):
         pass
     
     @abstractmethod
-    def log_view_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+    def log_view_client(self, client_id: str, user_id: Optional[str] = None) -> None:
         """Log VIEW_CLIENT action."""
         pass
     
@@ -46,7 +46,7 @@ class ILogHandler(ABC):
         existing_client: Any,
         update_data: Any,
         updated_field_names: List[str],
-        agent_id: Optional[str] = None
+        user_id: Optional[str] = None
     ) -> None:
         """Log UPDATE_CLIENT action with field change tracking."""
         pass
@@ -57,13 +57,13 @@ class ILogHandler(ABC):
         client_id: str,
         before_status: str,
         after_status: str,
-        agent_id: Optional[str] = None
+        user_id: Optional[str] = None
     ) -> None:
         """Log UPDATE_VERIFICATION_STATUS action."""
         pass
     
     @abstractmethod
-    def log_delete_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+    def log_delete_client(self, client_id: str, user_id: Optional[str] = None) -> None:
         """Log DELETE_CLIENT action."""
         pass
 
@@ -101,33 +101,33 @@ class ClientLogHandler(ILogHandler):
             return getattr(g.current_user, 'sub', None)
         return None
     
-    def _get_agent_name_from_context(self, fallback_agent_id: Optional[str] = None) -> Optional[str]:
+    def _get_user_name_from_context(self, fallback_user_id: Optional[str] = None) -> Optional[str]:
         """
-        Extract agent name from Flask session.
+        Extract user name from Flask session.
         
         For compliance logging, returns None if name is not available rather than
         creating fake/placeholder data that would corrupt the audit trail.
         
         Args:
-            fallback_agent_id: Unused parameter (kept for backward compatibility)
+            fallback_user_id: Unused parameter (kept for backward compatibility)
             
         Returns:
-            Optional[str]: Agent's full name from session, or None if not available
+            Optional[str]: User's full name from session, or None if not available
         """
         user_data = session.get('user', {})
-        agent_given_name = user_data.get('given_name', '')
-        agent_family_name = user_data.get('family_name', '')
-        agent_name = f"{agent_given_name} {agent_family_name}".strip()
+        user_given_name = user_data.get('given_name', '')
+        user_family_name = user_data.get('family_name', '')
+        user_name = f"{user_given_name} {user_family_name}".strip()
         
         # Return None if name is not available (logger handles None/empty with user_name or "")
         # This ensures audit trail integrity - no fake data in compliance logs
-        return agent_name if agent_name else None
+        return user_name if user_name else None
     
     def log_action(
         self,
         action: str,
         client_id: str,
-        agent_id: Optional[str] = None,
+        user_id: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None
     ) -> None:
         """
@@ -141,19 +141,19 @@ class ClientLogHandler(ILogHandler):
         Args:
             action: Action type (CREATE_CLIENT, UPDATE_CLIENT, etc.)
             client_id: Client identifier
-            agent_id: Agent identifier (optional, will extract from context if not provided)
+            user_id: User identifier (optional, will extract from context if not provided)
             details: Additional details to log (optional)
         """
         try:
-            # Use provided agent_id or extract from context
-            user_id = agent_id or self._get_user_id_from_context()
-            agent_name = self._get_agent_name_from_context(agent_id)
+            # Use provided user_id or extract from context
+            user_id = user_id or self._get_user_id_from_context()
+            user_name = self._get_user_name_from_context(user_id)
             
             self.client_logger.log_client_action(
                 action=action,
                 client_id=client_id,
-                agent_id=user_id,
-                agent_name=agent_name,
+                user_id=user_id,
+                user_name=user_name,
                 details=details or {}
             )
         except Exception as e:
@@ -171,23 +171,24 @@ class ClientLogHandler(ILogHandler):
             return
         
         client_id = getattr(created_client, 'client_id', None)
-        agent_id = getattr(created_client, 'agent_id', None)
+        # Extract user_id from agent_id field (domain model uses agent_id)
+        user_id = getattr(created_client, 'agent_id', None)
         
         if not client_id:
             logger.warning("Cannot log CREATE_CLIENT: client_id is missing")
             return
         
-        self.log_action("CREATE_CLIENT", client_id, agent_id)
+        self.log_action("CREATE_CLIENT", client_id, user_id)
     
-    def log_view_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+    def log_view_client(self, client_id: str, user_id: Optional[str] = None) -> None:
         """
         Log VIEW_CLIENT action.
         
         Args:
             client_id: Client identifier
-            agent_id: Agent identifier (optional, will extract from context if not provided)
+            user_id: User identifier (optional, will extract from context if not provided)
         """
-        self.log_action("VIEW_CLIENT", client_id, agent_id)
+        self.log_action("VIEW_CLIENT", client_id, user_id)
     
     def log_update_client(
         self,
@@ -195,7 +196,7 @@ class ClientLogHandler(ILogHandler):
         existing_client: Any,
         update_data: Any,
         updated_field_names: List[str],
-        agent_id: Optional[str] = None
+        user_id: Optional[str] = None
     ) -> None:
         """
         Log UPDATE_CLIENT action with field change tracking.
@@ -209,7 +210,7 @@ class ClientLogHandler(ILogHandler):
             existing_client: Existing client object (to get before values)
             update_data: Update data object (ClientUpdate) or dict with after values
             updated_field_names: List of field names that were changed
-            agent_id: Agent identifier (optional, will extract from context if not provided)
+            user_id: User identifier (optional, will extract from context if not provided)
         """
         try:
             # Get the actual changed field values
@@ -236,18 +237,18 @@ class ClientLogHandler(ILogHandler):
                     }
             
             details = {"updated_fields": updated_fields_with_before_after} if updated_fields_with_before_after else {}
-            self.log_action("UPDATE_CLIENT", client_id, agent_id, details)
+            self.log_action("UPDATE_CLIENT", client_id, user_id, details)
         except Exception as e:
             logger.error(f"Failed to build updated_fields for client '{client_id}': {str(e)}", exc_info=True)
             # Log without details if building fails
-            self.log_action("UPDATE_CLIENT", client_id, agent_id, {})
+            self.log_action("UPDATE_CLIENT", client_id, user_id, {})
     
     def log_update_verification_status(
         self,
         client_id: str,
         before_status: str,
         after_status: str,
-        agent_id: Optional[str] = None
+        user_id: Optional[str] = None
     ) -> None:
         """
         Log UPDATE_VERIFICATION_STATUS action.
@@ -256,7 +257,7 @@ class ClientLogHandler(ILogHandler):
             client_id: Client identifier
             before_status: Verification status before update
             after_status: Verification status after update
-            agent_id: Agent identifier (optional, will extract from context if not provided)
+            user_id: User identifier (optional, will extract from context if not provided)
         """
         details = {
             "verification_status": {
@@ -264,17 +265,17 @@ class ClientLogHandler(ILogHandler):
                 "after": after_status
             }
         }
-        self.log_action("UPDATE_VERIFICATION_STATUS", client_id, agent_id, details)
+        self.log_action("UPDATE_VERIFICATION_STATUS", client_id, user_id, details)
     
-    def log_delete_client(self, client_id: str, agent_id: Optional[str] = None) -> None:
+    def log_delete_client(self, client_id: str, user_id: Optional[str] = None) -> None:
         """
         Log DELETE_CLIENT action.
         
         Args:
             client_id: Client identifier
-            agent_id: Agent identifier (optional, will extract from context if not provided)
+            user_id: User identifier (optional, will extract from context if not provided)
         """
-        self.log_action("DELETE_CLIENT", client_id, agent_id)
+        self.log_action("DELETE_CLIENT", client_id, user_id)
 
 
 # Factory function for easy access
