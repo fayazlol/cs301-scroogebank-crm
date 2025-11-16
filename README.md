@@ -270,6 +270,11 @@ All AWS resources are provisioned using Terraform for:
 - **State:** React Context API
 
 ---
+### Login Credentials
+Username: RootAdmin
+Password: Password1.
+
+Due to MFA being enabled, do contact Shahul @shahahik on Telegram, or hameedzr.2023@scis.smu.edu.sg via Email for the 2FA Code. You are able to create new accounts for testing via the RootAdmin.
 
 ## 🚀 Quick Start
 
