@@ -3,12 +3,11 @@
 # The main entry point for traffic into our application layer.
 # -----------------------------------------------------------------------------
 resource "aws_lb" "main" {
-  name                       = "${var.project_name}-alb-${var.environment}"
-  internal                   = false
-  load_balancer_type         = "application"
-  security_groups            = [var.alb_security_group_id]
-  subnets                    = var.public_subnet_ids
-  drop_invalid_header_fields = true
+  name               = "${var.project_name}-alb-${var.environment}"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [var.alb_security_group_id]
+  subnets            = var.public_subnet_ids
 }
 
 # -----------------------------------------------------------------------------
@@ -78,11 +77,11 @@ resource "aws_lb_listener" "http" {
 
   # Redirect all HTTP traffic to HTTPS for security
   default_action {
-    type = "redirect"
-    redirect {
-      port        = "443"
-      protocol    = "HTTPS"
-      status_code = "HTTP_301"
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Not Found"
+      status_code  = "404"
     }
   }
 }
