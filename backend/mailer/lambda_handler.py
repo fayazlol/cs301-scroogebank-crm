@@ -39,7 +39,7 @@ def _log_structured(log_level: str, message: str, context: Optional[Dict[str, An
     log_data = {
         'message': message,
         'timestamp': datetime.utcnow().isoformat() + 'Z',
-        'service': 'mailer-lambda'
+        'service': 'mailer-lambda' 
     }
     
     if context:

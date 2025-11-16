@@ -5,7 +5,7 @@ from typing import Dict, Set
 # DynamoDB table names from environment variables
 USER_ACTIVITY_TABLE = os.getenv("USER_ACTIVITY_TABLE")
 TRANSACTION_LOGS_TABLE = os.getenv("TRANSACTION_LOGS_TABLE")
-APPLICATION_LOGS_TABLE = os.getenv("APPLICATION_LOGS_TABLE")
+APPLICATION_LOGS_TABLE = os.getenv("APPLICATION_LOGS_TABLE") 
 
 # Event type routing configuration
 USER_ACTIVITY_EVENTS: Set[str] = {

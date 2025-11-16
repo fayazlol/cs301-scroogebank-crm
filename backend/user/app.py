@@ -5,7 +5,7 @@ Mirrors the existing business logic (service + repository), without decorators f
 from typing import Any, Dict
 
 from flask import Flask, jsonify, request, g
-from flask_cors import CORS
+from flask_cors import CORS 
 
 try:
     from repository import UserRepository

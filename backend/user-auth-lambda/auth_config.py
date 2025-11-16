@@ -9,7 +9,7 @@ class AuthConfig:
     
     # Cognito User Pool Configuration
     COGNITO_USER_POOL_ID = os.getenv('COGNITO_USER_POOL_ID')
-    COGNITO_CLIENT_ID = os.getenv('COGNITO_CLIENT_ID')
+    COGNITO_CLIENT_ID = os.getenv('COGNITO_CLIENT_ID') 
     
     # OAuth Configuration
     COGNITO_BASE_URL = os.getenv('COGNITO_BASE_URL', 'https://scrooge-crm-dev-auth.auth.ap-southeast-1.amazoncognito.com')

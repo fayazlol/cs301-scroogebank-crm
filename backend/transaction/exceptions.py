@@ -11,5 +11,5 @@ class DatabaseError(Exception):
 class DuplicateTransactionError(Exception):
     """Raised when attempting to create a duplicate transaction (conflict)."""
     pass
-
+ 
 

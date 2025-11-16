@@ -23,7 +23,7 @@ logging.basicConfig(
     handlers=[
         logging.StreamHandler(sys.stdout)  # Output to stdout for CloudWatch
     ],
-    force=True  # Override any existing configuration
+    force=True  # Override any existing configuration 
 )
 
 # Configure Flask's logger
