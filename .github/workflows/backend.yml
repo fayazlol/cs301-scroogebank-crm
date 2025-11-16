@@ -4,11 +4,6 @@ on:
     push:
         branches:
             - main
-            - zy-lambda-staging
-            - YSL-31-Staging
-            - YSL-37-Accounts-Cache
-            - YSL-41
-            - YSL-31-Update-Status
         paths:
             - "backend/account/**"
             - "backend/client/**"
@@ -32,6 +27,7 @@ jobs:
                   pip install -r tests/requirements.txt
                   pip install -r backend/client/requirements.txt
                   pip install -r backend/account/requirements.txt
+                  pip install -r backend/assistant/requirements.txt
 
             - name: Run pytest tests
               env:
@@ -48,10 +44,14 @@ jobs:
                   COGNITO_DOMAIN_URL: https://test-auth.auth.ap-southeast-1.amazoncognito.com
                   COGNITO_IDENTITY_POOL_ID: ap-southeast-1:test-identity-pool
                   COGNITO_JWKS_URI: https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_TESTPOOL/.well-known/jwks.json
-                  # DynamoDB tables
-                  APPLICATION_LOGS_TABLE: test-application-logs
-                  TRANSACTION_LOGS_TABLE: test-transaction-logs
+                  # Service-specific environment variables
+                  FLASK_SECRET_KEY: test-secret-key-for-testing-only
+                  LOG_LEVEL: INFO
+                  ENVIRONMENT: test
+                  # DynamoDB table names
                   USER_ACTIVITY_TABLE: test-user-activity
+                  TRANSACTION_LOGS_TABLE: test-transaction-logs
+                  APPLICATION_LOGS_TABLE: test-application-logs
                   VERIFICATION_RECORDS_TABLE: test-verification-records
                   SESSIONS_TABLE: test-sessions
                   # SQS queues
@@ -61,11 +61,8 @@ jobs:
                   SES_FROM_EMAIL: noreply@test.example.com
                   SES_CONFIGURATION_SET: test-config-set
                   SES_VERIFIED_DOMAIN: test.example.com
-                  # Service-specific environment variables
-                  FLASK_SECRET_KEY: test-secret-key-for-testing-only
-                  LOG_LEVEL: INFO
-                  ENVIRONMENT: test
-                  # Database configuration (prevents actual DB connection during tests)
+                  SES_DOMAIN_IDENTITY_ARN: arn:aws:ses:ap-southeast-1:123456789012:identity/test.example.com
+                  # Database configuration
                   DB_HOST: localhost
                   DB_PORT: "5432"
                   DB_NAME: test_db
@@ -75,6 +72,10 @@ jobs:
                   DB_PASSWORD_SECRET_ARN: arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:test-db-password
                   # SFTP configuration
                   SFTP_SECRET_NAME: test-sftp-key
+                  # CORS configuration
+                  CORS_ALLOW_ORIGIN: https://test.example.com
+                  # Google API key for assistant (if needed)
+                  GOOGLE_API_KEY: test-google-api-key
               run: |
                   pytest tests/ -v --cov=backend --cov-report=term --cov-report=xml
             

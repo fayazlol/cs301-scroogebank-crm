@@ -4,11 +4,11 @@ from typing import List, Optional, Tuple
 import json
 import base64
 import zlib
-from app.models.enums import UserRole
+from app.models.enums import UserRole 
 
 
 class TokenPayload:
-    """User data extracted from Flask session"""
+    """User data extracted from Flask session""" 
     def __init__(self, user_data: dict):
         self.sub: str = user_data.get('id')  
         self.email: str = user_data.get('email')
