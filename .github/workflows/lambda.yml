@@ -4,12 +4,6 @@ on:
     push:
         branches:
             - main
-            - zy-lambda-staging
-            - YSL-31-Staging
-            - YSL-41
-            - YSL-33
-            - YSL-36
-            - YSL-35
         paths:
             - "backend/log/**"
             - "backend/transaction/**"
