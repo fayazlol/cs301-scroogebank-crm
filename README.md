@@ -27,6 +27,15 @@ Scrooge CRM is a production-ready banking platform that leverages AWS serverless
 
 ---
 
+## 🎯 Images
+
+---
+<img width="2536" height="1378" alt="image" src="https://github.com/user-attachments/assets/2fca9bff-4eae-4225-9986-f24c0bd4cc3d" />
+<img width="2561" height="1531" alt="image2" src="https://github.com/user-attachments/assets/2fb7b908-545f-4065-8a2e-95532b6bb8b9" />
+<img width="2536" height="1344" alt="image3" src="https://github.com/user-attachments/assets/b906d7f4-8886-4ecc-b762-e9387e34fd35" />
+
+---
+
 ## 🏗️ Architecture
 
 ### System Design
