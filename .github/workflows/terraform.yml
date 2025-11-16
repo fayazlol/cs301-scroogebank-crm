@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - YSL-43-Refactor-TF-Code
     paths:
       - 'terraform/**'
       - '.github/workflows/terraform.yml'

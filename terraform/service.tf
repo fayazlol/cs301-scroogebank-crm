@@ -25,6 +25,11 @@ locals {
 # # A single, shared ECS cluster to host all our microservices.
 resource "aws_ecs_cluster" "main" {
   name = "${var.project_name}-cluster-${var.environment}"
+
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
 }
 
 module "ecs_services" {

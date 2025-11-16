@@ -48,6 +48,7 @@ resource "aws_secretsmanager_secret_version" "sftp_private_key" {
 # Security Group for SFTP Server
 resource "aws_security_group" "sftp_sg" {
   name_prefix = "${var.project_name}-${var.environment}-sftp-"
+  description = "Security group for SFTP server allowing SSH/SFTP access"
   vpc_id      = var.vpc_id
 
   # SSH/SFTP access from allowed CIDR blocks
@@ -142,6 +143,14 @@ resource "aws_instance" "sftp_server" {
 
   # Enable detailed monitoring
   monitoring = true
+
+  # Require IMDSv2
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+    instance_metadata_tags      = "enabled"
+  }
 
   # Root volume configuration
   root_block_device {

@@ -48,7 +48,10 @@ resource "aws_iam_role_policy" "ecs_task_execution_secrets" {
           "logs:CreateLogStream",
           "logs:PutLogEvents"
         ]
-        Resource = "*"
+        Resource = [
+          "arn:aws:logs:*:*:log-group:/aws/ecs/*",
+          "arn:aws:logs:*:*:log-group:/aws/ecs/*:*"
+        ]
       }
     ]
   })
@@ -113,7 +116,10 @@ resource "aws_iam_role_policy" "ecs_task_policy" {
           "logs:CreateLogStream",
           "logs:PutLogEvents"
         ]
-        Resource = "*"
+        Resource = [
+          "arn:aws:logs:*:*:log-group:/aws/ecs/*",
+          "arn:aws:logs:*:*:log-group:/aws/ecs/*:*"
+        ]
       },
       {
         Effect = "Allow"

@@ -53,6 +53,10 @@ resource "aws_lambda_function" "main" {
     variables = var.environment_variables
   }
 
+  tracing_config {
+    mode = "Active"
+  }
+
   tags = merge(
     {
       Name        = "${var.project_name}-${var.environment}-${var.lambda_name}"
