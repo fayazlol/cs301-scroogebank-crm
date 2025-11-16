@@ -32,7 +32,7 @@ module "backup" {
 
   # Backup schedule and retention
   backup_schedule          = "cron(0 0 * * ? *)" # Midnight UTC daily
-  backup_retention_days    = 97                  # Keep backups for 97 days total
+  backup_retention_days    = 1825                  # Keep backups for 5 years
   backup_cold_storage_days = 7                   # Move to cold storage after 7 days
 
   # KMS encryption (optional)

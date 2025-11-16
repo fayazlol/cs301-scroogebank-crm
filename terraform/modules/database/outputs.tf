@@ -34,12 +34,12 @@ output "db_password_secret_arn" {
 }
 
 output "redis_endpoint" {
-  description = "The endpoint for the ElastiCache Redis cluster."
-  value       = var.enable_redis ? aws_elasticache_cluster.redis[0].cache_nodes[0].address : null
+  description = "The primary endpoint for the ElastiCache Redis replication group."
+  value       = var.enable_redis ? aws_elasticache_replication_group.redis[0].primary_endpoint_address : null
 }
 
 output "redis_port" {
-  description = "The port the Redis cluster is listening on."
-  value       = var.enable_redis ? aws_elasticache_cluster.redis[0].cache_nodes[0].port : null
+  description = "The port the Redis replication group is listening on."
+  value       = var.enable_redis ? aws_elasticache_replication_group.redis[0].port : null
 }
 

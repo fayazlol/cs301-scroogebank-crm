@@ -109,24 +109,27 @@ resource "aws_rds_cluster_instance" "replica" {
 }
 
 # -----------------------------------------------------------------------------
-# ELASTICACHE REDIS CLUSTER (conditional)
-# This resource creates a managed Redis cluster for in-memory caching,
-# which helps improve application performance by reducing database load.
+# ELASTICACHE REDIS REPLICATION GROUP (MULTI-AZ)
 # Only created if Redis is enabled for this service.
 # -----------------------------------------------------------------------------
-resource "aws_elasticache_cluster" "redis" {
-  count                  = var.enable_redis ? 1 : 0
-  cluster_id             = "${var.project_name}-${var.service_name}-redis-${var.environment}"
-  engine                 = "redis"
-  node_type              = "cache.t2.micro"
-  num_cache_nodes        = 1
-  parameter_group_name   = "default.redis7"
-  engine_version         = "7.0"
-  port                   = 6379
-  subnet_group_name      = aws_elasticache_subnet_group.redis[0].name
-  security_group_ids     = [var.redis_security_group_id]
-  snapshot_retention_limit = 5
-
+resource "aws_elasticache_replication_group" "redis" {
+  count                        = var.enable_redis ? 1 : 0
+  replication_group_id         = "${var.project_name}-${var.service_name}-redis-${var.environment}"
+  description                  = "Multi-AZ Redis replication group for ${var.service_name}"
+  engine                       = "redis"
+  engine_version               = "7.0"
+  node_type                    = "cache.t2.micro"
+  num_cache_clusters           = 2  # Primary + 1 replica across AZs
+  port                         = 6379
+  parameter_group_name         = "default.redis7"
+  subnet_group_name            = aws_elasticache_subnet_group.redis[0].name
+  security_group_ids           = [var.redis_security_group_id]
+  automatic_failover_enabled   = true  # Enables automatic failover to replica
+  multi_az_enabled             = true  # Distributes nodes across multiple AZs
+  snapshot_retention_limit     = 5
+  at_rest_encryption_enabled   = true  # Encryption at rest for security
+  transit_encryption_enabled   = false 
+  
   tags = {
     Name        = "${var.project_name}-${var.service_name}-redis-${var.environment}"
     Service     = var.service_name
