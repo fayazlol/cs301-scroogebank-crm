@@ -226,8 +226,6 @@ def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any
             summary["status"] = "SUCCESS"  # No files in time window is OK
         else:
             summary["status"] = "FAILED"
-
-        # Note: Failures are logged as events to DynamoDB via SQS
         # DLQ is only used when SQS queue itself is unavailable
         
         logger.info("Ingestion completed. Summary: %s", json.dumps(summary, default=str))
@@ -239,8 +237,7 @@ def handle_scheduled_event(event: Dict[str, Any], context: Any) -> Dict[str, Any
         error_msg = f"Unexpected error: {str(ex)}"
         summary["errors"].append(error_msg)
         
-        # Log critical Lambda execution failure
-        # This is a system-level error, not a business logic failure
+        # system-level error, log on cloudwatch
         logger.error(f"Lambda execution failed: {error_msg}")
 
     sys.stdout.flush()  
@@ -253,7 +250,6 @@ def get_sftp_credentials() -> Dict[str, str]:
         secrets_client = boto3.client('secretsmanager')
         response = secrets_client.get_secret_value(SecretId=SFTP_SECRET_NAME)
         
-        # Parse JSON secret
         secret_data = json.loads(response['SecretString'])
         
         return {
