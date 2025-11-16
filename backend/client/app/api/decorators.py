@@ -4,7 +4,7 @@ from typing import List, Optional, Tuple
 import json
 import base64
 import zlib
-from app.models.enums import UserRole
+from app.models.enums import UserRole 
 
 # for zero trust
 class TokenPayload:
