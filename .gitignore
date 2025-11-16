@@ -134,3 +134,14 @@ stresstest/report.json
 stresstest/report.html
 .coverage
 coverage.json
+
+-----------------------------------------------------------------------------
+SECURITY SCAN OUTPUTS
+Ignore output from security scanning tools like tfsec, checkov, etc.
+-----------------------------------------------------------------------------
+output.txt
+tfsec-output.txt
+tfsec*.json
+tfsec*.txt
+checkov-output.txt
+trivy-output.txt

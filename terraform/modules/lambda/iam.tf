@@ -62,7 +62,10 @@ resource "aws_iam_role_policy" "lambda_custom_policy" {
           "logs:CreateLogStream",
           "logs:PutLogEvents"
         ]
-        Resource = "arn:aws:logs:*:*:*"
+        Resource = [
+          "arn:aws:logs:*:*:log-group:/aws/lambda/*",
+          "arn:aws:logs:*:*:log-group:/aws/lambda/*:*"
+        ]
       }],
 
       # Cognito permissions (if enabled)

@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - YSL-43-Refactor-TF-Code
     paths:
       - 'terraform/**'
       - '.github/workflows/terraform.yml'
@@ -125,21 +126,37 @@ jobs:
       - name: Comment PR with Plan
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v7
-        env:
-          PLAN_OUTPUT: ${{ steps.plan.outputs.stdout }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const fs = require('fs');
-            const planOutput = fs.existsSync('terraform/plan_output.txt') 
-              ? fs.readFileSync('terraform/plan_output.txt', 'utf8')
-              : 'Plan output not available';
+            let planOutput = 'Plan output not available';
             
-            // Truncate if too long (GitHub comment limit is 65536 characters)
-            const maxLength = 60000;
-            const truncatedOutput = planOutput.length > maxLength
-              ? planOutput.substring(0, maxLength) + '\n\n... (truncated)'
-              : planOutput;
+            try {
+              if (fs.existsSync('terraform/plan_output.txt')) {
+                const fullOutput = fs.readFileSync('terraform/plan_output.txt', 'utf8');
+                
+                // Aggressively truncate for large plans (GitHub comment limit is 65536 characters)
+                const maxLength = 30000; // Reduced to prevent script errors
+                if (fullOutput.length > maxLength) {
+                  // Show summary stats and first part of plan
+                  const lines = fullOutput.split('\n');
+                  const summaryLines = lines.filter(line => 
+                    line.includes('Plan:') || 
+                    line.includes('Changes to Outputs:') ||
+                    line.includes('No changes')
+                  );
+                  
+                  const summary = summaryLines.join('\n');
+                  const truncated = fullOutput.substring(0, maxLength);
+                  planOutput = `${summary}\n\n---\n\n${truncated}\n\n... (output truncated - ${fullOutput.length} total characters, showing first ${maxLength})`;
+                } else {
+                  planOutput = fullOutput;
+                }
+              }
+            } catch (error) {
+              planOutput = `Error reading plan output: ${error.message}`;
+            }
             
             const output = `#### Terraform Format and Style 🖌\`${{ steps.fmt.outcome }}\`
             #### Terraform Initialization ⚙️\`${{ steps.init.outcome }}\`
@@ -149,14 +166,16 @@ jobs:
             <details><summary>Show Plan</summary>
             
             \`\`\`terraform
-            ${truncatedOutput}
+            ${planOutput}
             \`\`\`
             
             </details>
             
             **Pushed by:** @${{ github.actor }}
             **Action:** \`${{ github.event_name }}\`
-            **Working Directory:** \`${{ env.TF_WORKING_DIR }}\``;
+            **Working Directory:** \`${{ env.TF_WORKING_DIR }}\`
+            
+            *Tip: For full plan output, download the plan artifact from the Actions tab*`;
             
             github.rest.issues.createComment({
               issue_number: context.issue.number,

@@ -55,8 +55,9 @@ resource "aws_ses_configuration_set" "main" {
 
 # SNS Topic for bounce and complaint notifications
 resource "aws_sns_topic" "ses_events" {
-  count = var.create_configuration_set ? 1 : 0
-  name  = "${var.project_name}-ses-events-${var.environment}"
+  count             = var.create_configuration_set ? 1 : 0
+  name              = "${var.project_name}-ses-events-${var.environment}"
+  kms_master_key_id = "alias/aws/sns"
 
   tags = merge(
     {
