@@ -76,7 +76,7 @@ def is_eventbridge_scheduled(event: Dict[str, Any]) -> bool:
     if "detail" in event and "version" in event and source.startswith("aws."):
         return True
         
-    return False
+    return False 
 
 def is_alb_event(event: Dict[str, Any]) -> bool:
     """Detect ALB (HTTP) invocation payload shape."""

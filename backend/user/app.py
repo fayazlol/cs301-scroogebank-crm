@@ -35,7 +35,7 @@ except ImportError:
     from backend.user.decorators import require_admin
 
 # App setup
-app = Flask(__name__)
+app = Flask(__name__) 
 # Set Flask secret key for session management
 # Must be the same as user-auth-lambda for session compatibility
 import os

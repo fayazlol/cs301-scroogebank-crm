@@ -21,7 +21,7 @@ ses_client = boto3.client('ses')
 sqs_client = boto3.client('sqs')
 
 # Environment variables
-CONFIGURATION_SET = os.environ.get('SES_CONFIGURATION_SET')
+CONFIGURATION_SET = os.environ.get('SES_CONFIGURATION_SET') 
 FROM_EMAIL = os.environ.get('FROM_EMAIL')
 AWS_REGION = os.environ.get('AWS_REGION', 'ap-southeast-1')
 

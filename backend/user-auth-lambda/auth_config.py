@@ -26,7 +26,7 @@ class AuthConfig:
     LOGOUT_URI = os.getenv('OAUTH_LOGOUT_URI','https://crm.itsag1t3.com/login')  
     
     # Cognito Domain
-    COGNITO_DOMAIN = COGNITO_BASE_URL
+    COGNITO_DOMAIN = COGNITO_BASE_URL 
     
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY')
     if not SECRET_KEY:

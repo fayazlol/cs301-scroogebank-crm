@@ -5,7 +5,7 @@ import logging
 import os
 import json
 import boto3
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional 
 
 from google import genai
 from google.genai import types

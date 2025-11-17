@@ -11,7 +11,7 @@ except ImportError:
     from backend.log.helpers import get_unix_timestamp, clean_none_values
 
 
-class ApplicationLogHandler(BaseLogHandler):
+class ApplicationLogHandler(BaseLogHandler): 
     """Handler for application log events."""
 
     def create_dynamodb_item(self, audit_payload: Dict[str, Any]) -> Dict[str, Any]:
