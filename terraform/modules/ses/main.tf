@@ -55,9 +55,8 @@ resource "aws_ses_configuration_set" "main" {
 
 # SNS Topic for bounce and complaint notifications
 resource "aws_sns_topic" "ses_events" {
-  count             = var.create_configuration_set ? 1 : 0
-  name              = "${var.project_name}-ses-events-${var.environment}"
-  kms_master_key_id = "alias/aws/sns"
+  count = var.create_configuration_set ? 1 : 0
+  name  = "${var.project_name}-ses-events-${var.environment}"
 
   tags = merge(
     {
@@ -97,6 +96,12 @@ data "aws_iam_policy_document" "sns_topic_policy" {
       variable = "aws:SourceAccount"
       values   = [data.aws_caller_identity.current.account_id]
     }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:*"]
+    }
   }
 }
 
@@ -111,6 +116,8 @@ resource "aws_ses_event_destination" "sns" {
   sns_destination {
     topic_arn = aws_sns_topic.ses_events[0].arn
   }
+
+  depends_on = [aws_sns_topic_policy.ses_events]
 }
 
 # Event Destination for CloudWatch metrics
