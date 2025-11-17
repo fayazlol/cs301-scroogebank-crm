@@ -87,8 +87,6 @@ resource "aws_lb_listener" "http" {
 }
 
 resource "aws_lb_listener" "https" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
-
   load_balancer_arn = aws_lb.main.arn
   port              = 443
   protocol          = "HTTPS"
@@ -123,8 +121,8 @@ resource "aws_lb_listener" "https" {
 # Route specific paths to Lambda functions dynamically with optional Cognito auth
 # -----------------------------------------------------------------------------
 resource "aws_lb_listener_rule" "lambda_api" {
-  for_each     = var.acm_certificate_arn != "" ? var.lambda_integrations : {}
-  listener_arn = aws_lb_listener.https[0].arn
+  for_each     = var.lambda_integrations
+  listener_arn = aws_lb_listener.https.arn
   priority     = each.value.priority
 
   # If Cognito auth is configured, add authenticate-cognito action first

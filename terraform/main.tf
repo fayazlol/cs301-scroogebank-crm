@@ -57,8 +57,10 @@ resource "aws_route53_zone" "main" {
     Project     = var.project_name
   }
 
+  # Allow deletion by ignoring external record changes
   lifecycle {
-    prevent_destroy = true
+    # prevent_destroy = true
+    ignore_changes = [name]
   }
 }
 

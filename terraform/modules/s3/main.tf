@@ -5,10 +5,13 @@
 resource "aws_s3_bucket" "main" {
   for_each = var.buckets
   bucket   = each.value.name
+  
+  # Force destroy to allow deletion even with objects inside
+  force_destroy = true
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name      = each.value.name

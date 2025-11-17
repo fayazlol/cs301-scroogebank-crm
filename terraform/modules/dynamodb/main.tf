@@ -52,9 +52,9 @@ resource "aws_dynamodb_table" "application_logs" {
     enabled = true
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name        = "${var.project_name}-application-logs-${var.environment}"
@@ -117,9 +117,9 @@ resource "aws_dynamodb_table" "verification_records" {
     enabled = true
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name        = "${var.project_name}-verification-records-${var.environment}"
@@ -178,9 +178,9 @@ resource "aws_dynamodb_table" "transaction_logs" {
     enabled = true
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name        = "${var.project_name}-transaction-logs-${var.environment}"
@@ -242,9 +242,9 @@ resource "aws_dynamodb_table" "user_activity" {
     enabled = true
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
 
   tags = {
     Name        = "${var.project_name}-user-activity-${var.environment}"

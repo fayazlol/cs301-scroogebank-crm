@@ -20,6 +20,9 @@ resource "aws_route53_record" "ses_verification" {
   type    = "TXT"
   ttl     = 600
   records = [aws_ses_domain_identity.main.verification_token]
+  
+  # Allow overwrite to prevent conflicts during destroy
+  allow_overwrite = true
 }
 
 # Route53 Records for DKIM (3 records required)
@@ -30,6 +33,9 @@ resource "aws_route53_record" "ses_dkim" {
   type    = "CNAME"
   ttl     = 600
   records = ["${element(aws_ses_domain_dkim.main.dkim_tokens, count.index)}.dkim.amazonses.com"]
+  
+  # Allow overwrite to prevent conflicts during destroy
+  allow_overwrite = true
 }
 
 # Wait for domain verification to complete
